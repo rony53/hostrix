@@ -54,6 +54,29 @@ make web build
 ./dist/hostrix-agent install --bin-dir ./dist
 ```
 
+If snap is not available, or the shell says `go: not found`, you can install Go from Ubuntu's packages instead of
+`snap install go --classic`:
+
+```bash
+apt update && apt install -y golang-go
+go env -w GOTOOLCHAIN=auto
+```
+
+Ubuntu's Go is older than Hostrix needs; the second line lets it download the required version on the first build.
+
+**Node.js applications** need `/usr/bin/node` and `/usr/bin/npm`, which the snap package does not provide. To install
+Node.js 22 from NodeSource:
+
+```bash
+apt update && apt install -y curl ca-certificates
+curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+apt install -y nodejs
+node -v && npm -v
+```
+
+This runs NodeSource's setup script as root and adds their package repository, so use it only if you trust that
+source. NodeSource's `nodejs` already includes `npm`: do not also install Ubuntu's `npm` package, the two conflict.
+
 The installer prints the `admin` password **once**. Save it.
 
 DNS hosting is enabled automatically with the server's IPv4 address and placeholder nameservers (`ns1.<hostname>`),
@@ -111,7 +134,7 @@ sudo -i
 cd /root/hostrix && git fetch origin && git reset --hard origin/main && make web build && systemctl stop hostrix-api hostrix-agent && ./dist/hostrix-agent install --bin-dir ./dist --force
 ```
 
-If it says `go: not found`, this shell does not have Go on its search path: run `export PATH=$PATH:/snap/bin:/usr/local/go/bin` and try again. If the installer itself fails, the panel has already been stopped: bring the previous version back with `systemctl start hostrix-agent hostrix-api`.
+If it says `go: not found`, this shell does not have Go on its search path: run `export PATH=$PATH:/snap/bin:/usr/local/go/bin` and try again. If Go is not installed at all, run `apt update && apt install -y golang-go && go env -w GOTOOLCHAIN=auto`. If the installer itself fails, the panel has already been stopped: bring the previous version back with `systemctl start hostrix-agent hostrix-api`.
 
 **3.** Check that everything is running (each line should say `active`):
 
