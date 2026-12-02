@@ -18,6 +18,7 @@ export interface UpdateInfo {
   current: string; latest: string; notes: string; available: boolean; configured: boolean; problem: string;
   last: { state: "running" | "success" | "failed"; from: string; to: string; message: string; time: string } | null;
 }
+export interface PhpPolicy { defaults: Record<string, string>; limits: Record<string, string>; caps: Record<string, string> }
 export interface Stats {
   hostname: string; num_cpu: number; cpu_percent: number; load: [number, number, number];
   mem_total: number; mem_used: number; swap_total: number; swap_used: number; disk_total: number; disk_used: number;
@@ -95,6 +96,8 @@ export const api = {
   redirects: (id: number) => request<{ redirects: Redirect[] }>("GET", `/domains/${id}/redirects`),
   addRedirect: (id: number, b: { path: string; target: string; code: number; keep_path: boolean }) => request<{ id: number }>("POST", `/domains/${id}/redirects`, b),
   deleteRedirect: (id: number, rid: number) => request<void>("DELETE", `/domains/${id}/redirects/${rid}`),
+  phpPolicy: () => request<PhpPolicy>("GET", "/php/settings"),
+  savePhpPolicy: (defaults: Record<string, string>, limits: Record<string, string>) => request<{ applied: number; failed: string[] }>("PUT", "/server/php-settings", { defaults, limits }),
   phpSettings: (id: number) => request<{ settings: Record<string, string>; editable: string[] }>("GET", `/domains/${id}/php`),
   savePhpSettings: (id: number, settings: Record<string, string>) => request<unknown>("PUT", `/domains/${id}/php`, { settings }),
   errorPages: (id: number) => request<{ error_pages: { code: number; path: string }[] }>("GET", `/domains/${id}/error-pages`),

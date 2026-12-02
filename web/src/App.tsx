@@ -5,6 +5,7 @@ import Home from "./pages/Home";
 import UserHome from "./pages/UserHome";
 import ServerStatus from "./pages/ServerStatus";
 import Update from "./pages/Update";
+import PhpIni from "./pages/PhpIni";
 import { DomainFocus, Page, pageTitles, sectionsFor } from "./nav";
 import Accounts from "./pages/Accounts";
 import Packages from "./pages/Packages";
@@ -109,6 +110,7 @@ export default function App() {
           : <Home me={user} go={go} />)}
         {page === "status" && isAdmin && <ServerStatus />}
         {page === "update" && isAdmin && <Update />}
+        {page === "php" && <PhpIni me={user} />}
         {page === "accounts" && <Accounts me={user} go={go} />}
         {page === "packages" && canManage && <Packages />}
         {page === "domains" && <Domains me={user} focus={focus} />}

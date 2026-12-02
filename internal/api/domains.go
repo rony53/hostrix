@@ -135,9 +135,11 @@ func (s *Server) webSpec(ctx context.Context, d *store.Domain, o *store.User, op
 	if d.PHPVersion != nil && *d.PHPVersion != "" {
 		spec.PHPVersion = *d.PHPVersion
 		spec.PoolMaxChildren = s.poolChildren(ctx, o)
-		if spec.PHPSettings, err = s.Store.GetPHPSettings(ctx, d.ID); err != nil {
+		own, err := s.Store.GetPHPSettings(ctx, d.ID)
+		if err != nil {
 			return nil, err
 		}
+		spec.PHPSettings = s.effectivePHP(ctx, own)
 	}
 	if _, err := s.Store.GetCertificate(ctx, d.ID); err == nil {
 		spec.SSL = true
@@ -820,6 +822,11 @@ func (rt *router) phpSettingsPut(w http.ResponseWriter, r *http.Request, p *prin
 		return
 	}
 	if err := webspec.ValidatePHPSettings(req.Settings); err != nil {
+		s.fail(w, r, err, false)
+		return
+	}
+	_, limits := s.phpPolicy(r.Context())
+	if err := checkAgainst(req.Settings, limits); err != nil {
 		s.fail(w, r, err, false)
 		return
 	}

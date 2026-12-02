@@ -3,7 +3,7 @@
 import { User } from "./api";
 import { IconName, Tone } from "./components/Icon";
 
-export type Page = "dashboard" | "update" | "status" | "accounts" | "packages" | "domains" | "files" | "databases" | "dns" | "access" | "security";
+export type Page = "dashboard" | "php" | "update" | "status" | "accounts" | "packages" | "domains" | "files" | "databases" | "dns" | "access" | "security";
 
 export type DomainTab = "settings" | "ssl" | "redirects" | "php" | "errors" | "protect";
 // What the Domains page should open on when it is reached from a tile.
@@ -12,7 +12,7 @@ export interface Tile { label: string; page: Page; icon: IconName; tone?: Tone; 
 export interface Section { title: string; tiles: Tile[] }
 
 export const pageTitles: Record<Page, string> = {
-  dashboard: "Dashboard", update: "Update Hostrix", status: "Server status", accounts: "Accounts", packages: "Packages", domains: "Domains",
+  dashboard: "Dashboard", php: "PHP INI Settings", update: "Update Hostrix", status: "Server status", accounts: "Accounts", packages: "Packages", domains: "Domains",
   files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", security: "Security",
 };
 
@@ -28,7 +28,7 @@ const customerSections: Section[] = [
     { label: "Domain Pointers", page: "domains", icon: "pointer", add: "alias", words: "alias parked" },
     { label: "Site Redirects", page: "domains", icon: "signpost", tone: "orange", tab: "redirects" },
     { label: "Hotlink Protection", page: "domains", icon: "lock", tone: "purple", tab: "settings", words: "www https docroot" },
-    { label: "PHP Settings", page: "domains", icon: "php", tab: "php", words: "version memory limit" },
+    { label: "PHP INI Settings", page: "php", icon: "php", words: "version memory limit upload size php.ini" },
   ] },
   { title: "Advanced Features", tiles: [
     { label: "SSH Keys", page: "access", icon: "key", tone: "orange", words: "sftp shell login keys" },
@@ -58,7 +58,7 @@ export function sectionsFor(role: User["role"]): Section[] {
   out.push({ title: "Websites & Files", tiles: [
     { label: "Domains", page: "domains", icon: "globe", words: "subdomain alias redirect" },
     { label: "SSL Certificates", page: "domains", icon: "lock", words: "tls https letsencrypt wildcard" },
-    { label: "PHP Settings", page: "domains", icon: "php", words: "version memory limit" },
+    { label: "PHP INI Settings", page: "php", icon: "php", words: "version memory limit upload size php.ini" },
     { label: "File Manager", page: "files", icon: "folder", words: "upload edit archive trash" },
   ] });
   out.push({ title: "Databases, DNS & Access", tiles: [
@@ -70,6 +70,7 @@ export function sectionsFor(role: User["role"]): Section[] {
   if (admin) out.push({ title: "Server Manager", tiles: [
     { label: "Server Statistics", page: "status", icon: "chart", words: "cpu memory disk load" },
     { label: "System Services", page: "status", icon: "server", words: "restart nginx mariadb" },
+    { label: "Server PHP Settings", page: "php", icon: "php", tone: "purple", words: "ini upload memory limit" },
     { label: "Update Hostrix", page: "update", icon: "upload", tone: "green", words: "upgrade version release github" },
   ] });
   out.push({ title: "My Security", tiles: [

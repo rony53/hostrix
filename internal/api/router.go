@@ -90,6 +90,8 @@ func (rt *router) routes() {
 	m.HandleFunc("DELETE /api/v1/packages/{id}", rt.authed(rt.packageDelete, routeOpts{}))
 
 	// web hosting: domains, PHP, SSL
+	m.HandleFunc("GET /api/v1/php/settings", rt.authed(rt.phpPolicyGet, routeOpts{}))
+	m.HandleFunc("PUT /api/v1/server/php-settings", rt.authed(rt.phpPolicyPut, routeOpts{}))
 	m.HandleFunc("GET /api/v1/php/versions", rt.authed(rt.phpVersionsHandler, routeOpts{}))
 	m.HandleFunc("GET /api/v1/domains", rt.authed(rt.domainList, routeOpts{}))
 	m.HandleFunc("POST /api/v1/domains", rt.authed(rt.domainCreate, routeOpts{}))
