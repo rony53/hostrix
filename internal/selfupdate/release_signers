@@ -1,2 +1,4 @@
 # Public key(s) allowed to sign Hostrix releases (OpenSSH allowed_signers format).
 releases@hostrix namespaces="hostrix-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHFXFjAqc15+9Ug1ppb9uoGDH8d6iUbGmsU3NkcdoWcN
+# GitHub Actions release key
+releases@hostrix namespaces="hostrix-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDs31knPDfH2nXIxK+FQnzFaq9y/P/A/nr46iHcB64Xd
