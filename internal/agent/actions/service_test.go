@@ -18,17 +18,13 @@ func (unitRunner) Run(_ context.Context, c execx.Cmd) (execx.Result, error) {
 	line := strings.Join(c.Args, " ")
 	switch {
 	case line == "is-active nginx.service":
-		return execx.Result{Stdout: "active
-"}, nil
+		return execx.Result{Stdout: "active\n"}, nil
 	case strings.HasPrefix(line, "is-active"):
-		return execx.Result{Stdout: "inactive
-", Code: 3}, nil
+		return execx.Result{Stdout: "inactive\n", Code: 3}, nil
 	case strings.HasPrefix(line, "show") && strings.Contains(line, "dovecot"):
-		return execx.Result{Stdout: "not-found
-"}, nil
+		return execx.Result{Stdout: "not-found\n"}, nil
 	}
-	return execx.Result{Stdout: "loaded
-"}, nil
+	return execx.Result{Stdout: "loaded\n"}, nil
 }
 
 func TestServiceStatusHidesUninstalledUnits(t *testing.T) {
