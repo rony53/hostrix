@@ -34,9 +34,19 @@ func serviceStatus(ctx context.Context, e *Env, _ json.RawMessage) (any, error) 
 				state = s
 			}
 		}
+		if state != "active" && !e.unitExists(ctx, unit) {
+			continue // not installed (e.g. mail services before the mail stack): nothing to show or start
+		}
 		out.Services = append(out.Services, proto.ServiceState{Name: name, Unit: unit, Active: state})
 	}
 	return out, nil
+}
+
+// unitExists asks systemd whether a unit is installed. When in doubt it reports true, so a
+// service is never hidden because of a failing query.
+func (e *Env) unitExists(ctx context.Context, unit string) bool {
+	res, err := e.Run.Run(ctx, cmd("systemctl", "show", "--property=LoadState", "--value", unit))
+	return err != nil || strings.TrimSpace(res.Stdout) != "not-found"
 }
 
 func serviceControl(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
