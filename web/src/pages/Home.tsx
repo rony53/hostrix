@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, fmtBytes, fmtUptime, Service, Stats, User } from "../api";
+import { api, fmtBytes, fmtUptime, Service, Stats, UpdateInfo, User } from "../api";
 import { Row, SearchBox, SideCard, SideRow, TileSections } from "../components/Dash";
 import { matches, Page, sectionsFor } from "../nav";
 
@@ -10,6 +10,15 @@ export default function Home({ me, go }: { me: User; go: (p: Page) => void }) {
   const [stats, setStats] = useState<Stats | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [counts, setCounts] = useState<Row[]>([]);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+
+  // asked once per visit of the dashboard; a failed check stays silent here and is explained on the Update page
+  useEffect(() => {
+    if (!admin) return;
+    let alive = true;
+    api.updateCheck().then((i) => alive && setUpdate(i)).catch(() => undefined);
+    return () => { alive = false; };
+  }, [admin]);
 
   useEffect(() => {
     if (!admin) return;
@@ -50,6 +59,12 @@ export default function Home({ me, go }: { me: User; go: (p: Page) => void }) {
 
   return (
     <div className="space-y-4">
+      {update?.available && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+          <span><strong>Version {update.latest} is available.</strong> Installed: {update.current}.{update.notes && ` ${update.notes}`}</span>
+          <button className="btn" onClick={() => go("update")}>View update</button>
+        </div>
+      )}
       <SearchBox query={query} setQuery={setQuery} onSubmit={() => { const first = sections[0]?.tiles[0]; if (query && first) go(first.page); }} />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <TileSections sections={sections} query={query} onTile={(t) => go(t.page)} />

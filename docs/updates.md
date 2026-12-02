@@ -2,7 +2,26 @@
 
 Administrators get an **Update Hostrix** tile. It installs the latest *signed* GitHub release.
 
-## One-time setup (on your PC)
+## Automatic releases: every push to main
+GitHub builds, tests, signs and publishes version `1.1.<run number>` for each push to `main`.
+Nothing reaches a server by itself: an administrator still sees the new version and presses **Update**.
+
+One-time setup, on your PC (needs OpenSSH and a logged-in GitHub CLI with admin rights on the repository):
+1. `powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -InitCI`
+   creates a second signing key, stores its private half as the secret `HOSTRIX_RELEASE_KEY` of the
+   `release` environment (usable from `main` only), deletes the local copy and lists the public half in
+   `internal/selfupdate/release_signers`.
+2. Commit and push that file.
+3. Upgrade every server once by hand (see the README), so that it trusts the new key.
+
+**Risk:** whoever can push to `main` or take over the GitHub account can publish code that runs as root on
+every server whose administrator presses Update. Protect the account with two-factor authentication. To
+withdraw the key, delete its two lines from `release_signers`, delete the secret and upgrade the servers by hand.
+
+The workflow publishes only when the Go tests (including the root tests), the vulnerability scan, the web
+build and the migration check pass. Lint and the container install test do not hold a release back.
+
+## One-time setup for releases from your PC
 1. `powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Init`
    creates the signing key in `~\.ssh\hostrix_release` and writes the public half to `internal/selfupdate/release_signers`.
 2. Commit and push that file.

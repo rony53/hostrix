@@ -136,7 +136,14 @@ Take a server snapshot before upgrading if the panel hosts anything you care abo
 ## Update from the panel
 
 Administrators can open **Update Hostrix** and install a newer **signed release** with one click.
-Pushing code to GitHub, or creating a release by hand on the website, does **not** show an update.
+Creating a release by hand on the website does **not** show an update.
+
+**Automatic releases:** run `powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -InitCI` once, commit and
+push `internal/selfupdate/release_signers`, and upgrade each server once. From then on every push to `main` that
+passes the tests is published as a new version, and administrators see it on their dashboard.
+Read the security trade-off in [docs/updates.md](docs/updates.md).
+
+**Releases from your PC** (without `-InitCI`, pushing code alone shows no update):
 
 1. Once, on the publisher's Windows PC (needs OpenSSH, GitHub CLI, and Docker Desktop or a Linux build server):
    `powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Init`

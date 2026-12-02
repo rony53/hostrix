@@ -25,6 +25,15 @@ jobs:
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest
           govulncheck ./...
+
+  # separate from "go" so that style findings do not hold back releases or the install test
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - uses: golangci/golangci-lint-action@v8
         with:
           version: latest
@@ -75,3 +84,78 @@ jobs:
                   c.executescript(open(f).read().split("-- +goose Down")[0])
               print(d, "ok:", len(files), "migrations,", c.execute("select count(*) from sqlite_master where type='table'").fetchone()[0], "tables")
           EOF
+
+  # Every push to main that passes the tests becomes a release (see docs/updates.md).
+  # Building runs the repository's code and its dependencies, so it happens without the signing key.
+  package:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    needs: [go, web, sql]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build and describe the release
+        run: |
+          version="1.1.${GITHUB_RUN_NUMBER}"
+          make web
+          make tarball VERSION="$version"
+          mkdir -p release
+          cp dist/hostrix-linux-amd64.tar.gz release/
+          jq -cn --arg version "$version" \
+            --arg sha256 "$(sha256sum release/hostrix-linux-amd64.tar.gz | cut -d' ' -f1)" \
+            --argjson size "$(stat -c %s release/hostrix-linux-amd64.tar.gz)" \
+            --arg notes "$(git log -1 --format=%s)" \
+            '{version: $version, sha256: $sha256, size: $size, notes: $notes}' > release/release.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/
+
+  publish:
+    runs-on: ubuntu-24.04
+    needs: package
+    environment: release # holds HOSTRIX_RELEASE_KEY; limited to the main branch
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Sign and publish
+        env:
+          SIGNING_KEY: ${{ secrets.HOSTRIX_RELEASE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::notice::No HOSTRIX_RELEASE_KEY secret, nothing published. Set it up with scripts/release.ps1 -InitCI."
+            exit 0
+          fi
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "::notice::main has moved on; the newer run publishes."
+            exit 0
+          fi
+          version="$(jq -r .version release/release.json)"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "::notice::v$version is already published."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/release-key"
+          (umask 077; printf '%s\n' "$SIGNING_KEY" | tr -d '\r' > "$key")
+          trap 'rm -f "$key"' EXIT
+          ssh-keygen -Y sign -f "$key" -n hostrix-release release/release.json
+          # servers accept only keys listed in the repository: refuse to publish anything they would reject
+          ssh-keygen -Y verify -f internal/selfupdate/release_signers -I releases@hostrix -n hostrix-release \
+            -s release/release.json.sig < release/release.json
+          gh release create "v$version" release/hostrix-linux-amd64.tar.gz release/release.json release/release.json.sig \
+            --target "$GITHUB_SHA" --title "Hostrix $version" --notes "$(jq -r .notes release/release.json)" --latest
+

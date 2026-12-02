@@ -2,6 +2,8 @@
 #
 #   One time:      powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Init
 #   Each release:  powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.3.0 -Notes "What changed"
+#   Automatic releases (GitHub builds and signs every push to main), one time:
+#                  powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -InitCI
 #   Without Docker, building on a Linux server over SSH:
 #                  ... -Version 0.3.0 -Notes "What changed" -BuildServer ubuntu@192.0.2.10
 #
@@ -12,6 +14,7 @@
 # trusts it: protect it with a passphrase, back it up, and never commit it.
 param(
   [switch]$Init,
+  [switch]$InitCI,
   [string]$Version = "",
   [string]$Notes = "",
   [string]$Repo = "rony53/hostrix",
@@ -27,6 +30,49 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed" } }
 
+$ciMarker = "# GitHub Actions release key"
+function Get-CiSigner {
+  if (-not (Test-Path $signers)) { return $null }
+  $lines = @(Get-Content $signers)
+  for ($i = 0; $i -lt $lines.Count - 1; $i++) { if ($lines[$i] -eq $ciMarker) { return $lines[$i + 1] } }
+  return $null
+}
+
+if ($InitCI) {
+  # a separate key, so that it can be withdrawn without touching the one on this PC
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString())
+  New-Item -ItemType Directory -Force $tmp | Out-Null
+  try {
+    $ciKey = Join-Path $tmp "ci"
+    ssh-keygen -q -t ed25519 -C "hostrix GitHub release key" -N '""' -f $ciKey   # no passphrase: nobody could type it in CI
+    Assert-Ok "key generation"
+    Write-Host "== creating the 'release' environment on $Repo (main branch only)"
+    $body = Join-Path $tmp "env.json"
+    [IO.File]::WriteAllText($body, '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}', $utf8)
+    gh api -X PUT "repos/$Repo/environments/release" --input $body --silent
+    Assert-Ok "creating the environment"
+    $have = gh api "repos/$Repo/environments/release/deployment-branch-policies" --jq ".branch_policies[].name"
+    Assert-Ok "reading the branch rules"
+    if (@($have) -notcontains "main") {
+      gh api -X POST "repos/$Repo/environments/release/deployment-branch-policies" -f name=main --silent
+      Assert-Ok "limiting the environment to main"
+    }
+    Write-Host "== storing the private key as the secret HOSTRIX_RELEASE_KEY"
+    cmd /c "gh secret set HOSTRIX_RELEASE_KEY --env release --repo $Repo < `"$ciKey`""
+    Assert-Ok "storing the secret"
+    $pub = ((Get-Content "$ciKey.pub" -Raw).Trim() -split "\s+")
+    $line = "releases@hostrix namespaces=`"hostrix-release`" $($pub[0]) $($pub[1])"
+    $old = Get-CiSigner
+    $keep = @(Get-Content $signers | Where-Object { $_ -ne $ciMarker -and $_ -ne $old -and $_.Trim() -ne "" })
+    [IO.File]::WriteAllText($signers, (($keep + $ciMarker + $line) -join "`n") + "`n", $utf8)
+  } finally {
+    Remove-Item -Recurse -Force $tmp   # the only copy of the private key is now GitHub's secret
+  }
+  Write-Host "Done. Commit and push internal\selfupdate\release_signers, then upgrade each server once by hand"
+  Write-Host "so that it trusts the new key. Afterwards every push to main appears under Update Hostrix."
+  return
+}
+
 if ($Init) {
   if (-not (Test-Path $Key)) {
     New-Item -ItemType Directory -Force (Split-Path -Parent $Key) | Out-Null
@@ -37,6 +83,8 @@ if ($Init) {
   $pub = ((Get-Content "$Key.pub" -Raw).Trim() -split "\s+")
   $line = "releases@hostrix namespaces=`"hostrix-release`" $($pub[0]) $($pub[1])"
   $text = "# Public key(s) allowed to sign Hostrix releases (OpenSSH allowed_signers format).`n$line`n"
+  $ci = Get-CiSigner
+  if ($ci) { $text += "$ciMarker`n$ci`n" }
   [IO.File]::WriteAllText($signers, $text, $utf8)
   Write-Host "Public key written to internal\selfupdate\release_signers. Commit and push it,"
   Write-Host "then install that build on your server once by hand. After that the Update button works."
