@@ -171,6 +171,8 @@ func (rt *router) routes() {
 	m.HandleFunc("PATCH /api/v1/accounts/{id}/shell", rt.authed(rt.shellSet, routeOpts{}))
 
 	// server administration
+	m.HandleFunc("GET /api/v1/server/update", rt.authed(rt.updateCheck, routeOpts{cookieOnly: true}))
+	m.HandleFunc("POST /api/v1/server/update", rt.authed(rt.updateApply, routeOpts{cookieOnly: true}))
 	m.HandleFunc("GET /api/v1/server/settings", rt.authed(rt.settingsGet, routeOpts{}))
 	m.HandleFunc("PUT /api/v1/server/settings", rt.authed(rt.settingsPut, routeOpts{}))
 	m.HandleFunc("GET /api/v1/server/stats", rt.authed(rt.serverStats, routeOpts{}))

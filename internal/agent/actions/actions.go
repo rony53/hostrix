@@ -19,6 +19,7 @@ import (
 	"github.com/hostrix/hostrix/internal/agent/platform"
 	"github.com/hostrix/hostrix/internal/agent/txn"
 	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/hostrix/hostrix/internal/selfupdate"
 	"github.com/hostrix/hostrix/internal/validate"
 )
 
@@ -44,6 +45,11 @@ type Paths struct {
 	FTPPDB         string // /etc/pure-ftpd/pureftpd.pdb
 	SSHKeysDir     string // /etc/ssh/hostrix-keys
 	SFTPRoot       string // /srv/hostrix-sftp
+
+	// Self-update
+	UpdateURL string // releases page of the project repository
+	UpdateDir string // /var/lib/hostrix/updates (root only)
+	BinDir    string // /usr/local/hostrix/bin
 }
 
 func DefaultPaths() Paths {
@@ -55,7 +61,8 @@ func DefaultPaths() Paths {
 		PMADir:      "/var/lib/hostrix/pma", PMAUser: "hostrix-pma", MariaDBConfDir: "/etc/mysql/mariadb.conf.d",
 		PDNSConfDir: "/etc/powerdns/pdns.d", PDNSAPI: "http://127.0.0.1:8081", PDNSKeyFile: "/etc/hostrix/pdns-api.key",
 		FTPPasswd: "/etc/pure-ftpd/pureftpd.passwd", FTPPDB: "/etc/pure-ftpd/pureftpd.pdb",
-		SSHKeysDir: "/etc/ssh/hostrix-keys", SFTPRoot: "/srv/hostrix-sftp"}
+		SSHKeysDir: "/etc/ssh/hostrix-keys", SFTPRoot: "/srv/hostrix-sftp",
+		UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
 }
 
 // HelperFunc runs a file-manager request as the tenant uid and returns the helper's stdout.
@@ -73,6 +80,9 @@ type Env struct {
 	SQL     SQLClient
 	HTTP    HTTPDoer // PowerDNS API client (fake in tests)
 
+	Download HTTPDoer // release downloads (fake in tests)
+	Signers  string   // OpenSSH allowed_signers for releases, compiled in
+
 	fsMu    sync.Mutex
 	fsSlots map[string]chan struct{}
 }
@@ -81,6 +91,13 @@ type Env struct {
 func NewEnv(plat platform.Info, journal *txn.Journal) *Env {
 	return &Env{Run: execx.OS{}, Paths: DefaultPaths(), Plat: plat, Locks: &txn.Locks{}, Journal: journal, Chown: os.Chown,
 		SQL: &mdb.Client{}, HTTP: &http.Client{Timeout: 30 * time.Second},
+		Signers: selfupdate.Signers(), Download: &http.Client{Timeout: 100 * time.Second,
+			CheckRedirect: func(r *http.Request, via []*http.Request) error {
+				if r.URL.Scheme != "https" || len(via) > 5 {
+					return errors.New("refusing redirect")
+				}
+				return nil
+			}},
 		Helper: func(ctx context.Context, uid, gid uint32, in []byte, timeout time.Duration) ([]byte, string, error) {
 			return execx.RunAsUser(ctx, uid, gid, in, timeout, 2<<20)
 		}}
@@ -144,6 +161,9 @@ func Registry() map[string]Spec {
 
 		proto.ActFTPSync: {ftpSync, "user"},
 		proto.ActSSHSync: {sshSync, "user"},
+
+		proto.ActUpdateCheck: {updateCheck, "admin"},
+		proto.ActUpdateApply: {updateApply, "admin"},
 	}
 }
 

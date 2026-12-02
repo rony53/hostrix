@@ -1,0 +1,81 @@
+// One description of everything reachable in the panel: the dashboard tiles, the header menu and
+// the search box are all generated from it, so they cannot drift apart.
+import { User } from "./api";
+import { IconName, Tone } from "./components/Icon";
+
+export type Page = "dashboard" | "update" | "status" | "accounts" | "packages" | "domains" | "files" | "databases" | "dns" | "access" | "security";
+
+export type DomainTab = "settings" | "ssl" | "redirects" | "php" | "errors" | "protect";
+// What the Domains page should open on when it is reached from a tile.
+export interface DomainFocus { domainId?: number; tab?: DomainTab; add?: "subdomain" | "alias" }
+export interface Tile { label: string; page: Page; icon: IconName; tone?: Tone; words?: string; tab?: DomainTab; add?: "subdomain" | "alias" }
+export interface Section { title: string; tiles: Tile[] }
+
+export const pageTitles: Record<Page, string> = {
+  dashboard: "Dashboard", update: "Update Hostrix", status: "Server status", accounts: "Accounts", packages: "Packages", domains: "Domains",
+  files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", security: "Security",
+};
+
+// Customers manage one hosting account, so their tiles are grouped by what they do with it.
+const customerSections: Section[] = [
+  { title: "Account Manager", tiles: [
+    { label: "Domains", page: "domains", icon: "globe", words: "addon add domain" },
+    { label: "Subdomain Management", page: "domains", icon: "server", tone: "purple", add: "subdomain" },
+    { label: "DNS Management", page: "dns", icon: "dns", tone: "purple", words: "zone nameserver dnssec mx txt" },
+    { label: "SSL/TLS Certificates", page: "domains", icon: "shield", tone: "orange", tab: "ssl", words: "https letsencrypt wildcard" },
+    { label: "FTP Management", page: "access", icon: "upload", tone: "orange", words: "ftps" },
+    { label: "Databases", page: "databases", icon: "database", words: "mysql mariadb users export import" },
+    { label: "Domain Pointers", page: "domains", icon: "pointer", add: "alias", words: "alias parked" },
+    { label: "Site Redirects", page: "domains", icon: "signpost", tone: "orange", tab: "redirects" },
+    { label: "Hotlink Protection", page: "domains", icon: "lock", tone: "purple", tab: "settings", words: "www https docroot" },
+    { label: "PHP Settings", page: "domains", icon: "php", tab: "php", words: "version memory limit" },
+  ] },
+  { title: "Advanced Features", tiles: [
+    { label: "SSH Keys", page: "access", icon: "key", tone: "orange", words: "sftp shell login keys" },
+    { label: "Two-Step Authentication", page: "security", icon: "phone", words: "2fa totp password" },
+    { label: "Password Protected Directories", page: "domains", icon: "folderLock", tone: "orange", tab: "protect" },
+    { label: "Custom Error Pages", page: "domains", icon: "alert", tone: "purple", tab: "errors", words: "404" },
+  ] },
+  { title: "System Info & Files", tiles: [
+    { label: "File Manager", page: "files", icon: "folder", tone: "orange", words: "upload edit archive trash" },
+    { label: "My Account", page: "accounts", icon: "users", words: "profile email" },
+  ] },
+  { title: "Extra Features", tiles: [
+    { label: "phpMyAdmin", page: "databases", icon: "chart", tone: "green", words: "sql" },
+  ] },
+];
+
+export function sectionsFor(role: User["role"]): Section[] {
+  const admin = role === "admin";
+  const manager = admin || role === "reseller";
+  if (role === "user") return customerSections;
+  const out: Section[] = [];
+  if (manager) out.push({ title: "Account Manager", tiles: [
+    { label: "Add New Account", page: "accounts", icon: "userPlus", words: "create user reseller admin" },
+    { label: "All Accounts", page: "accounts", icon: "users", words: "users suspend delete" },
+    { label: "Hosting Packages", page: "packages", icon: "box", words: "plans limits quota" },
+  ] });
+  out.push({ title: "Websites & Files", tiles: [
+    { label: "Domains", page: "domains", icon: "globe", words: "subdomain alias redirect" },
+    { label: "SSL Certificates", page: "domains", icon: "lock", words: "tls https letsencrypt wildcard" },
+    { label: "PHP Settings", page: "domains", icon: "php", words: "version memory limit" },
+    { label: "File Manager", page: "files", icon: "folder", words: "upload edit archive trash" },
+  ] });
+  out.push({ title: "Databases, DNS & Access", tiles: [
+    { label: "Databases", page: "databases", icon: "database", words: "mysql mariadb phpmyadmin" },
+    { label: "DNS Records", page: "dns", icon: "dns", words: "zone nameserver dnssec mx txt" },
+    { label: "FTP Accounts", page: "access", icon: "upload", words: "ftps" },
+    { label: "SSH Keys", page: "access", icon: "key", words: "sftp shell" },
+  ] });
+  if (admin) out.push({ title: "Server Manager", tiles: [
+    { label: "Server Statistics", page: "status", icon: "chart", words: "cpu memory disk load" },
+    { label: "System Services", page: "status", icon: "server", words: "restart nginx mariadb" },
+    { label: "Update Hostrix", page: "update", icon: "upload", tone: "green", words: "upgrade version release github" },
+  ] });
+  out.push({ title: "My Security", tiles: [
+    { label: "Password & Two-Factor", page: "security", icon: "shield", words: "2fa totp change password" },
+  ] });
+  return out;
+}
+
+export const matches = (t: Tile, q: string) => `${t.label} ${t.words ?? ""}`.toLowerCase().includes(q.trim().toLowerCase());

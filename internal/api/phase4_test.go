@@ -475,7 +475,7 @@ func TestFTPAccounts(t *testing.T) {
 			sync = c
 		}
 	}
-	if !strings.Contains(sync, `"username":"alice_dev"`) || !strings.Contains(sync, `"home_subdir":"public_html"`) || !strings.Contains(sync, `"quota_mb":100`) ||
+	if !strings.Contains(sync, `"username":"alice_dev"`) || !strings.Contains(sync, `"home_subdir":"domains"`) || !strings.Contains(sync, `"quota_mb":100`) ||
 		strings.Contains(sync, "a-long-ftp-password") || !strings.Contains(sync, `"hash":"$2a$`) {
 		t.Errorf("sync: %s", sync)
 	}

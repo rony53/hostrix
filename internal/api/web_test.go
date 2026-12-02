@@ -74,7 +74,7 @@ func TestDomainCreateFlow(t *testing.T) {
 		t.Fatalf("create: %d %s", r.Code, r.Body.String())
 	}
 	d := r.json()["domain"].(map[string]any)
-	if d["name"] != "example.com" || d["docroot"] != "public_html" || d["php_version"] != "8.3" || d["status"] != "active" {
+	if d["name"] != "example.com" || d["docroot"] != "domains/example.com/public_html" || d["php_version"] != "8.3" || d["status"] != "active" {
 		t.Errorf("domain: %v", d)
 	}
 	if d["certificate"] == nil || d["certificate"].(map[string]any)["type"] != "selfsigned" {
@@ -249,7 +249,7 @@ func TestDomainValidationNeverReachesAgent(t *testing.T) {
 	}
 	// the domain row was not altered by rejected patches
 	d, _ := w.st.GetDomain(context.Background(), domID(r))
-	if d.DocRoot != "public_html" || d.WWWMode != "none" {
+	if d.DocRoot != "domains/example.com/public_html" || d.WWWMode != "none" {
 		t.Errorf("rejected patch changed state: %+v", d)
 	}
 }
@@ -279,7 +279,7 @@ func TestDomainPatchAndRevert(t *testing.T) {
 	}
 	w.agent.failOn = ""
 	d, _ := w.st.GetDomain(context.Background(), id)
-	if d.DocRoot != "public_html" || !d.ForceHTTPS {
+	if d.DocRoot != "domains/example.com/public_html" || !d.ForceHTTPS {
 		t.Errorf("patch not reverted: %+v", d)
 	}
 }

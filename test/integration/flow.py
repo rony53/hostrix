@@ -115,9 +115,9 @@ check("MemoryMax=256M" in conf and "CPUQuota=50%" in conf, "cgroup drop-in rende
 
 _, acc2 = admin.call("POST", "/api/v1/accounts", {"username": "other", "email": "o@example.com", "password": "longenoughpassword", "package_id": pid}, 201)
 check(acc2["account"]["uid"] == 10001, "second account gets uid 10001")
-with open("/home/other/public_html/secret.txt", "w") as f:
+with open("/home/other/domains/secret.txt", "w") as f:
     f.write("OTHER TENANT SECRET")
-os.chown("/home/other/public_html/secret.txt", 10001, 10001)
+os.chown("/home/other/domains/secret.txt", 10001, 10001)
 
 admin.call("POST", "/api/v1/accounts", {"username": "itest", "email": "x@example.com", "password": "longenoughpassword", "package_id": pid}, 409)
 admin.call("POST", "/api/v1/accounts", {"username": "root", "email": "x@example.com", "password": "longenoughpassword", "package_id": pid}, 422)
@@ -151,9 +151,9 @@ user2.call("DELETE", f"/api/v1/domains/{did}", None, 404)
 user2.call("POST", "/api/v1/domains", {"name": "example.test", "type": "primary"}, 409)
 
 # static content through the file manager (runs as uid 10000 in the helper)
-upload(user, "public_html/index.html", b"<h1>hello from itest</h1>\n")
-st = os.stat("/home/itest/public_html/index.html")
-check(st.st_uid == 10000 and (st.st_mode & 0o007) == 0 and sh("bash", "-c", "getfacl -p /home/itest/public_html/index.html | grep -q 'user:www-data:r'").returncode == 0, "uploaded file is owned by the tenant, closed to others, readable by nginx through the ACL")
+upload(user, "domains/example.test/public_html/index.html", b"<h1>hello from itest</h1>\n")
+st = os.stat("/home/itest/domains/example.test/public_html/index.html")
+check(st.st_uid == 10000 and (st.st_mode & 0o007) == 0 and sh("bash", "-c", "getfacl -p /home/itest/domains/example.test/public_html/index.html | grep -q 'user:www-data:r'").returncode == 0, "uploaded file is owned by the tenant, closed to others, readable by nginx through the ACL")
 code, body, hdr = curl("example.test", "/", headers=["Accept: text/html"])
 check(code == 200 and "hello from itest" in body, "HTTP site served by nginx")
 code, body, _ = curl("example.test", "/", scheme="https")
@@ -163,9 +163,9 @@ check(code in (0, 444), f"unknown Host never reaches a tenant (code {code})")
 
 # PHP runs as the tenant with open_basedir + per-domain settings
 user.call("PUT", f"/api/v1/domains/{did}/php", {"settings": {"memory_limit": "192M", "upload_max_filesize": "32M"}}, 200)
-upload(user, "public_html/info.php", b"""<?php
+upload(user, "domains/example.test/public_html/info.php", b"""<?php
 echo "uid=", getmyuid(), " mem=", ini_get('memory_limit'), " upl=", ini_get('upload_max_filesize'), " basedir=", ini_get('open_basedir'), "\\n";
-$r = @file_get_contents('/home/other/public_html/secret.txt');
+$r = @file_get_contents('/home/other/domains/secret.txt');
 echo $r === false ? "cross-tenant-read=blocked" : "cross-tenant-read=LEAK:" . $r, "\\n";
 $e = @file_get_contents('/etc/passwd');
 echo $e === false ? "etc-read=blocked" : "etc-read=LEAK", "\\n";
@@ -181,11 +181,11 @@ check("etc-read=blocked" in body, "PHP cannot read /etc/passwd (open_basedir)")
 check("shell_exec=disabled" in body, "dangerous PHP functions disabled")
 
 # nginx symlink protection: a link to a root-owned file is refused
-os.symlink("/etc/passwd", "/home/itest/public_html/leak.txt")
-os.lchown("/home/itest/public_html/leak.txt", 10000, 10000)
+os.symlink("/etc/passwd", "/home/itest/domains/example.test/public_html/leak.txt")
+os.lchown("/home/itest/domains/example.test/public_html/leak.txt", 10000, 10000)
 code, body, _ = curl("example.test", "/leak.txt")
 check(code in (403, 404) and "root:" not in body, f"nginx refuses symlinks to files the tenant does not own (HTTP {code})")
-upload(user, "public_html/.env", b"SECRET=1\n")
+upload(user, "domains/example.test/public_html/.env", b"SECRET=1\n")
 code, body, _ = curl("example.test", "/.env")
 check(code in (403, 404) and "SECRET" not in body, "dotfiles are not served")
 
@@ -220,13 +220,13 @@ check(code == 301 and hdr.get("location") == "https://example.test/x", "strip_ww
 user.call("PATCH", f"/api/v1/domains/{did}", {"www_mode": "none", "force_https": False}, 200)
 
 # custom error page, hotlink protection, protected directory
-user.call("POST", "/api/v1/files/mkdir", {"path": "public_html/errors", "parents": True}, 200)
-upload(user, "public_html/errors/404.html", b"<p>custom missing page</p>")
+user.call("POST", "/api/v1/files/mkdir", {"path": "domains/example.test/public_html/errors", "parents": True}, 200)
+upload(user, "domains/example.test/public_html/errors/404.html", b"<p>custom missing page</p>")
 user.call("PUT", f"/api/v1/domains/{did}/error-pages", {"code": 404, "path": "errors/404.html"}, 200)
 code, body, _ = curl("example.test", "/nope")
 check(code == 404 and "custom missing page" in body, "custom 404 page")
 
-upload(user, "public_html/pic.png", b"\x89PNG\r\n\x1a\n" + b"0" * 64)
+upload(user, "domains/example.test/public_html/pic.png", b"\x89PNG\r\n\x1a\n" + b"0" * 64)
 user.call("PATCH", f"/api/v1/domains/{did}", {"hotlink_enabled": True, "hotlink_allowed": ["partner.test"], "hotlink_extensions": ["png", "jpg"]}, 200)
 code, _, _ = curl("example.test", "/pic.png", headers=["Referer: http://evil.test/page"])
 check(code == 403, "hotlinking from a foreign site is blocked")
@@ -235,8 +235,8 @@ check(code == 200, "allowed referrer may hotlink")
 code, _, _ = curl("example.test", "/pic.png")
 check(code == 200, "no referrer is allowed")
 
-user.call("POST", "/api/v1/files/mkdir", {"path": "public_html/admin", "parents": True}, 200)
-upload(user, "public_html/admin/index.html", b"top secret admin")
+user.call("POST", "/api/v1/files/mkdir", {"path": "domains/example.test/public_html/admin", "parents": True}, 200)
+upload(user, "domains/example.test/public_html/admin/index.html", b"top secret admin")
 _, pdr = user.call("POST", f"/api/v1/domains/{did}/protected-dirs", {"path": "admin", "realm": "Staff"}, 201)
 user.call("POST", f"/api/v1/domains/{did}/protected-dirs/{pdr['id']}/users", {"username": "bob", "password": "correct-horse"}, 204)
 code, _, hdr = curl("example.test", "/admin/")
@@ -294,7 +294,7 @@ check("third.test" in r.stdout, "uploaded custom certificate is served")
 
 # ------------------------------------------------------------------------------------------------
 print("== file manager (helper process runs as the tenant)")
-_, ls = user.call("GET", "/api/v1/files/list?path=public_html", None, 200)
+_, ls = user.call("GET", "/api/v1/files/list?path=domains/example.test/public_html", None, 200)
 names = [e["name"] for e in ls["entries"]]
 check("index.html" in names and "admin" in names, "directory listing")
 
@@ -304,20 +304,20 @@ status, dl, hdr = user.raw("GET", "/api/v1/files/download?path=tmp/big.bin")
 check(hashlib.sha256(dl).digest() == hashlib.sha256(big).digest() and int(hdr["Content-Length"]) == len(big), "multi-chunk upload + streamed download are byte-identical")
 check(os.stat("/home/itest/tmp/big.bin").st_uid == 10000, "big file owned by the tenant")
 
-_, c = user.call("GET", "/api/v1/files/content?path=public_html/index.html", None, 200)
+_, c = user.call("GET", "/api/v1/files/content?path=domains/example.test/public_html/index.html", None, 200)
 check("hello from itest" in c["content"], "editor read")
-user.call("PUT", "/api/v1/files/content", {"path": "public_html/index.html", "content": "<h1>edited</h1>\n"}, 200)
+user.call("PUT", "/api/v1/files/content", {"path": "domains/example.test/public_html/index.html", "content": "<h1>edited</h1>\n"}, 200)
 code, body, _ = curl("example.test", "/index.html")
 check("edited" in body, "editor save is live immediately")
-os.chmod("/home/itest/public_html/index.html", 0o600)
-os.chown("/home/itest/public_html/index.html", 10000, 10000)
-user.call("PUT", "/api/v1/files/content", {"path": "public_html/index.html", "content": "<h1>edited2</h1>\n"}, 200)
-check(oct(os.stat("/home/itest/public_html/index.html").st_mode & 0o777) == "0o600", "saving preserves the existing file mode")
-user.call("POST", "/api/v1/files/chmod", {"path": "public_html/index.html", "mode": "0644"}, 200)
-user.call("POST", "/api/v1/files/chmod", {"path": "public_html/index.html", "mode": "4755"}, 422)
+os.chmod("/home/itest/domains/example.test/public_html/index.html", 0o600)
+os.chown("/home/itest/domains/example.test/public_html/index.html", 10000, 10000)
+user.call("PUT", "/api/v1/files/content", {"path": "domains/example.test/public_html/index.html", "content": "<h1>edited2</h1>\n"}, 200)
+check(oct(os.stat("/home/itest/domains/example.test/public_html/index.html").st_mode & 0o777) == "0o600", "saving preserves the existing file mode")
+user.call("POST", "/api/v1/files/chmod", {"path": "domains/example.test/public_html/index.html", "mode": "0644"}, 200)
+user.call("POST", "/api/v1/files/chmod", {"path": "domains/example.test/public_html/index.html", "mode": "4755"}, 422)
 
-user.call("POST", "/api/v1/files/archive", {"paths": ["public_html/admin"], "dest": "tmp/admin.zip", "format": "zip"}, 200)
-user.call("POST", "/api/v1/files/archive", {"paths": ["public_html/admin"], "dest": "tmp/admin.tgz", "format": "tar.gz"}, 200)
+user.call("POST", "/api/v1/files/archive", {"paths": ["domains/example.test/public_html/admin"], "dest": "tmp/admin.zip", "format": "zip"}, 200)
+user.call("POST", "/api/v1/files/archive", {"paths": ["domains/example.test/public_html/admin"], "dest": "tmp/admin.tgz", "format": "tar.gz"}, 200)
 user.call("POST", "/api/v1/files/extract", {"path": "tmp/admin.zip", "dest": "tmp/out-zip"}, 200)
 user.call("POST", "/api/v1/files/extract", {"path": "tmp/admin.tgz", "dest": "tmp/out-tgz"}, 200)
 check(open("/home/itest/tmp/out-zip/admin/index.html").read() == "top secret admin", "zip archive/extract round trip")
@@ -336,7 +336,7 @@ _, us = user.call("GET", "/api/v1/files/usage?path=.", None, 200)
 check(us["bytes"] > 1_300_000, "usage")
 
 # --- the jail: traversal, symlink escape, other tenants ---
-for p in ["../other/public_html/secret.txt", "public_html/../../other/public_html/secret.txt", "/etc/passwd", "..%2Fother"]:
+for p in ["../other/domains/secret.txt", "domains/../../other/domains/secret.txt", "/etc/passwd", "..%2Fother"]:
     st, _ = user.call("GET", "/api/v1/files/content?path=" + p)
     check(st in (403, 404, 422), f"traversal '{p}' refused (HTTP {st})")
 os.symlink("/etc", "/home/itest/etclink")
@@ -345,13 +345,13 @@ st, body = user.call("GET", "/api/v1/files/content?path=etclink/passwd")
 check(st in (403, 404, 422) and "root:" not in json.dumps(body), f"symlink to /etc cannot be read through the file manager (HTTP {st})")
 st, _ = user.call("POST", "/api/v1/files/mkdir", {"path": "etclink/pwned"})
 check(st in (403, 404, 422) and not os.path.exists("/etc/pwned"), "cannot create directories through a symlink out of the home")
-os.symlink("/home/other/public_html/secret.txt", "/home/itest/steal.txt")
+os.symlink("/home/other/domains/secret.txt", "/home/itest/steal.txt")
 os.lchown("/home/itest/steal.txt", 10000, 10000)
 st, body = user.call("GET", "/api/v1/files/content?path=steal.txt")
 check(st in (403, 404, 422) and "OTHER TENANT" not in json.dumps(body), "symlink to another tenant's file cannot be read")
 st, body = user2.call("GET", "/api/v1/files/list?account_id=" + str(aid))
 check(st == 404, "another user cannot browse this account via account_id")
-st, body = user2.call("GET", "/api/v1/files/content?path=../itest/public_html/index.html")
+st, body = user2.call("GET", "/api/v1/files/content?path=../itest/domains/example.test/public_html/index.html")
 check(st in (403, 404, 422), "another user cannot traverse into this account")
 # a FIFO in the home must not hang the helper
 sh("mkfifo", "/home/itest/fifo")
@@ -409,7 +409,7 @@ sql("itest_app", DBPW, "itest_shop", "DROP TABLE t")
 st, _ = user.call("POST", f"/api/v1/databases/{shop_id}/import", {"path": ex["path"]}, 200)
 r = sql("itest_app", DBPW, "itest_shop", "SELECT SUM(a) FROM t")
 check(r.stdout.strip() == "83", "import restores the data")
-user.call("POST", f"/api/v1/databases/{shop_id}/import", {"path": "../other/public_html/secret.txt"}, 422)
+user.call("POST", f"/api/v1/databases/{shop_id}/import", {"path": "../other/domains/secret.txt"}, 422)
 user.call("POST", f"/api/v1/databases/{shop_id}/import", {"path": "etclink/passwd"}, 422)
 with open("/home/itest/evil.sql", "w") as f:  # client-side commands in a dump must never become code execution
     f.write("\\! touch /tmp/hostrix-pwned\nSYSTEM touch /tmp/hostrix-pwned;\nSELECT 1;\n")
@@ -514,7 +514,7 @@ print("== Phase 4: FTP (Pure-FTPd, TLS only)")
 import ftplib
 
 FTPPW = "a-long-ftp-password"
-_, fa = user.call("POST", "/api/v1/ftp-accounts", {"name": "dev", "password": FTPPW, "home_subdir": "public_html"}, 201)
+_, fa = user.call("POST", "/api/v1/ftp-accounts", {"name": "dev", "password": FTPPW, "home_subdir": "domains/example.test/public_html"}, 201)
 fid = fa["account"]["id"]
 user.call("POST", "/api/v1/ftp-accounts", {"name": "bad", "password": FTPPW, "home_subdir": "../other"}, 422)
 user.call("POST", "/api/v1/ftp-accounts", {"name": "bad2", "password": FTPPW, "home_subdir": "/etc"}, 422)
@@ -537,7 +537,7 @@ def ftps(pw):
 f = ftps(FTPPW)
 f.storbinary("STOR ftp-upload.txt", __import__("io").BytesIO(b"uploaded over FTPS"))
 check("ftp-upload.txt" in f.nlst(), "FTPS login, TLS data channel, upload")
-check(open("/home/itest/public_html/ftp-upload.txt").read() == "uploaded over FTPS" and os.stat("/home/itest/public_html/ftp-upload.txt").st_uid == 10000, "uploaded file is owned by the tenant uid")
+check(open("/home/itest/domains/example.test/public_html/ftp-upload.txt").read() == "uploaded over FTPS" and os.stat("/home/itest/domains/example.test/public_html/ftp-upload.txt").st_uid == 10000, "uploaded file is owned by the tenant uid")
 try:
     f.cwd("..")
     listing = f.nlst()
@@ -674,7 +674,7 @@ check(code in (0, 444), "removed site no longer served")
 admin.call("DELETE", f"/api/v1/accounts/{aid}", None, 404)
 
 # the other tenant is untouched
-check(os.path.exists("/home/other/public_html/secret.txt"), "other tenant's files untouched")
+check(os.path.exists("/home/other/domains/secret.txt"), "other tenant's files untouched")
 status, raw, hdrs = admin.raw("GET", "/")
 check("content-security-policy" in {k.lower() for k in hdrs} and "strict-transport-security" in {k.lower() for k in hdrs}, "UI served with security headers")
 print("FLOW OK")

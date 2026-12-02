@@ -8,6 +8,15 @@ export interface Pkg {
   id: number; name: string; disk_mb: number; bandwidth_mb: number; max_domains: number; memory_mb: number; cpu_percent: number;
   inodes: number; max_databases: number; max_mailboxes: number; isolation: string;
 }
+// Limits of the signed-in customer's own package; 0 means unlimited.
+export interface PlanLimits {
+  name: string; disk_mb: number; memory_mb: number; cpu_percent: number; max_domains: number; max_subdomains: number;
+  max_aliases: number; max_databases: number; max_ftp: number;
+}
+export interface UpdateInfo {
+  current: string; latest: string; notes: string; available: boolean; configured: boolean; problem: string;
+  last: { state: "running" | "success" | "failed"; from: string; to: string; message: string; time: string } | null;
+}
 export interface Stats {
   hostname: string; num_cpu: number; cpu_percent: number; load: [number, number, number];
   mem_total: number; mem_used: number; swap_total: number; swap_used: number; disk_total: number; disk_used: number;
@@ -50,11 +59,13 @@ export const api = {
   login: (username: string, password: string, totp?: string) =>
     request<{ user: User; csrf_token: string }>("POST", "/auth/login", { username, password, ...(totp ? { totp } : {}) }),
   logout: () => request<void>("POST", "/auth/logout"),
-  me: () => request<{ user: User; csrf_token: string }>("GET", "/auth/me"),
+  me: () => request<{ user: User; csrf_token: string; package?: PlanLimits }>("GET", "/auth/me"),
   changePassword: (current: string, next: string) => request<unknown>("POST", "/auth/password", { current, new: next }),
   totpEnroll: () => request<{ secret: string; otpauth_url: string }>("POST", "/auth/totp/enroll"),
   totpVerify: (code: string) => request<{ recovery_codes: string[] }>("POST", "/auth/totp/verify", { code }),
   totpDisable: (password: string) => request<unknown>("POST", "/auth/totp/disable", { password }),
+  updateCheck: () => request<UpdateInfo>("GET", "/server/update"),
+  updateApply: (version: string, password: string) => request<unknown>("POST", "/server/update", { version, password }),
   stats: () => request<Stats>("GET", "/server/stats"),
   services: () => request<{ services: Service[] }>("GET", "/server/services"),
   serviceOp: (name: string, op: string) => request<unknown>("POST", `/server/services/${name}/${op}`),

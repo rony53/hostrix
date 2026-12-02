@@ -22,7 +22,7 @@ const (
 
 // accountDirs are created inside every home. Web-server access (ACLs) is added in Phase 3
 // together with the first vhost; until then the home is 0700 and unreadable by nginx.
-var accountDirs = []string{"public_html", "logs", "tmp", "mail"}
+var accountDirs = []string{"domains", "logs", "tmp", "mail"}
 
 type pwEntry struct {
 	Name string

@@ -1,6 +1,7 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api, Domain, ProtectedDir, Redirect, User } from "../api";
 import { AccountSelect, useAccountPicker } from "../components/AccountPicker";
+import { DomainFocus } from "../nav";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
 
@@ -11,14 +12,14 @@ function CertBadge({ d }: { d: Domain }) {
   return <span className={tone} title={`expires ${d.certificate.not_after}`}>{label}</span>;
 }
 
-export default function Domains({ me }: { me: User }) {
+export default function Domains({ me, focus }: { me: User; focus?: DomainFocus }) {
   const { manager, customers, accountId, setAccountId } = useAccountPicker(me);
   const [domains, setDomains] = useState<Domain[]>([]);
   const [versions, setVersions] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
-  const [selected, setSelected] = useState<number | null>(null);
-  const [form, setForm] = useState({ name: "", type: "primary", parent_id: "", php_version: "" });
+  const [selected, setSelected] = useState<number | null>(focus?.domainId ?? null);
+  const [form, setForm] = useState({ name: "", type: focus?.add ?? "primary", parent_id: "", php_version: "" });
   const ready = !manager || accountId !== undefined;
 
   const load = useCallback(() => {
@@ -89,15 +90,17 @@ export default function Domains({ me }: { me: User }) {
         </table>
       </div>
 
-      {current && <Manage key={current.id} d={current} versions={versions} onChanged={load} onClosed={() => setSelected(null)} />}
+      {current && <Manage key={current.id} initialTab={focus?.tab} d={current} versions={versions} onChanged={load} onClosed={() => setSelected(null)} />}
     </div>
   );
 }
 
 type Tab = "settings" | "ssl" | "redirects" | "php" | "errors" | "protect";
 
-function Manage({ d, versions, onChanged, onClosed }: { d: Domain; versions: string[]; onChanged: () => void; onClosed: () => void }) {
-  const [tab, setTab] = useState<Tab>("settings");
+function Manage({ d, versions, onChanged, onClosed, initialTab }: { d: Domain; versions: string[]; onChanged: () => void; onClosed: () => void; initialTab?: Tab }) {
+  const [tab, setTab] = useState<Tab>(initialTab ?? "settings");
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => { if (initialTab) box.current?.scrollIntoView({ block: "start" }); }, [initialTab]);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
@@ -113,7 +116,7 @@ function Manage({ d, versions, onChanged, onClosed }: { d: Domain; versions: str
   }
 
   return (
-    <section className="card space-y-4" aria-label={`Manage ${d.name}`}>
+    <section ref={box} className="card space-y-4" aria-label={`Manage ${d.name}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-lg font-semibold">{d.name}</h2>
         <span className="text-sm text-slate-500">docroot ~/{d.docroot}</span>
@@ -131,7 +134,7 @@ function Manage({ d, versions, onChanged, onClosed }: { d: Domain; versions: str
           <nav className="flex flex-wrap gap-1" aria-label="Domain settings">
             {tabs.map(([id, label]) => (
               <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined}
-                className={`rounded-md px-3 py-1.5 text-sm ${tab === id ? "bg-indigo-600 text-white" : "hover:bg-slate-100 dark:hover:bg-slate-700"}`}>{label}</button>
+                className={`rounded-md px-3 py-1.5 text-sm ${tab === id ? "bg-sky-600 text-white" : "hover:bg-slate-100 dark:hover:bg-slate-700"}`}>{label}</button>
             ))}
           </nav>
           {tab === "settings" && <Settings d={d} versions={versions} run={run} />}

@@ -27,7 +27,7 @@ vet:
 lint:
 	golangci-lint run ./...
 
-tarball: build
+tarball: build   # releases: make tarball VERSION=X.Y.Z (see scripts/release.ps1)
 	tar -C $(OUT) -czf $(OUT)/hostrix-linux-amd64.tar.gz hostrix-api hostrix-agent hostrixctl
 	cd $(OUT) && sha256sum hostrix-linux-amd64.tar.gz > SHA256SUMS
 

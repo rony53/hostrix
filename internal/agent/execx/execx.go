@@ -25,6 +25,8 @@ var allowed = map[string]bool{
 	// Phase 4
 	"mariadb-dump": true, "mariadb-check": true, "pdnsutil": true, "pure-pw": true, "gpasswd": true,
 	"sshd": true,
+	// self-update: verify release signatures, start the updater outside the agent's sandbox
+	"ssh-keygen": true, "systemd-run": true,
 }
 
 // versioned binaries such as php-fpm8.3 (Debian/Ubuntu multi-version PHP).

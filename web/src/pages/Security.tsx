@@ -34,7 +34,7 @@ export default function Security({ me, onChanged }: { me: User; onChanged: () =>
           <form onSubmit={verify} className="space-y-3">
             <p className="text-sm">Add this secret to your authenticator app, then enter the 6-digit code.</p>
             <code className="block break-all rounded bg-slate-100 p-2 text-sm dark:bg-slate-900">{enroll.secret}</code>
-            <a className="text-sm text-indigo-600 underline dark:text-indigo-400" href={enroll.otpauth_url}>Open in authenticator app</a>
+            <a className="text-sm text-sky-600 underline dark:text-sky-400" href={enroll.otpauth_url}>Open in authenticator app</a>
             <input className="input" inputMode="numeric" autoComplete="one-time-code" aria-label="Authentication code" value={code} onChange={(e) => setCode(e.target.value)} required />
             <button className="btn">Verify and enable</button>
           </form>

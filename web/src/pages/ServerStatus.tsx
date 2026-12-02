@@ -10,7 +10,7 @@ function Meter({ label, value, max, text }: { label: string; value: number; max:
   );
 }
 
-export default function Dashboard() {
+export default function ServerStatus() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [error, setError] = useState("");

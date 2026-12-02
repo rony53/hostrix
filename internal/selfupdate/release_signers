@@ -1,0 +1,3 @@
+# Public key(s) allowed to sign Hostrix releases (OpenSSH allowed_signers format).
+# Written by:  powershell -File scripts\release.ps1 -Init
+# While this file has no key, the panel refuses to update itself.

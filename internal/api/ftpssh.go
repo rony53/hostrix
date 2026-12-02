@@ -133,7 +133,7 @@ func (rt *router) ftpCreate(w http.ResponseWriter, r *http.Request, p *principal
 		return
 	}
 	if req.HomeSubdir == "" {
-		req.HomeSubdir = "public_html"
+		req.HomeSubdir = "domains"
 	}
 	sub, err := webspec.ValidateRelDir("home_subdir", req.HomeSubdir)
 	if err != nil {

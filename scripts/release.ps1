@@ -1,0 +1,78 @@
+# Build, sign and publish a Hostrix release from this PC.
+#
+#   One time:      powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Init
+#   Each release:  powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.3.0 -Notes "What changed"
+#
+# Needs: Docker Desktop (running), OpenSSH (ssh-keygen), GitHub CLI (gh, logged in).
+# The private key stays on this PC. Anyone holding it can run code as root on every server that
+# trusts it: protect it with a passphrase, back it up, and never commit it.
+param(
+  [switch]$Init,
+  [string]$Version = "",
+  [string]$Notes = "",
+  [string]$Repo = "rony53/hostrix",
+  [string]$Key = "$HOME\.ssh\hostrix_release",
+  [switch]$NoPublish
+)
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+$signers = Join-Path $root "internal\selfupdate\release_signers"
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+
+function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed" } }
+
+if ($Init) {
+  if (-not (Test-Path $Key)) {
+    New-Item -ItemType Directory -Force (Split-Path -Parent $Key) | Out-Null
+    Write-Host "Creating the release signing key. Choose a passphrase when asked."
+    ssh-keygen -t ed25519 -C "hostrix release key" -f $Key
+    Assert-Ok "key generation"
+  }
+  $pub = ((Get-Content "$Key.pub" -Raw).Trim() -split "\s+")
+  $line = "releases@hostrix namespaces=`"hostrix-release`" $($pub[0]) $($pub[1])"
+  $text = "# Public key(s) allowed to sign Hostrix releases (OpenSSH allowed_signers format).`n$line`n"
+  [IO.File]::WriteAllText($signers, $text, $utf8)
+  Write-Host "Public key written to internal\selfupdate\release_signers. Commit and push it,"
+  Write-Host "then install that build on your server once by hand. After that the Update button works."
+  return
+}
+
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "give -Version as X.Y.Z" }
+if (-not (Test-Path $Key)) { throw "no signing key at $Key; run with -Init first" }
+if (-not (Select-String -Path $signers -Pattern "ssh-ed25519 " -Quiet)) { throw "release_signers has no key; run with -Init first" }
+
+$out = Join-Path $root "dist\release"
+New-Item -ItemType Directory -Force $out | Out-Null
+
+Write-Host "== building the web UI"
+# node_modules lives in a Docker volume so the Linux install does not replace the Windows one
+docker run --rm -v "${root}:/src" -v hostrix-nodemod:/src/web/node_modules -w /src/web node:22 sh -c "npm ci && npm run build"
+Assert-Ok "web build"
+
+Write-Host "== building and testing the programs ($Version)"
+docker run --rm -v "${root}:/src" -v hostrix-gomod:/go/pkg/mod -w /src golang:latest sh -c "git config --global --add safe.directory /src && go test ./... && make build VERSION=$Version && tar -C dist -czf dist/release/hostrix-linux-amd64.tar.gz hostrix-api hostrix-agent hostrixctl"
+Assert-Ok "build or tests"
+
+$tar = Join-Path $out "hostrix-linux-amd64.tar.gz"
+$manifest = Join-Path $out "release.json"
+$data = [ordered]@{
+  version = $Version
+  sha256  = (Get-FileHash $tar -Algorithm SHA256).Hash.ToLower()
+  size    = (Get-Item $tar).Length
+  notes   = $Notes
+}
+[IO.File]::WriteAllText($manifest, ($data | ConvertTo-Json -Compress), $utf8)
+
+Write-Host "== signing"
+if (Test-Path "$manifest.sig") { Remove-Item "$manifest.sig" }
+ssh-keygen -Y sign -f $Key -n hostrix-release $manifest
+Assert-Ok "signing"
+cmd /c "ssh-keygen -Y verify -f `"$signers`" -I releases@hostrix -n hostrix-release -s `"$manifest.sig`" < `"$manifest`""
+Assert-Ok "signature check against release_signers"
+
+if ($NoPublish) { Write-Host "Built and signed in $out (not published)."; return }
+Write-Host "== publishing v$Version to $Repo"
+gh release create "v$Version" $tar $manifest "$manifest.sig" --repo $Repo --title "Hostrix $Version" --notes "$Notes" --latest
+Assert-Ok "publishing"
+Write-Host "Done. Open the panel, go to Update Hostrix and press Update."

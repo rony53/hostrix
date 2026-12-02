@@ -85,7 +85,7 @@ hostrix/
 /var/log/hostrix/                  api.log agent.log
 /run/hostrix/agent.sock            0660 root:hostrix
 /etc/nginx/conf.d/hostrix/         generated vhosts (one file per domain)
-/home/<account>/                   public_html/ mail/ logs/ tmp/ .ssh/ apps/ backups-local/
+/home/<account>/                   domains/<domain>/public_html/ mail/ logs/ tmp/ .ssh/ apps/ backups-local/
 ```
 
 ## Enforced conventions

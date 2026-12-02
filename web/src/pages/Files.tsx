@@ -50,7 +50,7 @@ export default function Files({ me, dark }: { me: User; dark: boolean }) {
   const rename = () => { if (!one) return; const n = window.prompt("New name", one); if (n && n !== one) act(() => api.fsOp("move", { from: join(path, one), to: join(path, n) }, accountId)); };
   const moveCopy = (op: "move" | "copy") => {
     if (!one) return;
-    const to = window.prompt(`${op === "move" ? "Move" : "Copy"} "${one}" to (full path from your home, e.g. public_html/${one})`, join(path, one));
+    const to = window.prompt(`${op === "move" ? "Move" : "Copy"} "${one}" to (full path from your home, e.g. domains/example.com/public_html/${one})`, join(path, one));
     if (to) act(() => api.fsOp(op, { from: join(path, one), to }, accountId), op === "move" ? "Moved." : "Copied.");
   };
   const del = (permanent: boolean) => {
@@ -166,11 +166,11 @@ export default function Files({ me, dark }: { me: User; dark: boolean }) {
           )}
 
           {view === "files" && (
-            <div className={`card overflow-x-auto p-0 ${drag ? "ring-2 ring-indigo-500" : ""}`}>
+            <div className={`card overflow-x-auto p-0 ${drag ? "ring-2 ring-sky-500" : ""}`}>
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-slate-500"><tr><th className="w-8 p-3"><input type="checkbox" aria-label="Select all" checked={entries.length > 0 && sel.size === entries.length} onChange={(e) => setSel(e.target.checked ? new Set(entries.map((x) => x.name)) : new Set())} /></th><th className="p-3">Name</th><th className="p-3">Size</th><th className="p-3">Perms</th><th className="p-3">Modified</th></tr></thead>
                 <tbody>
-                  {path !== "." && <tr className="border-t border-slate-200 dark:border-slate-700"><td /><td className="p-3" colSpan={4}><button className="text-indigo-600 hover:underline dark:text-indigo-400" onClick={() => setPath(parentOf(path))}>⬑ ..</button></td></tr>}
+                  {path !== "." && <tr className="border-t border-slate-200 dark:border-slate-700"><td /><td className="p-3" colSpan={4}><button className="text-sky-600 hover:underline dark:text-sky-400" onClick={() => setPath(parentOf(path))}>⬑ ..</button></td></tr>}
                   {entries.map((e) => (
                     <tr key={e.name} className="border-t border-slate-200 dark:border-slate-700">
                       <td className="p-3"><input type="checkbox" aria-label={`Select ${e.name}`} checked={sel.has(e.name)} onChange={() => toggle(e.name)} /></td>

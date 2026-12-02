@@ -367,10 +367,7 @@ func (rt *router) domainCreate(w http.ResponseWriter, r *http.Request, p *princi
 				return
 			}
 		}
-		d.DocRoot = "public_html"
-		if req.Type == "addon" {
-			d.DocRoot = "domains/" + name + "/public_html"
-		}
+		d.DocRoot = "domains/" + name + "/public_html" // every site: ~/domains/<domain>/public_html
 	case "subdomain", "alias":
 		if req.ParentID == nil {
 			s.fail(w, r, fmt.Errorf("%w: parent_id is required", validate.ErrInvalid), false)

@@ -133,7 +133,7 @@ Idempotency: every action is "make the world match args". Re-running is a no-op.
 | Layer | Mechanism |
 |---|---|
 | Identity | Linux user `u_<name>`, uid 10000+ (allocated from `users.uid`), primary group same name. Home `/home/<name>` mode `0700`. |
-| Web server access | `www-data` gets traverse-only POSIX ACL (`u:www-data:--x`) on home and `r-x` on `public_html`; no group membership games. |
+| Web server access | `www-data` gets traverse-only POSIX ACL (`u:www-data:--x`) on home and `r-x` on each site's `domains/<domain>/public_html`; no group membership games. |
 | PHP | One FPM pool per (account, PHP version): `user=group=<name>`, socket `/run/php/<ver>/<name>.sock` (`0660 name:www-data`), `open_basedir`, `disable_functions`, `upload_tmp_dir`/`session.save_path` inside home. |
 | Resource limits | Per-account `hostrix-<name>.slice` (cgroups v2: `CPUQuota`, `MemoryMax`, `TasksMax`, `IOWeight`) applied to the user's Node/Python services, cron jobs, SSH sessions (`user-<uid>.slice` property). **PHP-FPM caveat:** a shared FPM master cannot be placed in per-tenant cgroups. Default `isolation=shared` uses pool limits (`pm.max_children`, `rlimit_*`, `request_terminate_timeout`). Package option `isolation=dedicated` runs a per-account FPM master as `hostrix-php@<ver>-<name>.service` inside the slice (costs ~10–20 MB RAM per account). |
 | Disk | XFS project quotas or ext4 user/prj quotas; installer detects; if unavailable, accounting-only via scheduled `du` with a loud warning. Mailboxes live in the account's home so they count (see §7.7). |

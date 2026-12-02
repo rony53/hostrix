@@ -69,7 +69,7 @@ RBAC + ownership: `can(actor, action, resource)` is a single policy function (`i
 ```http
 POST /api/v1/domains
 Cookie: __Host-hx_session=…   X-CSRF-Token: …   Idempotency-Key: 7f1…
-{"name":"example.com","type":"addon","docroot":"public_html/example.com","php_version":"8.3"}
+{"name":"example.com","type":"addon","docroot":"domains/example.com/public_html","php_version":"8.3"}
 
 202 Accepted
 {"domain":{"id":42,"name":"example.com","status":"pending"},"job_id":913}

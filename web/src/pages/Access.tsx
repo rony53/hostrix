@@ -9,7 +9,7 @@ export default function Access({ me }: { me: User }) {
   const { manager, customers, accountId, setAccountId } = useAccountPicker(me);
   const [ftp, setFtp] = useState<{ accounts: FTPAcc[]; prefix: string; connection: Record<string, string | number> } | null>(null);
   const [ssh, setSsh] = useState<{ keys: SSHKey[]; shell: string; shell_allowed: boolean; connection: Record<string, string | number> } | null>(null);
-  const [f, setF] = useState({ name: "", password: "", home_subdir: "public_html", quota_mb: 0 });
+  const [f, setF] = useState({ name: "", password: "", home_subdir: "domains", quota_mb: 0 });
   const [k, setK] = useState({ label: "", public_key: "" });
   const [priv, setPriv] = useState("");
   const [error, setError] = useState("");
@@ -40,7 +40,7 @@ export default function Access({ me }: { me: User }) {
         <form className="grid gap-2 sm:grid-cols-5" onSubmit={(e: FormEvent) => { e.preventDefault(); run(() => api4.ftpCreate({ name: f.name, password: f.password, home_subdir: f.home_subdir, quota_mb: f.quota_mb }, accountId), `Created ${ftp?.prefix}${f.name}.`).then(() => setF({ ...f, name: "", password: "" })); }}>
           <div className="flex items-center gap-1"><span className="text-sm text-slate-500">{ftp?.prefix}</span><input aria-label="FTP user" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="dev" required /></div>
           <input aria-label="FTP password" type="password" autoComplete="new-password" className="input" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder="password (12+)" required />
-          <input aria-label="Directory" className="input" value={f.home_subdir} onChange={(e) => setF({ ...f, home_subdir: e.target.value })} placeholder="public_html" />
+          <input aria-label="Directory" className="input" value={f.home_subdir} onChange={(e) => setF({ ...f, home_subdir: e.target.value })} placeholder="domains/example.com/public_html" />
           <input aria-label="Quota MB" type="number" min={0} className="input" value={f.quota_mb} onChange={(e) => setF({ ...f, quota_mb: Number(e.target.value) })} title="0 = unlimited" />
           <button className="btn">Add</button></form>
         <table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th>User</th><th>Directory</th><th>Quota</th><th>Status</th><th /></tr></thead>

@@ -162,6 +162,11 @@ func (rt *router) logout(w http.ResponseWriter, r *http.Request, p *principal) {
 
 func (rt *router) me(w http.ResponseWriter, r *http.Request, p *principal) {
 	out := map[string]any{"user": p.User}
+	if p.User.PackageID != nil { // customers see the limits of their own plan (and only theirs)
+		if pkg, err := rt.s.Store.GetPackage(r.Context(), *p.User.PackageID); err == nil {
+			out["package"] = pkg
+		}
+	}
 	if p.Session != nil {
 		out["csrf_token"] = p.Session.CSRFSecret
 		out["impersonating"] = p.Session.ImpersonatorID != nil

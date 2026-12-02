@@ -8,14 +8,17 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"os/user"
 	"path/filepath"
 	"strconv"
 	"syscall"
+	"time"
 
 	"github.com/hostrix/hostrix/internal/agent/actions"
+	"github.com/hostrix/hostrix/internal/agent/execx"
 	"github.com/hostrix/hostrix/internal/agent/helper"
 	"github.com/hostrix/hostrix/internal/agent/install"
 	"github.com/hostrix/hostrix/internal/agent/jailshell"
@@ -24,6 +27,7 @@ import (
 	"github.com/hostrix/hostrix/internal/agent/txn"
 	"github.com/hostrix/hostrix/internal/config"
 	"github.com/hostrix/hostrix/internal/crypto"
+	"github.com/hostrix/hostrix/internal/selfupdate"
 	"github.com/hostrix/hostrix/internal/version"
 )
 
@@ -44,6 +48,8 @@ func main() {
 		os.Exit(helper.Main())
 	case "shell": // sshd ForceCommand for jailed-shell users (runs as the user)
 		os.Exit(jailshell.Main())
+	case "apply-update": // started by the agent through systemd-run; never run by hand
+		err = applyUpdate(args)
 	case "version":
 		fmt.Println(version.String())
 	default:
@@ -97,6 +103,61 @@ func serve(log *slog.Logger, args []string) error {
 	defer stop()
 	log.Info("hostrix-agent starting", "version", version.String(), "os", plat.ID+" "+plat.VersionID)
 	return srv.Serve(ctx)
+}
+
+func applyUpdate(args []string) error {
+	fs := flag.NewFlagSet("apply-update", flag.ExitOnError)
+	staged := fs.String("staged", "", "directory with the verified new binaries")
+	to := fs.String("version", "", "version being installed")
+	cfgPath := fs.String("config", "/etc/hostrix/hostrix.toml", "path to hostrix.toml")
+	_ = fs.Parse(args)
+	paths := actions.DefaultPaths()
+	if os.Geteuid() != 0 || *staged != filepath.Join(paths.UpdateDir, "staged") {
+		return fmt.Errorf("apply-update is started by the agent only")
+	}
+	cfg, err := config.Load(*cfgPath, false)
+	if err != nil {
+		return err
+	}
+	a := &selfupdate.Apply{Run: execx.OS{}, BinDir: paths.BinDir, Staged: *staged,
+		BackupDir: filepath.Join(paths.UpdateDir, "previous"), StatusPath: filepath.Join(paths.UpdateDir, "status.json"),
+		DB: cfg.PanelDB(), From: version.Version, To: *to,
+		Healthy: func(ctx context.Context) error { return panelHealthy(ctx, cfg) }}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
+	defer cancel()
+	return a.Do(ctx)
+}
+
+// panelHealthy waits until both services have stayed active and the admin port accepts
+// connections for several consecutive checks (a crash loop never gets that far).
+func panelHealthy(ctx context.Context, cfg config.Config) error {
+	_, port, err := net.SplitHostPort(cfg.API.AdminListen)
+	if err != nil {
+		return err
+	}
+	good := 0
+	for i := 0; i < 45; i++ {
+		time.Sleep(2 * time.Second)
+		ok := true
+		for _, unit := range []string{"hostrix-agent.service", "hostrix-api.service"} {
+			res, err := (execx.OS{}).Run(ctx, execx.Cmd{Bin: "systemctl", Args: []string{"is-active", unit}})
+			ok = ok && err == nil && res.Code == 0
+		}
+		if ok {
+			c, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", port), 2*time.Second)
+			if ok = err == nil; ok {
+				_ = c.Close()
+			}
+		}
+		if !ok {
+			good = 0
+			continue
+		}
+		if good++; good >= 6 {
+			return nil
+		}
+	}
+	return fmt.Errorf("the new version did not come up")
 }
 
 func installCmd(args []string) error {
