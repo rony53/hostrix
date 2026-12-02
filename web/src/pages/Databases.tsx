@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { fmtBytes, User } from "../api";
 import { api4, DBList } from "../api4";
 import { AccountSelect, useAccountPicker } from "../components/AccountPicker";
+import { openPhpMyAdmin } from "../pma";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
 
@@ -26,16 +27,9 @@ export default function Databases({ me }: { me: User }) {
     try { await fn(); if (ok) setNote(ok); load(); } catch (e) { setError(errMsg(e)); }
   };
 
-  // phpMyAdmin sign-in: the one-time token is POSTed from a form so it never appears in a URL, history or logs.
   async function openPMA() {
     setError("");
-    try {
-      const r = await api4.sso(accountId);
-      const f = document.createElement("form");
-      f.method = "POST"; f.action = r.url; f.target = "_blank";
-      const i = document.createElement("input"); i.type = "hidden"; i.name = "token"; i.value = r.token;
-      f.appendChild(i); document.body.appendChild(f); f.submit(); f.remove();
-    } catch (e) { setError(errMsg(e)); }
+    try { await openPhpMyAdmin(accountId); } catch (e) { setError(errMsg(e)); }
   }
 
   const toggleGrant = (user: DBList["users"][number], dbID: number, priv: string) => {
@@ -62,7 +56,7 @@ export default function Databases({ me }: { me: User }) {
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Databases</h2>
-          <button className="btn" onClick={openPMA} disabled={!d || d.databases.length === 0}>Open phpMyAdmin</button>
+          <button className="btn" onClick={openPMA} disabled={!d || d.databases.length === 0} title={d && d.databases.length === 0 ? "Create a database first" : undefined}>Open phpMyAdmin</button>
         </div>
         <form className="flex flex-wrap gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); run(() => api4.dbCreate(dbName, accountId), `Created ${dbName}.`).then(() => setDbName("")); }}>
           <div className="flex items-center gap-1"><span className="text-sm text-slate-500">{d?.prefix}</span>
@@ -80,7 +74,7 @@ export default function Databases({ me }: { me: User }) {
                 <button className="btn-ghost text-red-600" onClick={() => { if (window.confirm(`Permanently delete ${x.name} and all its data?`)) run(() => api4.dbDelete(x.id)); }}>delete</button>
               </td></tr>))}
           </tbody></table>
-        {d && d.databases.length === 0 && <p className="text-sm text-slate-500">No databases yet.</p>}
+        {d && d.databases.length === 0 && <p className="text-sm text-slate-500">No databases yet. Create one to use phpMyAdmin.</p>}
       </section>
 
       <section className="card space-y-3">

@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"regexp"
 	"runtime/debug"
 	"strconv"
 
@@ -56,8 +57,25 @@ func recoverMW(log *slog.Logger) middleware {
 	}
 }
 
-func securityHeadersMW(next http.Handler) http.Handler {
+var reCSPHost = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,252})$`)
+
+// formAction lists where the panel's forms may submit: itself, plus phpMyAdmin on the same host
+// but its own port (the single sign-on token is POSTed there). The Host header is only used when
+// it is a plain hostname or IPv4 address, so it cannot add directives to the policy.
+func formAction(requestHost, pmaPort string) string {
+	host := requestHost
+	if h, _, err := net.SplitHostPort(requestHost); err == nil {
+		host = h
+	}
+	if n, err := strconv.Atoi(pmaPort); err != nil || n < 1 || n > 65535 || !reCSPHost.MatchString(host) {
+		return "'self'"
+	}
+	return "'self' https://" + host + ":" + pmaPort
+}
+
+func (s *Server) securityHeadersMW(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pmaPort := s.Store.GetSetting(r.Context(), "pma.port", "2096")
 		h := w.Header()
 		h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -69,7 +87,7 @@ func securityHeadersMW(next http.Handler) http.Handler {
 		// elements and attributes at runtime); blob: workers are Monaco's language/editor workers.
 		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "+
 			"img-src 'self' data:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; "+
-			"frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
+			"frame-ancestors 'none'; base-uri 'none'; form-action "+formAction(r.Host, pmaPort)+"; object-src 'none'")
 		next.ServeHTTP(w, r)
 	})
 }

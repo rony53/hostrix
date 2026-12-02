@@ -62,7 +62,7 @@ func (s *Server) Handler(kind string) http.Handler {
 	mux := http.NewServeMux()
 	h := &router{s: s, kind: kind, mux: mux}
 	h.routes()
-	return chain(mux, recoverMW(s.Log), requestIDMW, securityHeadersMW, bodyLimitMW(1<<20))
+	return chain(mux, recoverMW(s.Log), requestIDMW, s.securityHeadersMW, bodyLimitMW(1<<20))
 }
 
 // ListenAndServe runs both panel ports until ctx is cancelled.

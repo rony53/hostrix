@@ -3,6 +3,7 @@ import { api, Domain, fmtBytes, PlanLimits, User } from "../api";
 import { api4 } from "../api4";
 import { Row, SearchBox, SideCard, SideRow, TileSections } from "../components/Dash";
 import { DomainFocus, matches, Page, sectionsFor, Tile } from "../nav";
+import { openPhpMyAdmin } from "../pma";
 
 interface Data { plan?: PlanLimits; disk?: number; domains: Domain[]; databases?: number; ftp?: number }
 
@@ -30,11 +31,21 @@ const info = (label: string, value: string) => (
 export default function UserHome({ me, go, domainId, setDomainId }: { me: User; go: (p: Page, f?: DomainFocus) => void; domainId?: number; setDomainId: (id: number) => void }) {
   const [query, setQuery] = useState("");
   const [d, setD] = useState<Data>({ domains: [] });
+  const [error, setError] = useState("");
   useEffect(() => { let alive = true; load().then((v) => alive && setD(v)); return () => { alive = false; }; }, []);
 
   const selectable = d.domains.filter((x) => x.type !== "alias");
   const domain = selectable.find((x) => x.id === domainId) ?? selectable.find((x) => x.type === "primary") ?? selectable[0];
-  const open = (t: Tile) => go(t.page, t.page === "domains" ? { domainId: t.tab ? domain?.id : undefined, tab: t.tab, add: t.add } : undefined);
+  const open = (t: Tile) => {
+    // phpMyAdmin opens straight away; without a database there is nothing to sign in to yet
+    if (t.launch === "phpmyadmin" && d.databases !== 0) {
+      setError("");
+      openPhpMyAdmin().catch((e) => setError(e instanceof Error ? e.message : "failed"));
+      return;
+    }
+    openPage(t);
+  };
+  const openPage = (t: Tile) => go(t.page, t.page === "domains" ? { domainId: t.tab ? domain?.id : undefined, tab: t.tab, add: t.add } : undefined);
   const sections = sectionsFor(me.role).map((s) => ({ ...s, tiles: s.tiles.filter((t) => matches(t, query)) })).filter((s) => s.tiles.length);
 
   const count = (...types: string[]) => d.domains.filter((x) => types.includes(x.type)).length;
@@ -49,6 +60,7 @@ export default function UserHome({ me, go, domainId, setDomainId }: { me: User; 
 
   return (
     <div className="space-y-4">
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <SearchBox query={query} setQuery={setQuery} onSubmit={() => { const first = sections[0]?.tiles[0]; if (query && first) open(first); }} />
       <div className="flex justify-end">
         {selectable.length > 0 ? (

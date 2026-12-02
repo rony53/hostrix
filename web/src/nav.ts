@@ -8,7 +8,7 @@ export type Page = "dashboard" | "update" | "status" | "accounts" | "packages" |
 export type DomainTab = "settings" | "ssl" | "redirects" | "php" | "errors" | "protect";
 // What the Domains page should open on when it is reached from a tile.
 export interface DomainFocus { domainId?: number; tab?: DomainTab; add?: "subdomain" | "alias" }
-export interface Tile { label: string; page: Page; icon: IconName; tone?: Tone; words?: string; tab?: DomainTab; add?: "subdomain" | "alias" }
+export interface Tile { label: string; page: Page; icon: IconName; tone?: Tone; words?: string; tab?: DomainTab; add?: "subdomain" | "alias"; launch?: "phpmyadmin" }
 export interface Section { title: string; tiles: Tile[] }
 
 export const pageTitles: Record<Page, string> = {
@@ -41,7 +41,7 @@ const customerSections: Section[] = [
     { label: "My Account", page: "accounts", icon: "users", words: "profile email" },
   ] },
   { title: "Extra Features", tiles: [
-    { label: "phpMyAdmin", page: "databases", icon: "chart", tone: "green", words: "sql" },
+    { label: "phpMyAdmin", page: "databases", icon: "chart", tone: "green", words: "sql", launch: "phpmyadmin" },
   ] },
 ];
 
