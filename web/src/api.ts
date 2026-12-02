@@ -7,6 +7,7 @@ export interface User {
 export interface Pkg {
   id: number; name: string; disk_mb: number; bandwidth_mb: number; max_domains: number; memory_mb: number; cpu_percent: number;
   inodes: number; max_databases: number; max_mailboxes: number; isolation: string;
+  max_subdomains: number; max_aliases: number; max_ftp: number;
 }
 // Limits of the signed-in customer's own package; 0 means unlimited.
 export interface PlanLimits {
@@ -77,6 +78,7 @@ export const api = {
   deleteAccount: (id: number) => request<void>("DELETE", `/accounts/${id}`),
   packages: () => request<{ packages: Pkg[] }>("GET", "/packages"),
   createPackage: (b: Partial<Pkg>) => request<{ package: Pkg }>("POST", "/packages", b),
+  updatePackage: (id: number, b: Partial<Pkg>) => request<{ package: Pkg }>("PUT", `/packages/${id}`, b),
   deletePackage: (id: number) => request<void>("DELETE", `/packages/${id}`),
 
   // ---- web hosting ----

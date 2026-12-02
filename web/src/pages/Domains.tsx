@@ -29,6 +29,10 @@ export default function Domains({ me, focus }: { me: User; focus?: DomainFocus }
   useEffect(load, [load]);
   useEffect(() => { api.phpVersions().then((r) => setVersions(r.versions)).catch(() => undefined); }, []);
 
+  // An account has exactly one primary domain, so once it exists further sites are addon domains.
+  const hasPrimary = domains.some((d) => d.type === "primary");
+  useEffect(() => { if (hasPrimary) setForm((f) => (f.type === "primary" ? { ...f, type: "addon" } : f)); }, [hasPrimary, form.type]);
+
   async function create(e: FormEvent) {
     e.preventDefault(); setError(""); setNote("");
     try {
@@ -38,7 +42,10 @@ export default function Domains({ me, focus }: { me: User; focus?: DomainFocus }
       const r = await api.createDomain(body, accountId);
       setNote(`Added ${r.domain.name}.` + (r.warnings?.length ? ` ${r.warnings.join(" ")}` : ""));
       setForm({ ...form, name: "" }); load();
-    } catch (err) { setError(errMsg(err)); }
+    } catch (err) {
+      const m = errMsg(err);
+      setError(m.includes("your package allows") ? `${m}. An administrator can raise this limit under Hosting Packages.` : m);
+    }
   }
 
   const parents = domains.filter((d) => d.type === "primary" || d.type === "addon" || (form.type === "alias" && d.type === "subdomain"));
@@ -56,7 +63,7 @@ export default function Domains({ me, focus }: { me: User; focus?: DomainFocus }
           <input id="dn" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="example.com" required /></div>
         <div><label className="label" htmlFor="dt">Type</label>
           <select id="dt" className="input" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value, parent_id: "" })}>
-            <option value="primary">Primary domain</option><option value="addon">Addon domain</option>
+            <option value="primary" disabled={hasPrimary}>Primary domain{hasPrimary ? " (already added)" : ""}</option><option value="addon">Addon domain</option>
             <option value="subdomain">Subdomain</option><option value="alias">Alias (parked)</option></select></div>
         {(form.type === "subdomain" || form.type === "alias") && (
           <div><label className="label" htmlFor="dp">{form.type === "alias" ? "Points to" : "Under"}</label>

@@ -1,44 +1,80 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, Pkg } from "../api";
 
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
+
+// Every limit offered by the form. 0 means unlimited.
+const limits = [
+  ["disk_mb", "Disk (MB)"], ["memory_mb", "Memory (MB)"], ["cpu_percent", "CPU % (100 = 1 core)"],
+  ["max_domains", "Domains"], ["max_subdomains", "Subdomains"], ["max_aliases", "Domain pointers"],
+  ["max_databases", "Databases"], ["max_ftp", "FTP accounts"],
+] as const;
+type Key = (typeof limits)[number][0];
+
+const blank: { name: string } & Record<Key, number> = {
+  name: "", disk_mb: 1024, memory_mb: 1024, cpu_percent: 100, max_domains: 5, max_subdomains: 10, max_aliases: 5, max_databases: 5, max_ftp: 5,
+};
+
 export default function Packages() {
   const [pkgs, setPkgs] = useState<Pkg[]>([]);
   const [error, setError] = useState("");
-  const [f, setF] = useState({ name: "", disk_mb: 1024, memory_mb: 1024, cpu_percent: 100, max_domains: 1 });
-  const load = () => api.packages().then((r) => setPkgs(r.packages)).catch((e) => setError(e.message));
+  const [note, setNote] = useState("");
+  const [f, setF] = useState(blank);
+  const [editing, setEditing] = useState<Pkg | null>(null);
+  const load = () => api.packages().then((r) => setPkgs(r.packages)).catch((e) => setError(errMsg(e)));
   useEffect(() => { load(); }, []);
 
-  async function create(e: FormEvent) {
-    e.preventDefault(); setError("");
-    try { await api.createPackage(f); setF({ ...f, name: "" }); load(); } catch (err) { setError(err instanceof Error ? err.message : "failed"); }
+  const reset = () => { setEditing(null); setF(blank); };
+
+  function edit(p: Pkg) {
+    setError(""); setNote(""); setEditing(p);
+    const next = { ...blank, name: p.name };
+    for (const [k] of limits) next[k] = p[k];
+    setF(next);
+    window.scrollTo(0, 0);
   }
+
+  async function save(e: FormEvent) {
+    e.preventDefault(); setError(""); setNote("");
+    try {
+      // an update sends the whole package so settings without a field here are preserved
+      if (editing) { await api.updatePackage(editing.id, { ...editing, ...f }); setNote(`Saved ${f.name}. New domain, database and FTP limits apply immediately.`); }
+      else { await api.createPackage(f); setNote(`Created ${f.name}.`); }
+      reset(); load();
+    } catch (err) { setError(errMsg(err)); }
+  }
+
   async function del(p: Pkg) {
     if (!window.confirm(`Delete package ${p.name}?`)) return;
-    try { await api.deletePackage(p.id); load(); } catch (err) { setError(err instanceof Error ? err.message : "failed"); }
+    try { await api.deletePackage(p.id); if (editing?.id === p.id) reset(); load(); } catch (err) { setError(errMsg(err)); }
   }
-  const num = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: Number(e.target.value) });
 
   return (
     <div className="space-y-6">
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <form onSubmit={create} className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Create package">
-        <div><label className="label" htmlFor="pn">Name</label><input id="pn" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></div>
-        <div><label className="label" htmlFor="pd">Disk (MB, 0=∞)</label><input id="pd" className="input" type="number" min={0} value={f.disk_mb} onChange={num("disk_mb")} /></div>
-        <div><label className="label" htmlFor="pm">Memory (MB)</label><input id="pm" className="input" type="number" min={0} value={f.memory_mb} onChange={num("memory_mb")} /></div>
-        <div><label className="label" htmlFor="pc">CPU % (100 = 1 core)</label><input id="pc" className="input" type="number" min={0} value={f.cpu_percent} onChange={num("cpu_percent")} /></div>
-        <div className="flex items-end"><button className="btn">Add package</button></div>
+      {note && <p role="status" className="text-sm text-green-700 dark:text-green-400">{note}</p>}
+      <form onSubmit={save} className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label={editing ? "Edit package" : "Create package"}>
+        <h2 className="text-lg font-semibold sm:col-span-2 lg:col-span-5">{editing ? `Edit package ${editing.name}` : "Add a package"} <span className="text-sm font-normal text-slate-500">(0 = unlimited)</span></h2>
+        <div className="lg:col-span-2"><label className="label" htmlFor="pn">Name</label><input id="pn" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></div>
+        {limits.map(([k, label]) => (
+          <div key={k}><label className="label" htmlFor={k}>{label}</label>
+            <input id={k} className="input" type="number" min={0} value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} /></div>
+        ))}
+        <div className="flex items-end gap-2"><button className="btn">{editing ? "Save changes" : "Add package"}</button>
+          {editing && <button type="button" className="btn-ghost" onClick={reset}>Cancel</button>}</div>
       </form>
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase text-slate-500"><tr><th className="p-3">Name</th><th className="p-3">Disk</th><th className="p-3">Memory</th><th className="p-3">CPU</th><th className="p-3">Isolation</th><th className="p-3" /></tr></thead>
+          <thead className="text-left text-xs uppercase text-slate-500"><tr><th className="p-3">Name</th><th className="p-3">Disk</th><th className="p-3">Memory</th><th className="p-3">CPU</th><th className="p-3">Domains</th><th className="p-3">Databases</th><th className="p-3" /></tr></thead>
           <tbody>
             {pkgs.map((p) => (
               <tr key={p.id} className="border-t border-slate-200 dark:border-slate-700">
-                <td className="p-3 font-medium">{p.name}</td><td className="p-3">{p.disk_mb || "∞"} MB</td><td className="p-3">{p.memory_mb || "∞"} MB</td><td className="p-3">{p.cpu_percent}%</td><td className="p-3">{p.isolation}</td>
-                <td className="p-3 text-right"><button className="btn-danger" onClick={() => del(p)}>Delete</button></td>
+                <td className="p-3 font-medium">{p.name}</td><td className="p-3">{p.disk_mb || "∞"} MB</td><td className="p-3">{p.memory_mb || "∞"} MB</td><td className="p-3">{p.cpu_percent || "∞"}%</td>
+                <td className="p-3">{p.max_domains || "∞"}</td><td className="p-3">{p.max_databases || "∞"}</td>
+                <td className="whitespace-nowrap p-3 text-right space-x-1"><button className="btn-ghost" onClick={() => edit(p)}>Edit</button><button className="btn-danger" onClick={() => del(p)}>Delete</button></td>
               </tr>
             ))}
-            {pkgs.length === 0 && <tr><td className="p-3 text-slate-500" colSpan={6}>No packages yet. Create one before adding hosting accounts.</td></tr>}
+            {pkgs.length === 0 && <tr><td className="p-3 text-slate-500" colSpan={7}>No packages yet. Create one before adding hosting accounts.</td></tr>}
           </tbody>
         </table>
       </div>
