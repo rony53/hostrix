@@ -52,6 +52,9 @@ make web build
 
 The installer prints the `admin` password **once**. Save it.
 
+DNS hosting is enabled automatically with the server's IPv4 address and placeholder nameservers (`ns1.<hostname>`),
+so every domain you add gets a DNS zone. Replace the placeholders under **DNS Records → DNS server settings**, or install with `--no-dns` to leave it off.
+
 If the build is `Killed`, the server ran out of memory:
 
 ```bash
@@ -136,7 +139,7 @@ journalctl -u hostrix-agent -u hostrix-api -n 50 --no-pager
 ## Known issues
 
 - **Open phpMyAdmin** is likely blocked by the panel's `form-action` security policy, because phpMyAdmin runs on another port.
-- The DNS hosting settings (`dns.*`) have no screen yet; set them with the API (`PUT /api/v1/server/settings`).
+- Domains added while DNS hosting was off have no zone; remove and re-add them.
 - Addon-domain ownership is not verified.
 - Panel updates replace only the three Hostrix programs, not system service configuration.
 

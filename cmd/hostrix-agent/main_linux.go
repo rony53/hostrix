@@ -165,7 +165,8 @@ func installCmd(args []string) error {
 	dry := fs.Bool("dry-run", false, "print what would be done without changing anything")
 	force := fs.Bool("force", false, "overwrite an existing installation's configuration")
 	host := fs.String("hostname", "", "public hostname for the panel certificate (default: system hostname)")
+	noDNS := fs.Bool("no-dns", false, "do not enable DNS hosting automatically")
 	binDir := fs.String("bin-dir", "", "directory containing hostrix-api, hostrix-agent, hostrixctl (default: next to this binary)")
 	_ = fs.Parse(args)
-	return install.Run(context.Background(), install.Options{DryRun: *dry, Force: *force, Hostname: *host, BinDir: *binDir, Out: os.Stdout})
+	return install.Run(context.Background(), install.Options{DryRun: *dry, Force: *force, Hostname: *host, BinDir: *binDir, NoDNS: *noDNS, Out: os.Stdout})
 }

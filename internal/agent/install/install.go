@@ -28,6 +28,7 @@ type Options struct {
 	Force    bool
 	Hostname string
 	BinDir   string // where the three binaries are; default: directory of this executable
+	NoDNS    bool   // do not enable DNS hosting automatically
 	Out      io.Writer
 	Run      execx.Runner // injectable for tests
 	Cfg      *config.Config
@@ -348,6 +349,10 @@ func (in *installer) database(ctx context.Context) error {
 			st.Close()
 			return err
 		}
+	}
+	if err := in.enableDNS(ctx, st, localIPs()); err != nil {
+		st.Close()
+		return err
 	}
 	st.Close()
 	// SQLite WAL side files must be owned by the API user too.
