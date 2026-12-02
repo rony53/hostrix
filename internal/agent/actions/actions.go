@@ -151,6 +151,7 @@ func Registry() map[string]Spec {
 		proto.ActDBMaintain:  {dbMaintain, "user"},
 		proto.ActDBDump:      {dbDump, "user"},
 		proto.ActDBImport:    {dbImport, "user"},
+		proto.ActDBDetails:   {dbDetails, "user"},
 		proto.ActDBSSO:       {dbSSO, "user"},
 		proto.ActDBRemote:    {dbRemote, "admin"},
 

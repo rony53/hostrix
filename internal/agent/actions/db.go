@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -275,13 +276,13 @@ func dbStats(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if len(a.Names) == 0 {
-		return proto.DBStatsResult{Sizes: map[string]int64{}}, nil
+		return proto.DBStatsResult{Sizes: map[string]int64{}, Tables: map[string]int64{}}, nil
 	}
 	if len(a.Names) > 500 {
 		return nil, fmt.Errorf("%w: too many databases", validate.ErrInvalid)
 	}
 	var in []string
-	res := proto.DBStatsResult{Sizes: map[string]int64{}}
+	res := proto.DBStatsResult{Sizes: map[string]int64{}, Tables: map[string]int64{}}
 	for _, n := range a.Names {
 		name, err := dbspec.Prefixed(a.Owner.Username, n)
 		if err != nil {
@@ -290,7 +291,7 @@ func dbStats(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		in = append(in, ql(name))
 		res.Sizes[name] = 0
 	}
-	rows, err := e.SQL.Query(ctx, "SELECT table_schema, COALESCE(SUM(data_length+index_length),0) FROM information_schema.tables WHERE table_schema IN ("+
+	rows, err := e.SQL.Query(ctx, "SELECT table_schema, COALESCE(SUM(data_length+index_length),0), COUNT(*) FROM information_schema.tables WHERE table_schema IN ("+
 		strings.Join(in, ",")+") GROUP BY table_schema")
 	if err != nil {
 		return nil, err
@@ -299,6 +300,71 @@ func dbStats(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		var n int64
 		fmt.Sscan(r[1], &n)
 		res.Sizes[r[0]] = n
+		if len(r) > 2 {
+			res.Tables[r[0]] = number(r[2])
+		}
+	}
+	return res, nil
+}
+
+func number(s string) int64 {
+	n, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// dbDetails reads facts about one database (and the server) from information_schema.
+func dbDetails(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
+	var a proto.DBDetailsArgs
+	if err := decode(raw, &a); err != nil {
+		return nil, err
+	}
+	if err := e.dbOwner(ctx, a.Owner); err != nil {
+		return nil, err
+	}
+	var res proto.DBDetailsResult
+	first := func(query string, columns int) ([]string, error) {
+		rows, err := e.SQL.Query(ctx, query)
+		if err != nil || len(rows) == 0 || len(rows[0]) < columns {
+			return nil, err
+		}
+		return rows[0], nil
+	}
+	r, err := first("SELECT VERSION(), @@sql_mode, @@socket", 3)
+	if err != nil {
+		return nil, err
+	}
+	if r != nil {
+		res.Version, res.SQLMode, res.Socket = r[0], r[1], r[2]
+	}
+	if a.Name == "" {
+		return res, nil
+	}
+	name, err := dbspec.Prefixed(a.Owner.Username, a.Name) // the grammar makes the literal below safe
+	if err != nil {
+		return nil, err
+	}
+	if r, err = first("SELECT default_character_set_name, default_collation_name FROM information_schema.schemata WHERE schema_name="+ql(name), 2); err != nil {
+		return nil, err
+	} else if r != nil {
+		res.Charset, res.Collation = r[0], r[1]
+	}
+	if r, err = first("SELECT COALESCE(SUM(table_type<>'VIEW'),0), COALESCE(SUM(table_type='VIEW'),0), COALESCE(SUM(data_length+index_length),0) FROM information_schema.tables WHERE table_schema="+ql(name), 3); err != nil {
+		return nil, err
+	} else if r != nil {
+		res.Tables, res.Views, res.Size = number(r[0]), number(r[1]), number(r[2])
+	}
+	for _, c := range []struct {
+		table, column string
+		into          *int64
+	}{{"events", "event_schema", &res.Events}, {"triggers", "trigger_schema", &res.Triggers}, {"routines", "routine_schema", &res.Routines}} {
+		if r, err = first("SELECT COUNT(*) FROM information_schema."+c.table+" WHERE "+c.column+"="+ql(name), 1); err != nil {
+			return nil, err
+		} else if r != nil {
+			*c.into = number(r[0])
+		}
 	}
 	return res, nil
 }
@@ -376,7 +442,7 @@ func (e *Env) ensureSubdir(dirfd int, name string, uid, gid int) (int, error) {
 }
 
 func dbDump(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
-	var a proto.DBNameArgs
+	var a proto.DBDumpArgs
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
@@ -404,7 +470,11 @@ func dbDump(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	}
 	defer unix.Close(d2)
 
-	fname := fmt.Sprintf("%s-%s.sql.gz", name, time.Now().UTC().Format("20060102-150405"))
+	ext := ".sql.gz"
+	if a.Plain {
+		ext = ".sql"
+	}
+	fname := fmt.Sprintf("%s-%s%s", name, time.Now().UTC().Format("20060102-150405"), ext)
 	fd, err := unix.Openat(d2, fname, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o600)
 	if err != nil {
 		return nil, err
@@ -414,10 +484,15 @@ func dbDump(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	if err := f.Chown(uid, gid); err != nil {
 		return nil, err
 	}
-	gz := gzip.NewWriter(f)
-	res, err := e.Run.Run(ctx, execx.Cmd{Bin: "mariadb-dump", Timeout: 105 * time.Second, Stdout: gz,
+	var out io.Writer = f
+	finish := func() error { return nil }
+	if !a.Plain {
+		gz := gzip.NewWriter(f)
+		out, finish = gz, gz.Close
+	}
+	res, err := e.Run.Run(ctx, execx.Cmd{Bin: "mariadb-dump", Timeout: 105 * time.Second, Stdout: out,
 		Args: []string{"--single-transaction", "--routines", "--events", "--triggers", "--skip-lock-tables", "--default-character-set=utf8mb4", name}})
-	cerr := gz.Close()
+	cerr := finish()
 	if err == nil && res.Code != 0 {
 		err = fmt.Errorf("mariadb-dump failed: %s", strings.TrimSpace(res.Stderr))
 	}

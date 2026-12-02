@@ -143,6 +143,7 @@ func (rt *router) routes() {
 	m.HandleFunc("GET /api/v1/databases", rt.authed(rt.dbList, routeOpts{}))
 	m.HandleFunc("POST /api/v1/databases", rt.authed(rt.dbCreate, routeOpts{}))
 	m.HandleFunc("POST /api/v1/databases/sso", rt.authed(rt.dbSSO, routeOpts{cookieOnly: true}))
+	m.HandleFunc("GET /api/v1/databases/{id}", rt.authed(rt.dbGet, routeOpts{}))
 	m.HandleFunc("DELETE /api/v1/databases/{id}", rt.authed(rt.dbDelete, routeOpts{}))
 	for _, op := range []string{"optimize", "repair", "analyze", "check"} {
 		m.HandleFunc("POST /api/v1/databases/{id}/"+op, rt.authed(rt.dbMaintain(op), routeOpts{}))

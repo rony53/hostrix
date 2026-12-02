@@ -11,6 +11,7 @@ const (
 	ActDBMaintain  = "db.maintain"
 	ActDBDump      = "db.dump"
 	ActDBImport    = "db.import"
+	ActDBDetails   = "db.details"
 	ActDBSSO       = "db.sso"
 	ActDBRemote    = "db.remote"
 
@@ -59,7 +60,35 @@ type DBStatsArgs struct {
 }
 
 type DBStatsResult struct {
-	Sizes map[string]int64 `json:"sizes"`
+	Sizes  map[string]int64 `json:"sizes"`
+	Tables map[string]int64 `json:"tables"`
+}
+
+// DBDetailsArgs asks about one database of the account; an empty Name returns only the server facts.
+type DBDetailsArgs struct {
+	Owner Owner  `json:"owner"`
+	Name  string `json:"name"`
+}
+
+type DBDetailsResult struct {
+	Charset   string `json:"charset"`
+	Collation string `json:"collation"`
+	Size      int64  `json:"size"`
+	Tables    int64  `json:"tables"`
+	Views     int64  `json:"views"`
+	Events    int64  `json:"events"`
+	Triggers  int64  `json:"triggers"`
+	Routines  int64  `json:"routines"`
+	Version   string `json:"version"`
+	SQLMode   string `json:"sql_mode"`
+	Socket    string `json:"socket"`
+}
+
+// DBDumpArgs exports a database into the home, gzip-compressed unless Plain.
+type DBDumpArgs struct {
+	Owner Owner  `json:"owner"`
+	Name  string `json:"name"`
+	Plain bool   `json:"plain"`
 }
 
 type DBMaintainArgs struct {

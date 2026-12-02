@@ -40,7 +40,7 @@ export default function CreateDatabase({ prefix, accountId, onCreated }: { prefi
   const [user, setUser] = useState("");
   const [password, setPassword] = useState(() => generatePassword());
   const [show, setShow] = useState(false);
-  const [advanced, setAdvanced] = useState(true);
+  const [advanced, setAdvanced] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ database: string; user: string; password: string } | null>(null);
@@ -69,7 +69,7 @@ export default function CreateDatabase({ prefix, accountId, onCreated }: { prefi
   }
 
   return (
-    <section className="card space-y-3" aria-labelledby="newdb">
+    <section className="space-y-3" aria-labelledby="newdb">
       <h2 id="newdb" className="text-lg font-semibold">Create Database</h2>
       <p className="text-sm text-slate-600 dark:text-slate-300">
         You can choose between the simple and advanced database creation forms. The advanced form offers more control,
@@ -90,6 +90,7 @@ export default function CreateDatabase({ prefix, accountId, onCreated }: { prefi
         <Field id="db-name" label="Database Name" before={prefix}>
           <input id="db-name" className={input} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} pattern={namePattern} title={nameHint} required />
         </Field>
+        {!advanced && <p className="!mt-1 text-xs text-slate-500">A user with the same name and a secure password is generated automatically.</p>}
         {advanced && (<>
           <Field id="db-user" label="User name" before={prefix}>
             <input id="db-user" className={input} value={user} onChange={(e) => setUser(e.target.value.toLowerCase())} pattern={namePattern} title={nameHint} placeholder={name || "same as the database name"} autoComplete="off" />

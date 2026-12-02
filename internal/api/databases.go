@@ -60,6 +60,7 @@ func (rt *router) dbList(w http.ResponseWriter, r *http.Request, p *principal) {
 		rt.s.fail(w, r, err, false)
 		return
 	}
+	tables := map[string]int64{}
 	if len(dbs) > 0 { // refresh sizes (best effort: stale sizes are better than an error)
 		names := make([]string, len(dbs))
 		for i, d := range dbs {
@@ -68,6 +69,9 @@ func (rt *router) dbList(w http.ResponseWriter, r *http.Request, p *principal) {
 		var st proto.DBStatsResult
 		if err := rt.s.Agent.Call(ctx, proto.ActDBStats, p.actor(), proto.DBStatsArgs{Owner: owner(o), Names: names}, &st); err == nil {
 			rt.s.Store.SetDatabaseSizes(ctx, st.Sizes)
+			if st.Tables != nil {
+				tables = st.Tables
+			}
 			for _, d := range dbs {
 				if v, ok := st.Sizes[d.Name]; ok {
 					d.SizeBytes = v
@@ -89,7 +93,17 @@ func (rt *router) dbList(w http.ResponseWriter, r *http.Request, p *principal) {
 	if users == nil {
 		users = []*store.DBUser{}
 	}
+	var server proto.DBDetailsResult // best effort: the list is useful without it
+	_ = rt.s.Agent.Call(ctx, proto.ActDBDetails, p.actor(), proto.DBDetailsArgs{Owner: owner(o)}, &server)
+	var limit int64 // 0 = unlimited
+	if o.PackageID != nil {
+		if pkg, err := rt.s.Store.GetPackage(ctx, *o.PackageID); err == nil {
+			limit = pkg.MaxDatabases
+		}
+	}
 	writeJSON(w, 200, map[string]any{"databases": dbs, "users": users, "remote_hosts": remote, "privileges": privs,
+		"tables": tables, "max_databases": limit,
+		"server": map[string]string{"version": server.Version, "sql_mode": server.SQLMode, "socket": server.Socket},
 		"prefix": o.Username + "_", "remote_enabled": rt.s.Store.GetSetting(ctx, "db.remote_enabled", "0") == "1"})
 }
 
@@ -164,6 +178,19 @@ func (rt *router) loadDB(w http.ResponseWriter, r *http.Request, p *principal) (
 	return d, o
 }
 
+func (rt *router) dbGet(w http.ResponseWriter, r *http.Request, p *principal) {
+	d, o := rt.loadDB(w, r, p)
+	if d == nil {
+		return
+	}
+	var out proto.DBDetailsResult
+	if err := rt.s.Agent.Call(r.Context(), proto.ActDBDetails, p.actor(), proto.DBDetailsArgs{Owner: owner(o), Name: d.Name}, &out); err != nil {
+		rt.s.fail(w, r, err, p.User.Role == "admin")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"database": d, "details": out})
+}
+
 func (rt *router) dbDelete(w http.ResponseWriter, r *http.Request, p *principal) {
 	d, o := rt.loadDB(w, r, p)
 	if d == nil {
@@ -203,7 +230,7 @@ func (rt *router) dbExport(w http.ResponseWriter, r *http.Request, p *principal)
 		return
 	}
 	var out proto.DBFileResult
-	if err := rt.s.Agent.Call(r.Context(), proto.ActDBDump, p.actor(), proto.DBNameArgs{Owner: owner(o), Name: d.Name}, &out); err != nil {
+	if err := rt.s.Agent.Call(r.Context(), proto.ActDBDump, p.actor(), proto.DBDumpArgs{Owner: owner(o), Name: d.Name, Plain: r.URL.Query().Get("format") == "sql"}, &out); err != nil {
 		rt.s.fail(w, r, err, p.User.Role == "admin")
 		return
 	}

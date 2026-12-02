@@ -4,7 +4,11 @@ import { getCsrf } from "./api";
 export interface DBGrant { database_id: number; database: string; privileges: string[] }
 export interface DBRow { id: number; name: string; size_bytes: number }
 export interface DBUserRow { id: number; name: string; grants: DBGrant[] }
-export interface DBList { databases: DBRow[]; users: DBUserRow[]; remote_hosts: string[]; privileges: string[]; prefix: string; remote_enabled: boolean }
+export interface DBList {
+  databases: DBRow[]; users: DBUserRow[]; remote_hosts: string[]; privileges: string[]; prefix: string; remote_enabled: boolean;
+  tables?: Record<string, number>; max_databases?: number; server?: { version: string; sql_mode: string; socket: string };
+}
+export interface DBDetails { charset: string; collation: string; size: number; tables: number; views: number; events: number; triggers: number; routines: number }
 export interface Zone { id: number; name: string; dnssec_enabled: boolean; ds_records: string | null; status: string; status_detail: string | null }
 export interface DNSRecord { id: number; name: string; type: string; content: string; ttl: number; managed_by: string }
 export interface FTPAcc { id: number; username: string; home_subdir: string; quota_mb: number; status: string }
@@ -36,7 +40,8 @@ export const api4 = {
   dbCreate: (name: string, acc?: number) => request<{ database: DBRow }>("POST", "/databases" + q({ account_id: acc }), { name }),
   dbDelete: (id: number) => request<void>("DELETE", `/databases/${id}`),
   dbOp: (id: number, op: string) => request<{ output?: string }>("POST", `/databases/${id}/${op}`),
-  dbExport: (id: number) => request<{ path: string; note: string }>("POST", `/databases/${id}/export`),
+  dbDetails: (id: number) => request<{ details: DBDetails }>("GET", `/databases/${id}`),
+  dbExport: (id: number, format: "sql" | "gz" = "gz") => request<{ path: string; note: string }>("POST", `/databases/${id}/export?format=${format}`),
   dbImport: (id: number, path: string) => request<{ result: string }>("POST", `/databases/${id}/import`, { path }),
   dbUserCreate: (name: string, password: string, acc?: number) => request<{ user: DBUserRow }>("POST", "/db-users" + q({ account_id: acc }), { name, password }),
   dbUserPassword: (id: number, password: string) => request<void>("PATCH", `/db-users/${id}`, { password }),
