@@ -1,0 +1,40 @@
+[Unit]
+Description=Hostrix panel API (unprivileged)
+After=network-online.target hostrix-agent.service
+Wants=network-online.target
+Requires=hostrix-agent.service
+
+[Service]
+Type=simple
+User=hostrix
+Group=hostrix
+ExecStart=/usr/local/hostrix/bin/hostrix-api --config /etc/hostrix/hostrix.toml
+Restart=on-failure
+RestartSec=2
+
+# Sandbox: the API only needs its data/log dirs, the network and the agent socket.
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+ReadWritePaths=/var/lib/hostrix /var/log/hostrix
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

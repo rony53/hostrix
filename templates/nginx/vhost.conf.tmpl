@@ -1,0 +1,121 @@
+# Managed by Hostrix. Do not edit: changes are overwritten.
+# hostrix-owner: {{.UID}}
+# hostrix-domain: {{.Name}}
+{{- define "listen" }}
+    listen {{.Port}}{{if eq .Port 443}} ssl http2{{end}};
+    listen [::]:{{.Port}}{{if eq .Port 443}} ssl http2{{end}};
+{{- if eq .Port 443 }}
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_certificate {{.CertFile}};
+    ssl_certificate_key {{.KeyFile}};
+{{- end }}
+{{- end }}
+
+{{- define "php" }}
+        location ~ \.php$ {
+            try_files $uri =404;
+            fastcgi_split_path_info ^(.+\.php)(/.+)$;
+            fastcgi_pass unix:{{.PHPSocket}};
+            fastcgi_index index.php;
+            include fastcgi_params;
+            fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            fastcgi_param PATH_INFO $fastcgi_path_info;
+            {{- if .PHPValue }}
+            fastcgi_param PHP_VALUE "{{.PHPValue}}";
+            {{- end }}
+            fastcgi_read_timeout 120s;
+        }
+{{- end }}
+
+{{- define "body" }}
+    root {{.Root}};
+    index index.php index.html index.htm;
+    disable_symlinks if_not_owner from=$document_root;
+    access_log {{.AccessLog}};
+    error_log {{.ErrorLog}};
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {{.AcmeWebroot}};
+        default_type text/plain;
+    }
+{{- if .WholeRedirect }}
+
+    if ($uri !~ ^/\.well-known/acme-challenge/) {
+        return {{.WholeRedirect.Code}} "{{.WholeRedirect.Target}}{{if .WholeRedirect.KeepPath}}$request_uri{{end}}";
+    }
+{{- end }}
+{{- range .PathRedirects }}
+
+    location ^~ {{.Path}} {
+        return {{.Code}} "{{.Target}}{{if .KeepPath}}$request_uri{{end}}";
+    }
+{{- end }}
+{{- range .ErrorPages }}
+
+    error_page {{.Code}} /{{.Path}};
+    location = /{{.Path}} { internal; }
+{{- end }}
+{{- if .Hotlink }}
+
+    location ~* \.({{.Hotlink.Exts}})$ {
+        valid_referers none blocked server_names{{range .Hotlink.Allowed}} {{.}}{{end}};
+        if ($invalid_referer) { return 403; }
+        try_files $uri =404;
+    }
+{{- end }}
+{{- range .ProtectedDirs }}
+
+    location ^~ /{{.Path}}/ {
+        auth_basic "{{.Realm}}";
+        auth_basic_user_file {{.File}};
+        try_files $uri $uri/ {{if $.PHP}}/index.php?$args{{else}}=404{{end}};
+{{- if $.PHP }}
+{{ template "php" $ }}
+{{- end }}
+    }
+{{- end }}
+
+    location ~ /\.(?!well-known/) { deny all; }
+
+    location / {
+        try_files $uri $uri/ {{if .PHP}}/index.php?$args{{else}}=404{{end}};
+    }
+{{- if .PHP }}
+{{ template "php" . }}
+{{- end }}
+{{- end }}
+
+{{- range .Servers }}
+
+server {
+{{- template "listen" . }}
+    server_name{{range .Names}} {{.}}{{end}};
+{{- if eq .Kind "suspended" }}
+    default_type text/plain;
+    return 503 "This account has been suspended.";
+{{- else if eq .Kind "https-redirect" }}
+    location ^~ /.well-known/acme-challenge/ {
+        root {{.AcmeWebroot}};
+        default_type text/plain;
+    }
+    location / { return 301 https://$host$request_uri; }
+{{- else if eq .Kind "www-add" }}
+    location ^~ /.well-known/acme-challenge/ {
+        root {{.AcmeWebroot}};
+        default_type text/plain;
+    }
+    location / { return 301 $scheme://www.$host$request_uri; }
+{{- else if eq .Kind "www-strip" }}
+    location ^~ /.well-known/acme-challenge/ {
+        root {{.AcmeWebroot}};
+        default_type text/plain;
+    }
+    location / {
+        if ($host ~* ^www\.(.+)$) { return 301 $scheme://$1$request_uri; }
+        return 404;
+    }
+{{- else }}
+{{ template "body" .Body }}
+{{- end }}
+}
+{{- end }}

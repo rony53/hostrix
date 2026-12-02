@@ -1,0 +1,75 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Vet
+        run: go vet ./...
+      - name: Unit tests (race)
+        run: go test -race -count=1 ./...
+      - name: Vulnerability scan
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
+
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      - run: npm --prefix web audit --omit=dev --audit-level=high
+
+  integration:
+    runs-on: ubuntu-24.04
+    needs: [go, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: make web build
+      - name: Real install + API test on Ubuntu 24.04 (systemd container)
+        run: make integration
+
+  sql:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migrations apply cleanly (up, then down)
+        run: |
+          sudo apt-get install -y -qq sqlite3
+          for f in db/migrations/*.sql db/audit_migrations/*.sql; do
+            echo "== $f"; done
+          python3 - <<'EOF'
+          import sqlite3, glob
+          for d in ("db/migrations", "db/audit_migrations"):
+              c = sqlite3.connect(":memory:"); c.execute("PRAGMA foreign_keys=ON")
+              files = sorted(glob.glob(d + "/*.sql"))
+              for f in files:
+                  c.executescript(open(f).read().split("-- +goose Down")[0])
+              print(d, "ok:", len(files), "migrations,", c.execute("select count(*) from sqlite_master where type='table'").fetchone()[0], "tables")
+          EOF

@@ -1,0 +1,28 @@
+version: "2"
+linters:
+  default: standard
+  enable:
+    - depguard
+    - gosec
+    - errorlint
+  settings:
+    depguard:
+      rules:
+        exec-only-in-execx:
+          # os/exec may only be imported by the one audited package (security-model R2).
+          files:
+            - "!**/internal/agent/execx/**"
+            - "!**/*_test.go"
+          deny:
+            - pkg: os/exec
+              desc: use internal/agent/execx (allowlisted binaries, argv only, no shell)
+        api-must-not-import-agent:
+          files:
+            - "**/internal/api/**"
+            - "!**/*_test.go"
+          deny:
+            - pkg: github.com/hostrix/hostrix/internal/agent
+              desc: the API and the agent share only internal/proto
+    gosec:
+      excludes:
+        - G104

@@ -1,0 +1,39 @@
+[Unit]
+Description=Hostrix root agent (whitelisted system actions)
+After=network.target
+Before=hostrix-api.service
+
+[Service]
+Type=simple
+# No "User=root" on purpose: with systemd 255, an explicit User= combined with NoNewPrivileges makes
+# systemd drop CAP_SETUID after its own user switch, which breaks the tenant-uid file helper.
+# System services run as root by default.
+ExecStart=/usr/local/hostrix/bin/hostrix-agent serve --config /etc/hostrix/hostrix.toml
+Restart=always
+RestartSec=2
+# /run/hostrix is traversable by all; the socket itself is root:hostrix 0660.
+RuntimeDirectory=hostrix
+RuntimeDirectoryMode=0755
+
+# Sandbox. The agent must manage users/groups, /home, systemd drop-ins and quotas, so /etc, /home,
+# /var and /run stay writable; the rest of the OS is read-only. Capability set reviewed per release.
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_FSETID CAP_KILL CAP_SYS_ADMIN CAP_AUDIT_WRITE
+ProtectSystem=strict
+ReadWritePaths=/etc /home /var /run
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+PrivateTmp=yes
+# AF_INET/AF_INET6: `nginx -t` creates listen sockets to validate a config (children inherit the filter).
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
