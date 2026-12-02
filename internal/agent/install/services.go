@@ -152,6 +152,12 @@ pm.process_idle_timeout = 30s
 php_admin_value[session.save_path] = /var/lib/hostrix/pma/sessions
 php_admin_value[upload_tmp_dir] = /var/lib/phpmyadmin/tmp
 php_admin_value[expose_php] = off
+; database imports: PHP's defaults (2M upload, 8M post) reject almost every real dump
+php_admin_value[upload_max_filesize] = 256M
+php_admin_value[post_max_size] = 260M
+php_admin_value[memory_limit] = 512M
+php_admin_value[max_execution_time] = 600
+php_admin_value[max_input_time] = 600
 php_admin_flag[allow_url_include] = off
 `
 
@@ -165,6 +171,8 @@ server {
     ssl_certificate_key %[3]s;
     root /usr/share/phpmyadmin;
     index index.php;
+    client_max_body_size 260m;
+    fastcgi_read_timeout 600s;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy no-referrer always;
     add_header X-Content-Type-Options nosniff always;
