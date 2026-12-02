@@ -19,6 +19,8 @@ jobs:
         run: go vet ./...
       - name: Unit tests (race)
         run: go test -race -count=1 ./...
+      - name: Agent tests that need root
+        run: sudo env "PATH=$PATH" "HOME=$HOME" go test -count=1 ./internal/agent/actions/
       - name: Vulnerability scan
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest

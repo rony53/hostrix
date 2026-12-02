@@ -385,7 +385,15 @@ func readFile(t *testing.T, p string) string {
 	return string(b)
 }
 
+func needRoot(t *testing.T) {
+	t.Helper()
+	if os.Geteuid() != 0 {
+		t.Skip("needs root")
+	}
+}
+
 func TestDBDump(t *testing.T) {
+	needRoot(t) // hands files to the tenant uid; CI runs this package again under sudo
 	s := newSvc(t)
 	out, err := s.call(t, dbDump, aliceA, proto.DBNameArgs{Owner: alice, Name: "alice_shop"})
 	if err != nil {
@@ -425,6 +433,7 @@ func TestDBDump(t *testing.T) {
 }
 
 func TestDBImport(t *testing.T) {
+	needRoot(t) // hands files to the tenant uid; CI runs this package again under sudo
 	s := newSvc(t)
 	home := s.home("alice")
 	write := func(rel, body string, uid int) string {
