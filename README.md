@@ -138,12 +138,14 @@ Take a server snapshot before upgrading if the panel hosts anything you care abo
 Administrators can open **Update Hostrix** and install a newer **signed release** with one click.
 Pushing code to GitHub, or creating a release by hand on the website, does **not** show an update.
 
-1. Once, on the publisher's Windows PC (needs Docker Desktop, OpenSSH and GitHub CLI):
+1. Once, on the publisher's Windows PC (needs OpenSSH, GitHub CLI, and Docker Desktop or a Linux build server):
    `powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Init`
 2. Commit and push `internal/selfupdate/release_signers`, then update the server by hand once so it knows the key.
 3. For every new version:
    `powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 1.0.1 -Notes "What changed"`
-4. In the panel: **Update Hostrix** → enter your password → **Update**.
+   Without Docker, add `-BuildServer user@host`: the release is built and tested on that Linux server
+   over SSH (no root needed; it needs git, make, Go and Node.js) and signed on your PC.
+4. In the panel of each server: **Update Hostrix** → enter your password → **Update**.
 
 Details, rollback and limits: [docs/updates.md](docs/updates.md).
 
