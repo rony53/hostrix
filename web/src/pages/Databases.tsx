@@ -3,6 +3,7 @@ import { fmtBytes, User } from "../api";
 import { api4, DBList } from "../api4";
 import { AccountSelect, useAccountPicker } from "../components/AccountPicker";
 import { openPhpMyAdmin } from "../pma";
+import CreateDatabase from "../components/CreateDatabase";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
 
@@ -11,7 +12,6 @@ export default function Databases({ me }: { me: User }) {
   const [d, setD] = useState<DBList | null>(null);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
-  const [dbName, setDbName] = useState("");
   const [u, setU] = useState({ name: "", password: "" });
   const [cidr, setCidr] = useState("");
   const ready = !manager || accountId !== undefined;
@@ -53,16 +53,13 @@ export default function Databases({ me }: { me: User }) {
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {note && <p role="status" className="text-sm text-green-700 dark:text-green-400">{note}</p>}
 
+      {d && <CreateDatabase key={d.prefix} prefix={d.prefix} accountId={accountId} onCreated={load} />}
+
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Databases</h2>
           <button className="btn" onClick={openPMA} disabled={!d || d.databases.length === 0} title={d && d.databases.length === 0 ? "Create a database first" : undefined}>Open phpMyAdmin</button>
         </div>
-        <form className="flex flex-wrap gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); run(() => api4.dbCreate(dbName, accountId), `Created ${dbName}.`).then(() => setDbName("")); }}>
-          <div className="flex items-center gap-1"><span className="text-sm text-slate-500">{d?.prefix}</span>
-            <input aria-label="Database name" className="input w-48" value={dbName} onChange={(e) => setDbName(e.target.value)} placeholder="shop" required /></div>
-          <button className="btn">Create database</button>
-        </form>
         <table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th>Name</th><th>Size</th><th className="text-right">Actions</th></tr></thead>
           <tbody>{d?.databases.map((x) => (
             <tr key={x.id} className="border-t border-slate-200 dark:border-slate-700">
