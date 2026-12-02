@@ -13,7 +13,7 @@ export interface Section { title: string; tiles: Tile[] }
 
 export const pageTitles: Record<Page, string> = {
   dashboard: "Dashboard", apps: "Node.js Apps", git: "Git Deploy", backups: "Backups", cron: "Cron Jobs", php: "PHP INI Settings", update: "Update Hostrix", status: "Server status", accounts: "Accounts", packages: "Packages", domains: "Domains",
-  files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", security: "Security",
+  files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", security: "Password and Security",
 };
 
 // Customers manage one hosting account, so their tiles are grouped by what they do with it.
@@ -43,6 +43,7 @@ const customerSections: Section[] = [
   { title: "System Info & Files", tiles: [
     { label: "File Manager", page: "files", icon: "folder", tone: "orange", words: "upload edit archive trash" },
     { label: "My Account", page: "accounts", icon: "users", words: "profile email" },
+    { label: "Change Password", page: "security", icon: "key", tone: "orange", words: "login sign in security" },
   ] },
   { title: "Extra Features", tiles: [
     { label: "phpMyAdmin", page: "databases", icon: "chart", tone: "green", words: "sql", launch: "phpmyadmin" },

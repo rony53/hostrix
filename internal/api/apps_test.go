@@ -43,6 +43,13 @@ func TestNodeApps(t *testing.T) {
 	if r := add(map[string]any{"name": "two", "app_root": "apps/two", "startup_file": "a.js", "domain_id": dom}); r.Code != 422 {
 		t.Errorf("domain used twice: %d", r.Code)
 	}
+	w.agent.fsFn = func(a proto.FSArgs) (*proto.FSResponse, error) {
+		return nil, &proto.Error{Code: proto.CodeNotFound, Message: "no such file or directory"}
+	}
+	if r := w.req(w.admin, "POST", "/api/v1/apps/"+id+"/start", nil, w.sc, nil); r.Code != 422 || !strings.Contains(r.Body.String(), "~/apps/api/server.js") || last("app.sync") != "" {
+		t.Errorf("start without the startup file: %d %s", r.Code, r.Body.String())
+	}
+	w.agent.fsFn = nil
 	if r := w.req(w.admin, "POST", "/api/v1/apps/"+id+"/start", nil, w.sc, nil); r.Code != 200 {
 		t.Fatalf("start: %d %s", r.Code, r.Body.String())
 	}

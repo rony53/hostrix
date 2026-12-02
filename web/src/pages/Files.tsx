@@ -132,7 +132,7 @@ export default function Files({ me, dark }: { me: User; dark: boolean }) {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-1 text-sm" aria-label="Location">
-            <button className="btn-ghost" onClick={() => { setPath("."); setView("files"); }}>~ home</button>
+            <button className="btn-ghost" onClick={() => { setPath("."); setView("files"); }}>Home folder</button>
             {crumbs.map((c, i) => <span key={i} className="flex items-center gap-1">/<button className="btn-ghost" onClick={() => { setPath(crumbs.slice(0, i + 1).join("/")); setView("files"); }}>{c}</button></span>)}
           </div>
           <div className="card flex flex-wrap items-center gap-2" role="toolbar" aria-label="File actions">

@@ -3,6 +3,7 @@ import { api, Domain, User } from "../api";
 import { api4, AppInput, NodeApp } from "../api4";
 import { AccountSelect, useAccountPicker } from "../components/AccountPicker";
 import { Block, outline, outlineDanger, PageHead, panel } from "../components/DbUi";
+import { FullPath, homePath } from "../components/HomePath";
 import Modal from "../components/Modal";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
@@ -11,7 +12,7 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
 const parseEnv = (text: string) => Object.fromEntries(text.split("\n").map((l) => l.trim()).filter((l) => l.includes("="))
   .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1)]));
 
-function AppForm({ app, domains, label, submit, onCancel }: { app?: NodeApp; domains: Domain[]; label: string; submit: (b: AppInput) => Promise<boolean>; onCancel?: () => void }) {
+function AppForm({ app, home, domains, label, submit, onCancel }: { app?: NodeApp; home?: string | null; domains: Domain[]; label: string; submit: (b: AppInput) => Promise<boolean>; onCancel?: () => void }) {
   const [name, setName] = useState(app?.name ?? "");
   const [dir, setDir] = useState(app?.app_root ?? "");
   const [entry, setEntry] = useState(app?.startup_file ?? "server.js");
@@ -20,7 +21,7 @@ function AppForm({ app, domains, label, submit, onCancel }: { app?: NodeApp; dom
   const [replaceEnv, setReplaceEnv] = useState(!app);
   async function save(e: FormEvent) {
     e.preventDefault();
-    const body: AppInput = { app_root: dir.trim() || `apps/${name}`, startup_file: entry.trim(), domain_id: Number(domain) };
+    const body: AppInput = { app_root: homePath(dir) || `apps/${name}`, startup_file: entry.trim(), domain_id: Number(domain) };
     if (!app) body.name = name;
     if (replaceEnv) body.env = parseEnv(env);
     if (await submit(body) && !app) { setName(""); setDir(""); setEnv(""); setDomain("0"); }
@@ -29,7 +30,8 @@ function AppForm({ app, domains, label, submit, onCancel }: { app?: NodeApp; dom
     <form onSubmit={save} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         {!app && <div><label className="label" htmlFor="an">Name</label><input id="an" className="input" value={name} onChange={(e) => setName(e.target.value.toLowerCase())} pattern="[a-z0-9][a-z0-9\-]{0,30}" title="lowercase letters, digits and dashes" required /></div>}
-        <div><label className="label" htmlFor="ad">Application folder (in your home)</label><input id="ad" className="input font-mono" value={dir} onChange={(e) => setDir(e.target.value)} placeholder={`apps/${name || "my-app"}`} /></div>
+        <div><label className="label" htmlFor="ad">Application folder (in your home)</label><input id="ad" className="input font-mono" value={dir} onChange={(e) => setDir(e.target.value)} placeholder={`apps/${name || "my-app"}`} /><FullPath user={home} path={dir || `apps/${name || "my-app"}`} />
+          {dir.includes("public_html") && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">While the app is stopped, files in public_html can be downloaded from the website. A folder such as apps/{name || "my-app"} is safer.</p>}</div>
         <div><label className="label" htmlFor="as">Startup file</label><input id="as" className="input font-mono" value={entry} onChange={(e) => setEntry(e.target.value)} required /></div>
         <div><label className="label" htmlFor="am">Domain</label>
           <select id="am" className="input" value={domain} onChange={(e) => setDomain(e.target.value)}>
@@ -69,6 +71,7 @@ export default function Apps({ me }: { me: User }) {
     setBusy(label); setError(""); setNote("");
     try { await fn(); if (ok) setNote(ok); return true; } catch (e) { setError(errMsg(e)); return false; } finally { setBusy(""); load(); }
   };
+  const home = manager ? customers.find((c) => c.id === accountId)?.linux_user : me.linux_user;
   const domainName = (id: number | null) => domains.find((d) => d.id === id)?.name ?? "—";
 
   return (
@@ -107,11 +110,11 @@ export default function Apps({ me }: { me: User }) {
       </Block>
 
       <Block title="Create Application" text="The folder is created for you. Upload your code into it with the File Manager or FTP, run npm install, then Start.">
-        <div className="card"><AppForm domains={domains} label="Create application" submit={(b) => run("Creating…", () => api4.appCreate(b, accountId), "Application created.")} /></div>
+        <div className="card"><AppForm home={home} domains={domains} label="Create application" submit={(b) => run("Creating…", () => api4.appCreate(b, accountId), "Application created.")} /></div>
       </Block>
 
       {editing && <Modal wide title={`Edit ${editing.name}`} onClose={() => setEditing(null)}>
-        <AppForm app={editing} domains={domains} label="Save" onCancel={() => setEditing(null)}
+        <AppForm app={editing} home={home} domains={domains} label="Save" onCancel={() => setEditing(null)}
           submit={async (b) => { const ok = await run("Saving…", () => api4.appUpdate(editing.id, b), "Saved."); setEditing(null); return ok; }} />
       </Modal>}
       {logs && <Modal wide title={logs.title} onClose={() => setLogs(null)}>

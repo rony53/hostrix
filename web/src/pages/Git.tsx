@@ -3,6 +3,7 @@ import { api, Domain, User } from "../api";
 import { api4, GitDeploy, GitDetail, NodeApp } from "../api4";
 import { AccountSelect, useAccountPicker } from "../components/AccountPicker";
 import { Block, outline, outlineDanger, PageHead, panel } from "../components/DbUi";
+import { FullPath, homePath } from "../components/HomePath";
 import Modal from "../components/Modal";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
@@ -78,7 +79,7 @@ export default function Git({ me }: { me: User }) {
   async function create(e: FormEvent) {
     e.preventDefault();
     await run("Adding…", async () => {
-      const r = await api4.gitCreate({ repo: repo.trim(), branch: branch.trim(), dir: dir.trim() }, accountId);
+      const r = await api4.gitCreate({ repo: repo.trim(), branch: branch.trim(), dir: homePath(dir) }, accountId);
       setRepo(""); setDir("");
       setSetup(await api4.gitGet(r.deployment.id));
     }, "Repository added. Add the deploy key if it is private, then press Deploy.");
@@ -131,6 +132,7 @@ export default function Git({ me }: { me: User }) {
             <div><label className="label" htmlFor="gb">Branch</label><input id="gb" className="input" value={branch} onChange={(e) => setBranch(e.target.value)} required /></div>
             <div><label className="label" htmlFor="gd">Deploy into (folder in your home)</label>
               <input id="gd" className="input font-mono" list="gdirs" value={dir} onChange={(e) => setDir(e.target.value)} placeholder="domains/example.com/public_html" required />
+              <FullPath user={manager ? customers.find((c) => c.id === accountId)?.linux_user : me.linux_user} path={dir} />
               <datalist id="gdirs">
                 {domains.map((d) => <option key={`d${d.id}`} value={d.docroot}>{d.name}</option>)}
                 {apps.map((a) => <option key={`a${a.id}`} value={a.app_root}>Node.js app {a.name}</option>)}

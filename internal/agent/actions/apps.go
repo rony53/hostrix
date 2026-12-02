@@ -136,6 +136,12 @@ func (e *Env) removeAccountApps(ctx context.Context, uid int64) []string {
 	return warnings
 }
 
+// resetFailed clears systemd's start limit, so that a corrected application can be started at once
+// after crashing repeatedly. It fails harmlessly for a unit that has never failed or is not loaded.
+func (e *Env) resetFailed(ctx context.Context, unit string) {
+	_, _ = e.Run.Run(ctx, cmd("systemctl", "reset-failed", unit))
+}
+
 func appSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	var a proto.AppSyncArgs
 	if err := decode(raw, &a); err != nil {
@@ -196,6 +202,7 @@ func appSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		}
 	}
 	for _, unit := range order {
+		e.resetFailed(ctx, unit+".service")
 		if _, err := e.run(ctx, "systemctl", "enable", "--now", unit+".service"); err != nil {
 			return nil, err
 		}
@@ -228,6 +235,7 @@ func appControl(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		}
 		return proto.AppResult{State: strings.TrimSpace(res.Stdout)}, nil
 	case "restart":
+		e.resetFailed(ctx, unit)
 		if _, err := e.run(ctx, "systemctl", "restart", unit); err != nil {
 			return nil, err
 		}

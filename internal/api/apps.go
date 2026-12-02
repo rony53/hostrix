@@ -276,10 +276,28 @@ func (rt *router) loadApp(w http.ResponseWriter, r *http.Request, p *principal) 
 	return a, o
 }
 
+// checkEntry refuses to run an application whose startup file is not there: node would only crash
+// repeatedly, with the reason hidden in the logs.
+func (s *Server) checkEntry(ctx context.Context, p *principal, o *store.User, a *store.App) error {
+	file := a.Dir + "/" + a.Entry
+	_, err := s.fs(ctx, p, o, proto.FSRequest{Op: "stat", Path: file})
+	var pe *proto.Error
+	if errors.As(err, &pe) && pe.Code == proto.CodeNotFound {
+		return fmt.Errorf("%w: there is no file ~/%s. The application folder starts inside your home folder (for example apps/%s or domains/example.com/public_html); upload the code there or edit the application", validate.ErrInvalid, file, a.Name)
+	}
+	return err
+}
+
 // changeApp saves next and publishes it; if publishing fails the previous state is restored.
 func (rt *router) changeApp(w http.ResponseWriter, r *http.Request, p *principal, o *store.User, prev, next store.App, action string) {
 	s := rt.s
 	ctx := r.Context()
+	if next.Status == "running" {
+		if err := s.checkEntry(ctx, p, o, &next); err != nil {
+			s.fail(w, r, err, p.User.Role == "admin")
+			return
+		}
+	}
 	prevEnv, err := s.Store.AppEnv(ctx, prev.ID)
 	if err != nil {
 		s.fail(w, r, err, false)
@@ -343,6 +361,12 @@ func (rt *router) appAction(op string) authedFn {
 			}
 			ctx, cancel := longRequest(w, r)
 			defer cancel()
+			if op == "restart" {
+				if err := s.checkEntry(ctx, p, o, a); err != nil {
+					s.fail(w, r, err, p.User.Role == "admin")
+					return
+				}
+			}
 			var res proto.AppResult
 			if err := s.Agent.Call(ctx, proto.ActAppControl, p.actor(), proto.AppControlArgs{Owner: owner(o), ID: a.ID, Op: op, Dir: a.Dir}, &res); err != nil {
 				s.fail(w, r, err, p.User.Role == "admin")
