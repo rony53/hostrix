@@ -46,6 +46,8 @@ type Paths struct {
 	SSHKeysDir     string // /etc/ssh/hostrix-keys
 	SFTPRoot       string // /srv/hostrix-sftp
 
+	CronDir string // /var/lib/hostrix-cron: job scripts
+
 	// Self-update
 	UpdateURL string // releases page of the project repository
 	UpdateDir string // /var/lib/hostrix/updates (root only)
@@ -62,6 +64,7 @@ func DefaultPaths() Paths {
 		PDNSConfDir: "/etc/powerdns/pdns.d", PDNSAPI: "http://127.0.0.1:8081", PDNSKeyFile: "/etc/hostrix/pdns-api.key",
 		FTPPasswd: "/etc/pure-ftpd/pureftpd.passwd", FTPPDB: "/etc/pure-ftpd/pureftpd.pdb",
 		SSHKeysDir: "/etc/ssh/hostrix-keys", SFTPRoot: "/srv/hostrix-sftp",
+		CronDir: "/var/lib/hostrix-cron",
 		UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
 }
 
@@ -160,8 +163,9 @@ func Registry() map[string]Spec {
 		proto.ActDNSACME:       {dnsACME, "user"},
 		proto.ActDNSCluster:    {dnsCluster, "admin"},
 
-		proto.ActFTPSync: {ftpSync, "user"},
-		proto.ActSSHSync: {sshSync, "user"},
+		proto.ActFTPSync:  {ftpSync, "user"},
+		proto.ActCronSync: {cronSync, "user"},
+		proto.ActSSHSync:  {sshSync, "user"},
 
 		proto.ActUpdateCheck: {updateCheck, "admin"},
 		proto.ActUpdateApply: {updateApply, "admin"},

@@ -61,6 +61,12 @@
 | R32 | **SSH escape / lateral movement.** | Key-only auth; keys in root-owned files with no options accepted from users; SFTP chroot + `internal-sftp` + no forwarding; shell opt-in and bubblewrap-jailed (other homes and `/etc/hostrix` invisible); suspension revokes access. | Jailed shell shares the host network and kernel (see architecture 11d). |
 | R33 | **FTP downgrade / cleartext logins.** | `TLS 2` (refuse plain connections), unix/PAM auth removed, chroot per account. Real-system verification pending. | `home_subdir` symlink swap (TOCTOU) by the tenant stays inside the tenant's own tree. |
 
+### Scheduled jobs
+
+| ID | Risk | Mitigation | Residual |
+|---|---|---|---|
+| R34 | **Scheduled jobs give a customer command execution**, even without shell access. | Each job runs as the account's user with `NoNewPrivileges`, `ProtectSystem=strict`, an empty `/home` apart from its own, no `/etc/hostrix`, inside the account's cgroup slice, for at most one hour; the command is written only to a root-owned script, never into a unit file; logs are opened by the user, not root; suspension and deletion remove the jobs. | The job has network access and shares the kernel, like PHP sites. |
+
 ## 3. Input validation policy
 - Validate at the edge (JSON schema from OpenAPI) **and** again in the agent action's `Validate` (never trust the caller).
 - Allowlists over denylists. Shared grammars in `internal/validate`: usernames, domain labels (IDNA→punycode), emails, relative paths (no `..`, no NUL, max depth/length), ini keys/values, cron expressions, CIDR.

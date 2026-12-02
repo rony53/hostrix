@@ -11,6 +11,7 @@ export interface DBList {
 export interface DBDetails { charset: string; collation: string; size: number; tables: number; views: number; events: number; triggers: number; routines: number }
 export interface Zone { id: number; name: string; dnssec_enabled: boolean; ds_records: string | null; status: string; status_detail: string | null }
 export interface DNSRecord { id: number; name: string; type: string; content: string; ttl: number; managed_by: string }
+export interface CronJob { id: number; schedule: string; command: string; enabled: boolean }
 export interface FTPAcc { id: number; username: string; home_subdir: string; quota_mb: number; status: string }
 export interface SSHKey { id: number; label: string; fingerprint: string; authorized: boolean }
 
@@ -34,6 +35,10 @@ function q(params: Record<string, string | number | undefined>): string {
 }
 
 export const api4 = {
+  cron: (acc?: number) => request<{ jobs: CronJob[]; max_jobs: number }>("GET", "/cron-jobs" + q({ account_id: acc })),
+  cronCreate: (schedule: string, command: string, acc?: number) => request<unknown>("POST", "/cron-jobs" + q({ account_id: acc }), { schedule, command }),
+  cronUpdate: (id: number, b: { schedule?: string; command?: string; enabled?: boolean }) => request<unknown>("PATCH", `/cron-jobs/${id}`, b),
+  cronDelete: (id: number) => request<void>("DELETE", `/cron-jobs/${id}`),
   settings: () => request<{ settings: Record<string, string> }>("GET", "/server/settings"),
   saveSettings: (settings: Record<string, string>) => request<unknown>("PUT", "/server/settings", { settings }),
   dbs: (acc?: number) => request<DBList>("GET", "/databases" + q({ account_id: acc })),

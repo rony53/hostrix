@@ -18,9 +18,10 @@ Go API + root agent + React UI, SQLite panel database, AGPL-3.0.
 | Databases | MariaDB databases and users, import/export, phpMyAdmin single sign-on (see Known issues) |
 | DNS | PowerDNS zones and records, DNSSEC, secondary servers |
 | Access | FTP over TLS, SFTP and an optional jailed shell with SSH keys |
+| Scheduled jobs | cron-style schedules, run as sandboxed systemd timers under the account's resource limits |
 | Panel | tiled dashboards for administrators and customers, update from signed GitHub releases |
 
-Not built yet: e-mail (Phase 5); Node.js apps, Git deploy, cron jobs and backups (Phase 6).
+Not built yet: e-mail (Phase 5); Node.js apps, Git deploy and backups (rest of Phase 6).
 
 Each website lives in:
 

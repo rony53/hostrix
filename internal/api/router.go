@@ -176,6 +176,10 @@ func (rt *router) routes() {
 	m.HandleFunc("DELETE /api/v1/dns/cluster/{id}", rt.authed(rt.clusterDelete, routeOpts{}))
 
 	// FTP / SSH
+	m.HandleFunc("GET /api/v1/cron-jobs", rt.authed(rt.cronList, routeOpts{}))
+	m.HandleFunc("POST /api/v1/cron-jobs", rt.authed(rt.cronCreate, routeOpts{}))
+	m.HandleFunc("PATCH /api/v1/cron-jobs/{id}", rt.authed(rt.cronUpdate, routeOpts{}))
+	m.HandleFunc("DELETE /api/v1/cron-jobs/{id}", rt.authed(rt.cronDelete, routeOpts{}))
 	m.HandleFunc("GET /api/v1/ftp-accounts", rt.authed(rt.ftpList, routeOpts{}))
 	m.HandleFunc("POST /api/v1/ftp-accounts", rt.authed(rt.ftpCreate, routeOpts{}))
 	m.HandleFunc("PATCH /api/v1/ftp-accounts/{id}", rt.authed(rt.ftpPatch, routeOpts{}))

@@ -3,7 +3,7 @@
 import { User } from "./api";
 import { IconName, Tone } from "./components/Icon";
 
-export type Page = "dashboard" | "php" | "update" | "status" | "accounts" | "packages" | "domains" | "files" | "databases" | "dns" | "access" | "security";
+export type Page = "dashboard" | "cron" | "php" | "update" | "status" | "accounts" | "packages" | "domains" | "files" | "databases" | "dns" | "access" | "security";
 
 export type DomainTab = "settings" | "ssl" | "redirects" | "php" | "errors" | "protect";
 // What the Domains page should open on when it is reached from a tile.
@@ -12,7 +12,7 @@ export interface Tile { label: string; page: Page; icon: IconName; tone?: Tone; 
 export interface Section { title: string; tiles: Tile[] }
 
 export const pageTitles: Record<Page, string> = {
-  dashboard: "Dashboard", php: "PHP INI Settings", update: "Update Hostrix", status: "Server status", accounts: "Accounts", packages: "Packages", domains: "Domains",
+  dashboard: "Dashboard", cron: "Cron Jobs", php: "PHP INI Settings", update: "Update Hostrix", status: "Server status", accounts: "Accounts", packages: "Packages", domains: "Domains",
   files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", security: "Security",
 };
 
@@ -31,6 +31,7 @@ const customerSections: Section[] = [
     { label: "PHP INI Settings", page: "php", icon: "php", words: "version memory limit upload size php.ini" },
   ] },
   { title: "Advanced Features", tiles: [
+    { label: "Cron Jobs", page: "cron", icon: "chart", tone: "purple", words: "scheduled tasks crontab" },
     { label: "SSH Keys", page: "access", icon: "key", tone: "orange", words: "sftp shell login keys" },
     { label: "Two-Step Authentication", page: "security", icon: "phone", words: "2fa totp password" },
     { label: "Password Protected Directories", page: "domains", icon: "folderLock", tone: "orange", tab: "protect" },
@@ -60,6 +61,7 @@ export function sectionsFor(role: User["role"]): Section[] {
     { label: "SSL Certificates", page: "domains", icon: "lock", words: "tls https letsencrypt wildcard" },
     { label: "PHP INI Settings", page: "php", icon: "php", words: "version memory limit upload size php.ini" },
     { label: "File Manager", page: "files", icon: "folder", words: "upload edit archive trash" },
+    { label: "Cron Jobs", page: "cron", icon: "chart", words: "scheduled tasks crontab" },
   ] });
   out.push({ title: "Databases, DNS & Access", tiles: [
     { label: "Databases", page: "databases", icon: "database", words: "mysql mariadb phpmyadmin" },

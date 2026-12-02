@@ -6,6 +6,7 @@ import UserHome from "./pages/UserHome";
 import ServerStatus from "./pages/ServerStatus";
 import Update from "./pages/Update";
 import PhpIni from "./pages/PhpIni";
+import Cron from "./pages/Cron";
 import { DomainFocus, Page, pageTitles, sectionsFor } from "./nav";
 import Accounts from "./pages/Accounts";
 import Packages from "./pages/Packages";
@@ -111,6 +112,7 @@ export default function App() {
         {page === "status" && isAdmin && <ServerStatus />}
         {page === "update" && isAdmin && <Update />}
         {page === "php" && <PhpIni me={user} />}
+        {page === "cron" && <Cron me={user} />}
         {page === "accounts" && <Accounts me={user} go={go} />}
         {page === "packages" && canManage && <Packages />}
         {page === "domains" && <Domains me={user} focus={focus} />}
