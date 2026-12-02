@@ -122,7 +122,7 @@ func (in *installer) preflight(ctx context.Context) error {
 
 func (in *installer) packages(ctx context.Context) error {
 	var bin string
-	args := []string{"install", "-y", "acl", "quota", "ca-certificates", "nginx", "mariadb-server", "pdns-server", "pure-ftpd", "openssh-server", "bubblewrap", "nodejs", "npm", "git"}
+	args := []string{"install", "-y", "acl", "quota", "ca-certificates", "nginx", "mariadb-server", "pdns-server", "pure-ftpd", "openssh-server", "bubblewrap"}
 	if in.plat.Family == "debian" {
 		bin = "apt-get"
 		args = append(args, "php-fpm", "php-cli", "php-mysql", "php-curl", "php-mbstring", "php-xml", "php-zip", "php-gd", "php-intl", "pdns-backend-sqlite3")
@@ -150,15 +150,67 @@ func (in *installer) packages(ctx context.Context) error {
 		return err
 	}
 	if res.Code != 0 {
-		return fmt.Errorf("%s failed (exit %d): %s", bin, res.Code, res.Stderr)
+		return fmt.Errorf("%s failed (exit %d): %s", bin, res.Code, aptReason(res))
 	}
 	if in.plat.Family == "debian" { // phpMyAdmin: no Apache/lighttpd pulled in through "recommends"
 		res, err := in.Run.Run(ctx, execx.Cmd{Bin: bin, Args: []string{"-o", "Dpkg::Options::=--force-confold", "install", "-y", "--no-install-recommends", "phpmyadmin"}, Timeout: 10 * time.Minute})
 		if err != nil || res.Code != 0 {
-			return fmt.Errorf("phpmyadmin install failed: %v %s", err, res.Stderr)
+			return fmt.Errorf("phpmyadmin install failed: %v %s", err, aptReason(res))
 		}
 	}
+	in.optionalPackages(ctx, bin)
 	return nil
+}
+
+// aptReason joins both outputs: apt names the conflicting packages on stdout, while stderr only
+// carries the summary line ("you have held broken packages").
+func aptReason(res execx.Result) string {
+	out := strings.TrimSpace(strings.TrimSpace(res.Stdout) + "\n" + strings.TrimSpace(res.Stderr))
+	if len(out) > 3000 {
+		out = "…" + out[len(out)-3000:]
+	}
+	return out
+}
+
+// optionalPackages installs what only Git deploy and Node.js applications need. Programs that are
+// already there are left alone (a server may get Node.js from another source whose packages conflict
+// with the distribution's), and a failure never stops the installation of the panel.
+func (in *installer) optionalPackages(ctx context.Context, bin string) {
+	missing := func(path string) bool {
+		_, err := os.Stat(in.path(path))
+		return err != nil
+	}
+	install := func(feature string, pkgs ...string) {
+		if len(pkgs) == 0 {
+			return
+		}
+		args := []string{"install", "-y"}
+		if bin == "apt-get" {
+			args = append([]string{"-o", "Dpkg::Options::=--force-confold"}, args...)
+		}
+		res, err := in.Run.Run(ctx, execx.Cmd{Bin: bin, Args: append(args, pkgs...), Timeout: 10 * time.Minute})
+		if err == nil && res.Code == 0 {
+			return
+		}
+		reason := aptReason(res)
+		if err != nil {
+			reason = err.Error()
+		}
+		in.p("      WARNING: could not install %s; %s will not work until it is installed. The installation continues.\n%s",
+			strings.Join(pkgs, " "), feature, reason)
+	}
+	var git, node []string
+	if missing("/usr/bin/git") {
+		git = []string{"git"}
+	}
+	if missing("/usr/bin/node") {
+		node = append(node, "nodejs")
+	}
+	if missing("/usr/bin/npm") {
+		node = append(node, "npm")
+	}
+	install("Git deploy", git...)
+	install("Node.js applications", node...)
 }
 
 func (in *installer) exists(ctx context.Context, dbname, key string) bool {

@@ -111,6 +111,8 @@ sudo -i
 cd /root/hostrix && git fetch origin && git reset --hard origin/main && make web build && systemctl stop hostrix-api hostrix-agent && ./dist/hostrix-agent install --bin-dir ./dist --force
 ```
 
+If it says `go: not found`, this shell does not have Go on its search path: run `export PATH=$PATH:/snap/bin:/usr/local/go/bin` and try again. If the installer itself fails, the panel has already been stopped: bring the previous version back with `systemctl start hostrix-agent hostrix-api`.
+
 **3.** Check that everything is running (each line should say `active`):
 
 ```bash

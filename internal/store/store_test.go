@@ -31,8 +31,8 @@ func TestMigrateIdempotent(t *testing.T) {
 	}
 	var n int
 	_ = s.DB.QueryRow(`SELECT count(*) FROM schema_migrations`).Scan(&n)
-	if n != 3 {
-		t.Errorf("want 3 applied migrations, got %d", n)
+	if n != 4 {
+		t.Errorf("want 4 applied migrations, got %d", n)
 	}
 	if v := s.GetSetting(context.Background(), "uid.next", ""); v != "10000" {
 		t.Errorf("uid.next = %q", v)
