@@ -141,6 +141,9 @@ func ValidateSpec(s *proto.DomainSpec) error {
 			return err
 		}
 	}
+	if s.ProxyPort != 0 && (s.ProxyPort < 20000 || s.ProxyPort > 29999) {
+		return Bad("proxy port out of range")
+	}
 	if err := ValidatePHPSettings(s.PHPSettings); err != nil {
 		return err
 	}

@@ -7,12 +7,12 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
 const limits = [
   ["disk_mb", "Disk (MB)"], ["memory_mb", "Memory (MB)"], ["cpu_percent", "CPU % (100 = 1 core)"],
   ["max_domains", "Domains"], ["max_subdomains", "Subdomains"], ["max_aliases", "Domain pointers"],
-  ["max_databases", "Databases"], ["max_ftp", "FTP accounts"], ["max_cron", "Cron jobs"],
+  ["max_databases", "Databases"], ["max_ftp", "FTP accounts"], ["max_cron", "Cron jobs"], ["max_apps", "Node.js apps"],
 ] as const;
 type Key = (typeof limits)[number][0];
 
 const blank: { name: string } & Record<Key, number> = {
-  name: "", disk_mb: 1024, memory_mb: 1024, cpu_percent: 100, max_domains: 5, max_subdomains: 10, max_aliases: 5, max_databases: 5, max_ftp: 5, max_cron: 5,
+  name: "", disk_mb: 1024, memory_mb: 1024, cpu_percent: 100, max_domains: 5, max_subdomains: 10, max_aliases: 5, max_databases: 5, max_ftp: 5, max_cron: 5, max_apps: 2,
 };
 
 export default function Packages() {

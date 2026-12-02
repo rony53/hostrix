@@ -99,6 +99,7 @@ func run(log *slog.Logger, cfgPath string) error {
 	srv := api.New(api.Deps{Store: st, Audit: al, Agent: agentclient.New(cfg.Agent.Socket, agentKey[:]), Key: master,
 		Cfg: cfg, Sampler: sampler, Log: log, UI: web.FS(), Issuer: &acme.Issuer{Store: st, Key: master}})
 	go srv.RunRenewals(ctx)
+	go srv.RunBackups(ctx)
 	log.Info("hostrix-api starting", "version", version.String())
 	return srv.ListenAndServe(ctx)
 }

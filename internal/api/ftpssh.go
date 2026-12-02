@@ -84,6 +84,9 @@ func (s *Server) syncAccess(ctx context.Context, p *principal, o *store.User) []
 	if err := s.syncCron(ctx, p, o); err != nil {
 		w = append(w, "scheduled jobs: "+err.Error())
 	}
+	if err := s.syncApps(ctx, p, o); err != nil {
+		w = append(w, "applications: "+err.Error())
+	}
 	return w
 }
 

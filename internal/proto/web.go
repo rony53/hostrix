@@ -71,6 +71,7 @@ type DomainSpec struct {
 	ProtectedDirs   []ProtectedDir    `json:"protected_dirs"`
 	Suspended       bool              `json:"suspended"`
 	DropPools       []string          `json:"drop_pools"` // PHP versions whose pool for this owner is no longer needed
+	ProxyPort       int               `json:"proxy_port"` // forward requests to a Node.js app on 127.0.0.1 (0 = serve files)
 }
 
 type DomainRemoveArgs struct {

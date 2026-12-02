@@ -47,6 +47,8 @@ type Paths struct {
 	SFTPRoot       string // /srv/hostrix-sftp
 
 	CronDir string // /var/lib/hostrix-cron: job scripts
+	AppDir  string // /var/lib/hostrix-apps: application environment files
+	GitDir  string // /var/lib/hostrix-git: deploy keys
 
 	// Self-update
 	UpdateURL string // releases page of the project repository
@@ -64,7 +66,7 @@ func DefaultPaths() Paths {
 		PDNSConfDir: "/etc/powerdns/pdns.d", PDNSAPI: "http://127.0.0.1:8081", PDNSKeyFile: "/etc/hostrix/pdns-api.key",
 		FTPPasswd: "/etc/pure-ftpd/pureftpd.passwd", FTPPDB: "/etc/pure-ftpd/pureftpd.pdb",
 		SSHKeysDir: "/etc/ssh/hostrix-keys", SFTPRoot: "/srv/hostrix-sftp",
-		CronDir: "/var/lib/hostrix-cron",
+		CronDir: "/var/lib/hostrix-cron", AppDir: "/var/lib/hostrix-apps", GitDir: "/var/lib/hostrix-git",
 		UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
 }
 
@@ -163,9 +165,13 @@ func Registry() map[string]Spec {
 		proto.ActDNSACME:       {dnsACME, "user"},
 		proto.ActDNSCluster:    {dnsCluster, "admin"},
 
-		proto.ActFTPSync:  {ftpSync, "user"},
-		proto.ActCronSync: {cronSync, "user"},
-		proto.ActSSHSync:  {sshSync, "user"},
+		proto.ActFTPSync:    {ftpSync, "user"},
+		proto.ActCronSync:   {cronSync, "user"},
+		proto.ActAppSync:    {appSync, "user"},
+		proto.ActAppControl: {appControl, "user"},
+		proto.ActGitDeploy:  {gitDeploy, "user"},
+		proto.ActGitRemove:  {gitRemove, "user"},
+		proto.ActSSHSync:    {sshSync, "user"},
 
 		proto.ActUpdateCheck: {updateCheck, "admin"},
 		proto.ActUpdateApply: {updateApply, "admin"},

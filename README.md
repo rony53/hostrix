@@ -18,10 +18,13 @@ Go API + root agent + React UI, SQLite panel database, AGPL-3.0.
 | Databases | MariaDB databases and users, import/export, phpMyAdmin single sign-on (see Known issues) |
 | DNS | PowerDNS zones and records, DNSSEC, secondary servers |
 | Access | FTP over TLS, SFTP and an optional jailed shell with SSH keys |
+| Node.js apps | run as sandboxed services with their own port, npm install, environment variables, logs, connected to a domain |
+| Git deploy | pull a branch into a site over SSH (generated deploy key) or HTTPS; deploy on push with a GitHub, Gitea or GitLab webhook; Node.js apps in that folder are reinstalled and restarted |
+| Backups | websites and databases, on demand or daily/weekly, download and restore (stored on the server, in the account's home) |
 | Scheduled jobs | cron-style schedules, run as sandboxed systemd timers under the account's resource limits |
 | Panel | tiled dashboards for administrators and customers, update from signed GitHub releases |
 
-Not built yet: e-mail (Phase 5); Node.js apps, Git deploy and backups (rest of Phase 6).
+Not built yet: e-mail (Phase 5).
 
 Each website lives in:
 
@@ -92,18 +95,41 @@ ufw allow 22/tcp && ufw allow 80,443,2083,2087,2096,21/tcp && ufw allow 30000:30
 | 21, 30000-30100 | FTP over TLS |
 | 53 | DNS |
 
-## Update by hand
+## Upgrade to the latest version
 
-As root on the server. This discards local edits in `/root/hostrix`; accounts, domains and files are kept.
+Anyone with root access to the server can upgrade it from GitHub.
+
+**1.** Log in to the server and become root:
 
 ```bash
-cd /root/hostrix && git fetch origin && git reset --hard origin/main && make web build \
-  && systemctl stop hostrix-api hostrix-agent \
-  && install -m 755 dist/hostrix-api dist/hostrix-agent dist/hostrixctl /usr/local/hostrix/bin/ \
-  && systemctl start hostrix-agent hostrix-api
+sudo -i
 ```
 
-Then press **Ctrl+F5** in the browser.
+**2.** Run this one command. It takes a few minutes and stops at the first error; if the build fails, the running panel is not touched.
+
+```bash
+cd /root/hostrix && git fetch origin && git reset --hard origin/main && make web build && systemctl stop hostrix-api hostrix-agent && ./dist/hostrix-agent install --bin-dir ./dist --force
+```
+
+**3.** Check that everything is running (each line should say `active`):
+
+```bash
+systemctl is-active hostrix-agent hostrix-api nginx mariadb pdns pure-ftpd ssh
+```
+
+**4.** Press **Ctrl+F5** in the browser.
+
+| Kept | Replaced or lost |
+|---|---|
+| accounts, passwords, domains, databases, website files, saved DNS settings | local edits in `/root/hostrix`, and manual changes to files Hostrix manages (its configuration, service files, nginx and PHP setup) |
+
+If `/root/hostrix` does not exist (the server was installed from copied programs), download it first, then run the command in step 2:
+
+```bash
+apt update && apt install -y git make && snap install go --classic && snap install node --classic --channel=22 && git clone https://github.com/rony53/hostrix.git /root/hostrix
+```
+
+Take a server snapshot before upgrading if the panel hosts anything you care about: an upgrade is not rolled back automatically.
 
 ## Update from the panel
 

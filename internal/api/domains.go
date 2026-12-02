@@ -141,6 +141,7 @@ func (s *Server) webSpec(ctx context.Context, d *store.Domain, o *store.User, op
 		}
 		spec.PHPSettings = s.effectivePHP(ctx, own)
 	}
+	spec.ProxyPort = s.proxyPort(ctx, d.ID)
 	if _, err := s.Store.GetCertificate(ctx, d.ID); err == nil {
 		spec.SSL = true
 		spec.ForceHTTPS = d.ForceHTTPS

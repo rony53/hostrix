@@ -27,6 +27,8 @@ var allowed = map[string]bool{
 	"sshd": true,
 	// self-update: verify release signatures, start the updater outside the agent's sandbox
 	"ssh-keygen": true, "systemd-run": true,
+	// application logs
+	"journalctl": true,
 }
 
 // versioned binaries such as php-fpm8.3 (Debian/Ubuntu multi-version PHP).

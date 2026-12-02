@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/hostrix/hostrix/internal/agentclient"
@@ -39,6 +40,12 @@ type Server struct {
 	loginIP   *auth.Limiter
 	loginUser *auth.Limiter
 	php       phpCache
+	busy      sync.Map // accounts with a backup or restore in progress
+
+	deployMu  sync.Mutex
+	deploying map[int64]bool // running Git deployments; true = run once more afterwards
+	bg        sync.WaitGroup // deployments started by webhooks
+	hookIP    *auth.Limiter
 }
 
 func New(d Deps) *Server {
@@ -48,7 +55,8 @@ func New(d Deps) *Server {
 	if d.Hash.Memory == 0 {
 		d.Hash = auth.DefaultParams
 	}
-	return &Server{Deps: d, loginIP: auth.NewLimiter(30, time.Minute), loginUser: auth.NewLimiter(10, time.Minute)}
+	return &Server{Deps: d, loginIP: auth.NewLimiter(30, time.Minute), loginUser: auth.NewLimiter(10, time.Minute),
+		hookIP: auth.NewLimiter(60, time.Minute)}
 }
 
 // Listener kinds decide which roles may sign in on a port.

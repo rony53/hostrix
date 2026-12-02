@@ -175,11 +175,34 @@ func (rt *router) routes() {
 	m.HandleFunc("POST /api/v1/dns/cluster", rt.authed(rt.clusterAdd, routeOpts{}))
 	m.HandleFunc("DELETE /api/v1/dns/cluster/{id}", rt.authed(rt.clusterDelete, routeOpts{}))
 
-	// FTP / SSH
+	// Git deployments; the webhook has no session and authenticates by the deployment's secret
+	m.HandleFunc("GET /api/v1/git", rt.authed(rt.gitList, routeOpts{}))
+	m.HandleFunc("POST /api/v1/git", rt.authed(rt.gitCreate, routeOpts{}))
+	m.HandleFunc("GET /api/v1/git/{id}", rt.authed(rt.gitGet, routeOpts{cookieOnly: true}))
+	m.HandleFunc("PATCH /api/v1/git/{id}", rt.authed(rt.gitPatch, routeOpts{}))
+	m.HandleFunc("DELETE /api/v1/git/{id}", rt.authed(rt.gitDelete, routeOpts{}))
+	m.HandleFunc("POST /api/v1/git/{id}/deploy", rt.authed(rt.gitDeployNow, routeOpts{}))
+	m.HandleFunc("POST /api/v1/hooks/git/{id}", rt.gitHook)
+
+	// Node.js applications, backups, scheduled jobs
+	m.HandleFunc("GET /api/v1/apps", rt.authed(rt.appList, routeOpts{}))
+	m.HandleFunc("POST /api/v1/apps", rt.authed(rt.appCreate, routeOpts{}))
+	m.HandleFunc("PATCH /api/v1/apps/{id}", rt.authed(rt.appUpdate, routeOpts{}))
+	m.HandleFunc("DELETE /api/v1/apps/{id}", rt.authed(rt.appDelete, routeOpts{}))
+	for _, op := range []string{"start", "stop", "restart", "install", "logs"} {
+		m.HandleFunc("POST /api/v1/apps/{id}/"+op, rt.authed(rt.appAction(op), routeOpts{}))
+	}
+	m.HandleFunc("GET /api/v1/backups", rt.authed(rt.backupList, routeOpts{}))
+	m.HandleFunc("POST /api/v1/backups", rt.authed(rt.backupCreate, routeOpts{}))
+	m.HandleFunc("PUT /api/v1/backups/schedule", rt.authed(rt.backupSchedulePut, routeOpts{}))
+	m.HandleFunc("POST /api/v1/backups/{id}/restore", rt.authed(rt.backupRestore, routeOpts{}))
+	m.HandleFunc("DELETE /api/v1/backups/{id}", rt.authed(rt.backupDelete, routeOpts{}))
 	m.HandleFunc("GET /api/v1/cron-jobs", rt.authed(rt.cronList, routeOpts{}))
 	m.HandleFunc("POST /api/v1/cron-jobs", rt.authed(rt.cronCreate, routeOpts{}))
 	m.HandleFunc("PATCH /api/v1/cron-jobs/{id}", rt.authed(rt.cronUpdate, routeOpts{}))
 	m.HandleFunc("DELETE /api/v1/cron-jobs/{id}", rt.authed(rt.cronDelete, routeOpts{}))
+
+	// FTP / SSH
 	m.HandleFunc("GET /api/v1/ftp-accounts", rt.authed(rt.ftpList, routeOpts{}))
 	m.HandleFunc("POST /api/v1/ftp-accounts", rt.authed(rt.ftpCreate, routeOpts{}))
 	m.HandleFunc("PATCH /api/v1/ftp-accounts/{id}", rt.authed(rt.ftpPatch, routeOpts{}))

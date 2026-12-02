@@ -27,6 +27,18 @@
         }
 {{- end }}
 
+{{- define "proxy" }}
+        proxy_pass http://127.0.0.1:{{.ProxyPort}};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $http_connection;
+        proxy_read_timeout 120s;
+{{- end }}
+
 {{- define "body" }}
     root {{.Root}};
     index index.php index.html index.htm;
@@ -68,9 +80,13 @@
     location ^~ /{{.Path}}/ {
         auth_basic "{{.Realm}}";
         auth_basic_user_file {{.File}};
+{{- if $.ProxyPort }}
+{{- template "proxy" $ }}
+{{- else }}
         try_files $uri $uri/ {{if $.PHP}}/index.php?$args{{else}}=404{{end}};
 {{- if $.PHP }}
 {{ template "php" $ }}
+{{- end }}
 {{- end }}
     }
 {{- end }}
@@ -78,7 +94,11 @@
     location ~ /\.(?!well-known/) { deny all; }
 
     location / {
+{{- if .ProxyPort }}
+{{- template "proxy" . }}
+{{- else }}
         try_files $uri $uri/ {{if .PHP}}/index.php?$args{{else}}=404{{end}};
+{{- end }}
     }
 {{- if .PHP }}
 {{ template "php" . }}

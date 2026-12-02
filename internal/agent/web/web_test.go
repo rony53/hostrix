@@ -272,3 +272,24 @@ func TestBaseConf(t *testing.T) {
 		}
 	}
 }
+
+func TestNodeProxyRender(t *testing.T) {
+	s := baseSpec()
+	s.PHPVersion, s.PoolMaxChildren, s.ProxyPort = "8.3", 8, 20007
+	out, err := RenderVhost(testEnv, &s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"proxy_pass http://127.0.0.1:20007;", "proxy_set_header Host $host;", "location ^~ /.well-known/acme-challenge/"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "fastcgi_pass") || strings.Contains(out, "try_files $uri $uri/") {
+		t.Errorf("a proxied site must not serve files or PHP:\n%s", out)
+	}
+	s.ProxyPort = 3306
+	if _, err := RenderVhost(testEnv, &s); !isInvalid(err) {
+		t.Errorf("a port outside the application range was accepted: %v", err)
+	}
+}

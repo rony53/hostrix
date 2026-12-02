@@ -11,6 +11,12 @@ export interface DBList {
 export interface DBDetails { charset: string; collation: string; size: number; tables: number; views: number; events: number; triggers: number; routines: number }
 export interface Zone { id: number; name: string; dnssec_enabled: boolean; ds_records: string | null; status: string; status_detail: string | null }
 export interface DNSRecord { id: number; name: string; type: string; content: string; ttl: number; managed_by: string }
+export interface NodeApp { id: number; name: string; app_root: string; startup_file: string; port: number; domain_id: number | null; status: string; state: string; env_keys: string[] }
+export interface AppInput { name?: string; app_root?: string; startup_file?: string; domain_id?: number; env?: Record<string, string> }
+export interface GitDeploy { id: number; repo: string; branch: string; dir: string; auto_deploy: boolean; public_key: string; status: string; running?: boolean; commit: string; output: string; deployed_at: string | null }
+export interface GitDetail { deployment: GitDeploy; webhook_secret: string; webhook_path: string }
+export interface Backup { id: number; kind: string; scope: string; dir: string; size_bytes: number; status: string; error: string | null; started_at: string }
+export interface BackupSchedule { frequency: string; keep: number; files: boolean; databases: boolean }
 export interface CronJob { id: number; schedule: string; command: string; enabled: boolean }
 export interface FTPAcc { id: number; username: string; home_subdir: string; quota_mb: number; status: string }
 export interface SSHKey { id: number; label: string; fingerprint: string; authorized: boolean }
@@ -35,6 +41,22 @@ function q(params: Record<string, string | number | undefined>): string {
 }
 
 export const api4 = {
+  gitList: (acc?: number) => request<{ deployments: GitDeploy[] }>("GET", "/git" + q({ account_id: acc })),
+  gitCreate: (b: { repo: string; branch: string; dir: string }, acc?: number) => request<{ deployment: GitDeploy }>("POST", "/git" + q({ account_id: acc }), b),
+  gitGet: (id: number) => request<GitDetail>("GET", `/git/${id}`),
+  gitUpdate: (id: number, b: { branch?: string; auto_deploy?: boolean }) => request<unknown>("PATCH", `/git/${id}`, b),
+  gitDelete: (id: number) => request<void>("DELETE", `/git/${id}`),
+  gitDeploy: (id: number) => request<{ deployment: GitDeploy }>("POST", `/git/${id}/deploy`),
+  apps: (acc?: number) => request<{ apps: NodeApp[]; max_apps: number }>("GET", "/apps" + q({ account_id: acc })),
+  appCreate: (b: AppInput, acc?: number) => request<unknown>("POST", "/apps" + q({ account_id: acc }), b),
+  appUpdate: (id: number, b: AppInput) => request<unknown>("PATCH", `/apps/${id}`, b),
+  appDelete: (id: number) => request<void>("DELETE", `/apps/${id}`),
+  appAction: (id: number, op: "start" | "stop" | "restart" | "install" | "logs") => request<{ output?: string }>("POST", `/apps/${id}/${op}`),
+  backups: (acc?: number) => request<{ backups: Backup[]; schedule: BackupSchedule }>("GET", "/backups" + q({ account_id: acc })),
+  backupCreate: (files: boolean, databases: boolean, acc?: number) => request<unknown>("POST", "/backups" + q({ account_id: acc }), { files, databases }),
+  backupRestore: (id: number, files: boolean, databases: boolean) => request<{ restored: string[] | null; skipped: string[] | null }>("POST", `/backups/${id}/restore`, { files, databases }),
+  backupDelete: (id: number) => request<void>("DELETE", `/backups/${id}`),
+  backupSchedule: (s: BackupSchedule, acc?: number) => request<unknown>("PUT", "/backups/schedule" + q({ account_id: acc }), { frequency: s.frequency, keep: s.keep, files: s.files, databases: s.databases }),
   cron: (acc?: number) => request<{ jobs: CronJob[]; max_jobs: number }>("GET", "/cron-jobs" + q({ account_id: acc })),
   cronCreate: (schedule: string, command: string, acc?: number) => request<unknown>("POST", "/cron-jobs" + q({ account_id: acc }), { schedule, command }),
   cronUpdate: (id: number, b: { schedule?: string; command?: string; enabled?: boolean }) => request<unknown>("PATCH", `/cron-jobs/${id}`, b),

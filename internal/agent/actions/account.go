@@ -318,6 +318,8 @@ func accountDelete(ctx context.Context, e *Env, raw json.RawMessage) (any, error
 		warnings = append(warnings, e.removeAccountFTP(ctx, a.UID)...)
 		warnings = append(warnings, e.removeAccountSSH(ctx, a.Username)...)
 		warnings = append(warnings, e.removeAccountCron(ctx, a.UID)...)
+		warnings = append(warnings, e.removeAccountApps(ctx, a.UID)...)
+		warnings = append(warnings, e.removeAccountGit(a.UID)...)
 	}
 	if p != nil {
 		if _, err := e.requireAccount(ctx, a.Username, a.UID); err != nil {
@@ -330,6 +332,8 @@ func accountDelete(ctx context.Context, e *Env, raw json.RawMessage) (any, error
 		warnings = append(warnings, e.removeAccountFTP(ctx, a.UID)...)
 		warnings = append(warnings, e.removeAccountSSH(ctx, a.Username)...)
 		warnings = append(warnings, e.removeAccountCron(ctx, a.UID)...)
+		warnings = append(warnings, e.removeAccountApps(ctx, a.UID)...)
+		warnings = append(warnings, e.removeAccountGit(a.UID)...)
 		args := []string{"--remove", a.Username}
 		if a.KeepHome {
 			args = []string{a.Username}

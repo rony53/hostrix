@@ -67,6 +67,11 @@
 |---|---|---|---|
 | R34 | **Scheduled jobs give a customer command execution**, even without shell access. | Each job runs as the account's user with `NoNewPrivileges`, `ProtectSystem=strict`, an empty `/home` apart from its own, no `/etc/hostrix`, inside the account's cgroup slice, for at most one hour; the command is written only to a root-owned script, never into a unit file; logs are opened by the user, not root; suspension and deletion remove the jobs. | The job has network access and shares the kernel, like PHP sites. |
 
+| ID | Risk | Mitigation | Residual |
+|---|---|---|---|
+| R35 | **Long-running customer applications** (Node.js) and `npm install` execute customer and third-party code. | Same sandbox as scheduled jobs; the service may only listen on its assigned port; environment values are encrypted at rest and kept in root-only files; `npm install` runs as the customer with a time limit. | Other local processes can connect to the port on 127.0.0.1; an application may bind all interfaces on its port, so keep 20000-29999 closed in the firewall. |
+| R36 | **Git deploy and its webhook**: an unauthenticated endpoint can start a deployment, and repository content ends up on a website. | The delivery must carry a valid HMAC or token for that deployment's random secret; only the branch name is read from it; git runs as the customer in the sandbox with HTTPS/SSH only; repository metadata is kept outside the web root; deploy keys and secrets are encrypted at rest; requests are rate limited and pushes are coalesced. | The first SSH connection trusts the server's host key; a GitLab token is replayable if the delivery is sent without TLS verification and intercepted. |
+
 ## 3. Input validation policy
 - Validate at the edge (JSON schema from OpenAPI) **and** again in the agent action's `Validate` (never trust the caller).
 - Allowlists over denylists. Shared grammars in `internal/validate`: usernames, domain labels (IDNA→punycode), emails, relative paths (no `..`, no NUL, max depth/length), ini keys/values, cron expressions, CIDR.

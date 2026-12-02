@@ -7,7 +7,7 @@ export interface User {
 export interface Pkg {
   id: number; name: string; disk_mb: number; bandwidth_mb: number; max_domains: number; memory_mb: number; cpu_percent: number;
   inodes: number; max_databases: number; max_mailboxes: number; isolation: string;
-  max_subdomains: number; max_aliases: number; max_ftp: number; max_cron: number;
+  max_subdomains: number; max_aliases: number; max_ftp: number; max_cron: number; max_apps: number;
 }
 // Limits of the signed-in customer's own package; 0 means unlimited.
 export interface PlanLimits {

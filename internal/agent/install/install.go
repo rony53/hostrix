@@ -122,7 +122,7 @@ func (in *installer) preflight(ctx context.Context) error {
 
 func (in *installer) packages(ctx context.Context) error {
 	var bin string
-	args := []string{"install", "-y", "acl", "quota", "ca-certificates", "nginx", "mariadb-server", "pdns-server", "pure-ftpd", "openssh-server", "bubblewrap"}
+	args := []string{"install", "-y", "acl", "quota", "ca-certificates", "nginx", "mariadb-server", "pdns-server", "pure-ftpd", "openssh-server", "bubblewrap", "nodejs", "npm", "git"}
 	if in.plat.Family == "debian" {
 		bin = "apt-get"
 		args = append(args, "php-fpm", "php-cli", "php-mysql", "php-curl", "php-mbstring", "php-xml", "php-zip", "php-gd", "php-intl", "pdns-backend-sqlite3")

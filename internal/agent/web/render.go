@@ -40,6 +40,7 @@ type hotlinkData struct {
 type pdirData struct{ Path, Realm, File string }
 
 type bodyData struct {
+	ProxyPort                              int
 	Root, AccessLog, ErrorLog, AcmeWebroot string
 	WholeRedirect                          *proto.Redirect
 	PathRedirects                          []proto.Redirect
@@ -114,6 +115,9 @@ func RenderVhost(env Env, s *proto.DomainSpec) (string, error) {
 		AcmeWebroot: env.AcmeWebroot,
 		PHP:         s.PHPVersion != "",
 	}
+	if s.ProxyPort != 0 { // the application answers everything: no PHP handler, no file rules
+		body.ProxyPort, body.PHP = s.ProxyPort, false
+	}
 	if body.PHP {
 		body.PHPSocket = env.PHPSock(s.PHPVersion, s.Owner.UID)
 		body.PHPValue = PHPValue(s.PHPSettings)
@@ -129,7 +133,7 @@ func RenderVhost(env Env, s *proto.DomainSpec) (string, error) {
 	sort.Slice(body.PathRedirects, func(i, j int) bool { return len(body.PathRedirects[i].Path) > len(body.PathRedirects[j].Path) })
 	body.ErrorPages = append(body.ErrorPages, s.ErrorPages...)
 	sort.Slice(body.ErrorPages, func(i, j int) bool { return body.ErrorPages[i].Code < body.ErrorPages[j].Code })
-	if h := s.Hotlink; h != nil {
+	if h := s.Hotlink; h != nil && s.ProxyPort == 0 {
 		exts := append([]string{}, h.Extensions...)
 		sort.Strings(exts)
 		allowed := append([]string{}, h.Allowed...)
