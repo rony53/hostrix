@@ -1,6 +1,6 @@
 module github.com/hostrix/hostrix
 
-go 1.26.9
+go 1.26.11
 
 require (
 	github.com/go-sql-driver/mysql v1.10.2
