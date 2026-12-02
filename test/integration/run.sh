@@ -44,7 +44,8 @@ if [ "${HX_NO_ACME:-0}" != "1" ]; then
 fi
 
 echo "== boot systemd container"
-docker run -d --name "$NAME" "${NETARGS[@]}" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw   --tmpfs /run --tmpfs /run/lock -v "$ROOT/dist":/dist:ro "$IMG" >/dev/null
+# Docker lets any process bind low ports by default; real servers do not, and the agent sandbox must cope.
+docker run -d --name "$NAME" "${NETARGS[@]}" --sysctl net.ipv4.ip_unprivileged_port_start=1024 --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw   --tmpfs /run --tmpfs /run/lock -v "$ROOT/dist":/dist:ro "$IMG" >/dev/null
 for i in $(seq 1 60); do
   s="$(docker exec "$NAME" systemctl is-system-running 2>/dev/null || true)"
   [ "$s" = "running" ] || [ "$s" = "degraded" ] && break

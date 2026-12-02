@@ -18,7 +18,8 @@ RuntimeDirectoryMode=0755
 # Sandbox. The agent must manage users/groups, /home, systemd drop-ins and quotas, so /etc, /home,
 # /var and /run stay writable; the rest of the OS is read-only. Capability set reviewed per release.
 NoNewPrivileges=yes
-CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_FSETID CAP_KILL CAP_SYS_ADMIN CAP_AUDIT_WRITE
+# CAP_NET_BIND_SERVICE: `nginx -t` opens ports 80/443 to validate a configuration.
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_SETUID CAP_SETGID CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_FSETID CAP_KILL CAP_SYS_ADMIN CAP_AUDIT_WRITE
 ProtectSystem=strict
 ReadWritePaths=/etc /home /var /run
 ProtectKernelTunables=yes

@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { User } from "../api";
 import { api4, DNSRecord, Zone } from "../api4";
 import { AccountSelect, useAccountPicker } from "../components/AccountPicker";
+import DnsSettings from "../components/DnsSettings";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
 const blank = { name: "", type: "A", content: "", ttl: 3600 };
@@ -47,11 +48,12 @@ export default function Dns({ me }: { me: User }) {
 
   return (
     <div className="space-y-6">
+      {me.role === "admin" && <DnsSettings onSaved={loadZones} />}
       {manager && <AccountSelect customers={customers} accountId={accountId} setAccountId={setAccountId} />}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {note && <p role="status" className="text-sm text-green-700 dark:text-green-400">{note}</p>}
-      {!meta.enabled && <p className="card text-sm">DNS hosting is not enabled. An administrator can enable it in the server settings (dns.enabled, dns.ip, dns.ns1, dns.hostmaster).</p>}
-      {meta.enabled && zones.length === 0 && <p className="card text-sm">No zones yet — zones are created automatically when you add a domain.</p>}
+      {!meta.enabled && <p className="card text-sm">DNS hosting is not enabled. {me.role === "admin" ? "Fill in the settings above and press Save and enable." : "Ask your administrator to enable it."}</p>}
+      {meta.enabled && zones.length === 0 && <p className="card text-sm">No zones yet. Zones are created for domains added after DNS hosting is enabled; remove and re-add an older domain to get one.</p>}
       {zones.length > 0 && (
         <section className="card space-y-4">
           <div className="flex flex-wrap items-center gap-3">

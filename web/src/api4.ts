@@ -30,6 +30,8 @@ function q(params: Record<string, string | number | undefined>): string {
 }
 
 export const api4 = {
+  settings: () => request<{ settings: Record<string, string> }>("GET", "/server/settings"),
+  saveSettings: (settings: Record<string, string>) => request<unknown>("PUT", "/server/settings", { settings }),
   dbs: (acc?: number) => request<DBList>("GET", "/databases" + q({ account_id: acc })),
   dbCreate: (name: string, acc?: number) => request<unknown>("POST", "/databases" + q({ account_id: acc }), { name }),
   dbDelete: (id: number) => request<void>("DELETE", `/databases/${id}`),

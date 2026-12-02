@@ -46,7 +46,7 @@
 | R22 | **Cross-tenant PHP access.** | Per-account pool and uid, `open_basedir`, private tmp/session dirs, homes `0700` + ACL for the web user only. Verified for real: a script in one tenant cannot read another's file or `/etc/passwd`. | Shared FPM master/kernel (see architecture §5). |
 | R23 | **Private-key exposure** (TLS/ACME). | Encrypted in the DB with a row-bound AAD; installed 0600 root-only; never returned by the API; excluded from the agent journal (arg hash only) and from logs (checked in the integration test). | `master.key` is readable by the API (R6). |
 | R24 | **Permissions silently weakened by umask.** | Both services run with `UMask=0077`; directories/files that other users must read are chmod'ed explicitly. Two real bugs of this class were found by the integration tests and fixed (htpasswd dir, ACME challenge files). | New code paths must keep doing this; covered by the real-system flow. |
-| R25 | **Hardening that breaks functionality.** | The real-system flow asserts the agent still has CAP_SETUID and can run `nginx -t` inside its sandbox. | Capability set re-reviewed per release. |
+| R25 | **Hardening that breaks functionality.** | The real-system flow asserts the agent still has CAP_SETUID and can run `nginx -t` inside its sandbox, with privileged ports restricted as on a real server (Docker's default hid a missing CAP_NET_BIND_SERVICE until a real install). | Capability set re-reviewed per release. |
 
 ### Phase 4 additions
 

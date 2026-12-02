@@ -18,7 +18,7 @@ if [ "${HX_SKIP_BUILD:-0}" = "1" ]; then :; elif command -v go >/dev/null; then 
 fi
 docker build -q -t "$IMG" test/docker/ubuntu24 >/dev/null
 docker rm -f "$NAME" >/dev/null 2>&1 || true
-docker run -d --name "$NAME" -p 127.0.0.1:2087:2087 -p 127.0.0.1:2083:2083 --privileged --cgroupns=host \
+docker run -d --name "$NAME" --sysctl net.ipv4.ip_unprivileged_port_start=1024 -p 127.0.0.1:2087:2087 -p 127.0.0.1:2083:2083 --privileged --cgroupns=host \
   -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock -v "$ROOT/dist":/dist:ro "$IMG" >/dev/null
 for i in $(seq 1 60); do
   s="$(docker exec "$NAME" systemctl is-system-running 2>/dev/null || true)"
