@@ -156,6 +156,7 @@ func (r resp) json() map[string]any {
 }
 
 type sess struct {
+	name   string // session cookie name (differs per listener)
 	cookie string
 	csrf   string
 }
@@ -171,7 +172,7 @@ func (e *env) req(h http.Handler, method, path string, body any, s *sess, hdr ma
 	r := httptest.NewRequest(method, path, rd)
 	r.RemoteAddr = "10.0.0.1:1234"
 	if s != nil {
-		r.AddCookie(&http.Cookie{Name: cookieName, Value: s.cookie})
+		r.AddCookie(&http.Cookie{Name: s.name, Value: s.cookie})
 		if method != "GET" {
 			r.Header.Set("X-CSRF-Token", s.csrf)
 		}
@@ -190,16 +191,16 @@ func (e *env) login(h http.Handler, user, pass string) *sess {
 	if r.Code != 200 {
 		e.t.Fatalf("login %s: %d %s", user, r.Code, r.Body.String())
 	}
-	var c string
+	var c, name string
 	for _, ck := range r.Result().Cookies() {
-		if ck.Name == cookieName {
-			c = ck.Value
+		if ck.Name == cookieName || ck.Name == userCookieName {
+			c, name = ck.Value, ck.Name
 			if !ck.HttpOnly || !ck.Secure || ck.SameSite != http.SameSiteStrictMode {
 				e.t.Errorf("session cookie flags wrong: %+v", ck)
 			}
 		}
 	}
-	return &sess{cookie: c, csrf: r.json()["csrf_token"].(string)}
+	return &sess{name: name, cookie: c, csrf: r.json()["csrf_token"].(string)}
 }
 
 func i64(v int64) *int64 { return &v }
@@ -272,7 +273,7 @@ func TestCSRFAndOrigin(t *testing.T) {
 	e := newEnv(t)
 	e.mkUser("boss", "admin", nil, nil, false)
 	s := e.login(e.admin, "boss", "passw0rd-boss")
-	bad := &sess{cookie: s.cookie, csrf: "wrong"}
+	bad := &sess{name: s.name, cookie: s.cookie, csrf: "wrong"}
 	if r := e.req(e.admin, "POST", "/api/v1/packages", map[string]any{"name": "x"}, bad, nil); r.Code != 403 {
 		t.Errorf("wrong CSRF token accepted: %d", r.Code)
 	}

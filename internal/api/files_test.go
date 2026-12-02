@@ -32,7 +32,7 @@ func (w *webFix) rawPost(path string, body []byte, s *sess) resp {
 	r := httptest.NewRequest("POST", path, bytes.NewReader(body))
 	r.RemoteAddr = "10.0.0.1:1234"
 	r.Header.Set("Content-Type", "application/octet-stream")
-	r.AddCookie(&http.Cookie{Name: cookieName, Value: s.cookie})
+	r.AddCookie(&http.Cookie{Name: s.name, Value: s.cookie})
 	r.Header.Set("X-CSRF-Token", s.csrf)
 	rec := httptest.NewRecorder()
 	w.admin.ServeHTTP(rec, r)
@@ -198,7 +198,7 @@ func TestFilesChunkedUpload(t *testing.T) {
 		t.Errorf("abort after failed commit: %s", ops)
 	}
 	// CSRF is enforced for uploads too
-	bad := &sess{cookie: w.sc.cookie, csrf: "wrong"}
+	bad := &sess{name: w.sc.name, cookie: w.sc.cookie, csrf: "wrong"}
 	if r := w.rawPost(fmt.Sprintf(q, 0, false), chunk, bad); r.Code != 403 {
 		t.Errorf("csrf: %d", r.Code)
 	}

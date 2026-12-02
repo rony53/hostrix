@@ -13,7 +13,20 @@ import (
 	"github.com/hostrix/hostrix/internal/store"
 )
 
-const cookieName = "__Host-hx_session"
+// Browsers do not separate cookies by port, so each listener needs its own session cookie.
+// With one shared name, signing in as a customer on :2083 silently replaced the administrator's
+// session on :2087 (and the other way round) in the same browser.
+const (
+	cookieName     = "__Host-hx_session" // admin listener
+	userCookieName = "__Host-hx_user"    // user listener
+)
+
+func (rt *router) sessionCookie() string {
+	if rt.kind == KindUser {
+		return userCookieName
+	}
+	return cookieName
+}
 
 // principal is the authenticated caller of a request.
 type principal struct {
@@ -269,7 +282,7 @@ func (rt *router) authenticate(r *http.Request) (*principal, int, string) {
 		s.Store.TouchAPIToken(ctx, t.ID)
 		return &principal{User: u, Token: t}, 0, ""
 	}
-	c, err := r.Cookie(cookieName)
+	c, err := r.Cookie(rt.sessionCookie())
 	if err != nil || c.Value == "" {
 		return nil, 401, "not signed in"
 	}

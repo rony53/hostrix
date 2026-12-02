@@ -96,7 +96,7 @@ func (rt *router) login(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err, false)
 		return
 	}
-	setSessionCookie(w, token, s.sessionTTL())
+	setSessionCookie(w, rt.sessionCookie(), token, s.sessionTTL())
 	s.Store.AddLoginAttempt(ctx, u.Username, ip, true)
 	s.auditLog(r, &principal{User: u}, "auth.login", "user", strconv.FormatInt(u.ID, 10), "success", nil)
 	writeJSON(w, 200, map[string]any{"user": u, "csrf_token": csrf})
@@ -144,18 +144,18 @@ func (rt *router) newSession(r *http.Request, u *store.User, mfa bool) (token, c
 	return
 }
 
-func setSessionCookie(w http.ResponseWriter, token string, ttl time.Duration) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", MaxAge: int(ttl.Seconds()),
+func setSessionCookie(w http.ResponseWriter, name, token string, ttl time.Duration) {
+	http.SetCookie(w, &http.Cookie{Name: name, Value: token, Path: "/", MaxAge: int(ttl.Seconds()),
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 }
 
-func clearSessionCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+func clearSessionCookie(w http.ResponseWriter, name string) {
+	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 }
 
 func (rt *router) logout(w http.ResponseWriter, r *http.Request, p *principal) {
 	_ = rt.s.Store.DeleteSession(r.Context(), p.Session.IDHash)
-	clearSessionCookie(w)
+	clearSessionCookie(w, rt.sessionCookie())
 	rt.s.auditLog(r, p, "auth.logout", "user", strconv.FormatInt(p.User.ID, 10), "success", nil)
 	writeJSON(w, 200, map[string]string{"status": "signed_out"})
 }
@@ -207,7 +207,7 @@ func (rt *router) changePassword(w http.ResponseWriter, r *http.Request, p *prin
 		return
 	}
 	_ = s.Store.DeleteUserSessions(r.Context(), p.User.ID) // sign out everywhere
-	clearSessionCookie(w)
+	clearSessionCookie(w, rt.sessionCookie())
 	s.auditLog(r, p, "auth.password.change", "user", strconv.FormatInt(p.User.ID, 10), "success", nil)
 	writeJSON(w, 200, map[string]string{"status": "password_changed_sign_in_again"})
 }
