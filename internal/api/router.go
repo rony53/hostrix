@@ -78,6 +78,7 @@ func (rt *router) routes() {
 	m.HandleFunc("GET /api/v1/accounts/{id}", rt.authed(rt.accountGet, routeOpts{}))
 	m.HandleFunc("PATCH /api/v1/accounts/{id}", rt.authed(rt.accountPatch, routeOpts{}))
 	m.HandleFunc("DELETE /api/v1/accounts/{id}", rt.authed(rt.accountDelete, routeOpts{}))
+	m.HandleFunc("POST /api/v1/accounts/{id}/password", rt.authed(rt.accountPassword, routeOpts{cookieOnly: true}))
 	m.HandleFunc("POST /api/v1/accounts/{id}/suspend", rt.authed(rt.accountSuspend, routeOpts{}))
 	m.HandleFunc("POST /api/v1/accounts/{id}/unsuspend", rt.authed(rt.accountUnsuspend, routeOpts{}))
 

@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { api, User } from "../api";
 
+// The customer an administrator is working on; it follows them from page to page.
+let preferred: number | undefined;
+export const preferAccount = (id: number | undefined) => { preferred = id; };
+
 // Administrators and resellers act on a customer's hosting account; users always act on their own.
 export function useAccountPicker(me: User) {
   const manager = me.role !== "user";
@@ -11,10 +15,11 @@ export function useAccountPicker(me: User) {
     api.accounts().then((r) => {
       const us = r.accounts.filter((a) => a.role === "user");
       setCustomers(us);
-      setAccountId((cur) => cur ?? us[0]?.id);
+      setAccountId((cur) => cur ?? (us.find((a) => a.id === preferred) ?? us[0])?.id);
     }).catch(() => undefined);
   }, [manager]);
-  return { manager, customers, accountId, setAccountId };
+  const choose = (id: number) => { preferred = id; setAccountId(id); };
+  return { manager, customers, accountId, setAccountId: choose };
 }
 
 export function AccountSelect({ customers, accountId, setAccountId }: { customers: User[]; accountId?: number; setAccountId: (id: number) => void }) {

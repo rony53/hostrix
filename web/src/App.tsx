@@ -109,7 +109,7 @@ export default function App() {
           : <Home me={user} go={go} />)}
         {page === "status" && isAdmin && <ServerStatus />}
         {page === "update" && isAdmin && <Update />}
-        {page === "accounts" && <Accounts me={user} />}
+        {page === "accounts" && <Accounts me={user} go={go} />}
         {page === "packages" && canManage && <Packages />}
         {page === "domains" && <Domains me={user} focus={focus} />}
         {page === "files" && <Files me={user} dark={dark} />}

@@ -1,7 +1,10 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, Pkg, User } from "../api";
+import ManageAccount from "../components/ManageAccount";
+import { Page } from "../nav";
 
-export default function Accounts({ me }: { me: User }) {
+export default function Accounts({ me, go }: { me: User; go: (p: Page) => void }) {
+  const [managing, setManaging] = useState<number | null>(null);
   const canManage = me.role === "admin" || me.role === "reseller";
   const [accounts, setAccounts] = useState<User[]>([]);
   const [packages, setPackages] = useState<Pkg[]>([]);
@@ -25,6 +28,11 @@ export default function Accounts({ me }: { me: User }) {
     if (confirmMsg && !window.confirm(confirmMsg)) return;
     setError(""); setNote("");
     try { await fn(); load(); } catch (err) { setError(err instanceof Error ? err.message : "failed"); }
+  }
+
+  const selected = accounts.find((a) => a.id === managing);
+  if (selected) {
+    return <ManageAccount me={me} account={selected} packages={packages} go={go} onBack={() => setManaging(null)} onChanged={load} />;
   }
 
   return (
@@ -61,6 +69,7 @@ export default function Accounts({ me }: { me: User }) {
                 <td className="p-3 break-all">{a.email}</td>
                 <td className="p-3 text-right space-x-1 whitespace-nowrap">
                   {canManage && a.id !== me.id && (<>
+                    <button className="btn" onClick={() => setManaging(a.id)}>Manage</button>
                     {a.status === "active"
                       ? <button className="btn-ghost" onClick={() => act(() => api.suspend(a.id, "suspended from panel"), `Suspend ${a.username}? Their processes are killed and logins blocked.`)}>Suspend</button>
                       : <button className="btn-ghost" onClick={() => act(() => api.unsuspend(a.id))}>Unsuspend</button>}

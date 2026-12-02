@@ -74,6 +74,8 @@ export const api = {
   createAccount: (b: { username: string; email: string; password: string; role: string; package_id?: number }) =>
     request<{ account: User; warnings?: string[] }>("POST", "/accounts", b),
   suspend: (id: number, reason: string) => request<unknown>("POST", `/accounts/${id}/suspend`, { reason }),
+  setPackage: (id: number, package_id: number) => request<{ account: User; warnings?: string[] }>("PATCH", `/accounts/${id}`, { package_id }),
+  resetPassword: (id: number, password: string, disable_2fa: boolean) => request<void>("POST", `/accounts/${id}/password`, { password, disable_2fa }),
   unsuspend: (id: number) => request<unknown>("POST", `/accounts/${id}/unsuspend`),
   deleteAccount: (id: number) => request<void>("DELETE", `/accounts/${id}`),
   packages: () => request<{ packages: Pkg[] }>("GET", "/packages"),
