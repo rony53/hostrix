@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, setCsrf, User } from "./api";
+import { api, ApiError, setCsrf, User } from "./api";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
 import UserHome from "./pages/UserHome";
@@ -35,12 +35,33 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [focus, setFocus] = useState<DomainFocus>();
   const [domainId, setDomainId] = useState<number>();
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     api.me().then((r) => { setCsrf(r.csrf_token); setUser(r.user); }).catch(() => undefined).finally(() => setReady(true));
   }, []);
 
-  const onLogin = useCallback((u: User, token: string) => { setCsrf(token); setUser(u); setPage("dashboard"); setFocus(undefined); setDomainId(undefined); }, []);
+  // All tabs of one browser share the session. If another tab signed in as someone else (or out),
+  // this tab must not keep showing the old identity and then fail with "no permission".
+  const shownId = user?.id;
+  useEffect(() => {
+    if (shownId === undefined) return;
+    let alive = true;
+    const check = () => {
+      api.me().then((r) => {
+        if (!alive) return;
+        setCsrf(r.csrf_token);
+        if (r.user.id === shownId) return;
+        setUser(r.user); setPage("dashboard"); setFocus(undefined); setDomainId(undefined);
+        setNotice(`This browser is now signed in as ${r.user.username} (${r.user.role}), because that account signed in from another tab. To switch back, sign out and sign in again. Use a private window to work with two accounts.`);
+      }).catch((e) => { if (alive && e instanceof ApiError && e.status === 401) setUser(null); });
+    };
+    check();
+    window.addEventListener("focus", check);
+    return () => { alive = false; window.removeEventListener("focus", check); };
+  }, [shownId, page]);
+
+  const onLogin = useCallback((u: User, token: string) => { setCsrf(token); setNotice(""); setUser(u); setPage("dashboard"); setFocus(undefined); setDomainId(undefined); }, []);
   const logout = async () => { try { await api.logout(); } finally { setUser(null); } };
 
   const shell = "min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-900 dark:text-slate-100";
@@ -82,6 +103,7 @@ export default function App() {
           <button className="text-sky-700 hover:underline dark:text-sky-300" onClick={() => go("dashboard")}>Dashboard</button>
           {page !== "dashboard" && <span> / {pageTitles[page]}</span>}
         </nav>
+        {notice && <p role="alert" className="mb-3 rounded border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{notice}</p>}
         {page === "dashboard" && (user.role === "user"
           ? <UserHome me={user} go={go} domainId={domainId} setDomainId={setDomainId} />
           : <Home me={user} go={go} />)}
