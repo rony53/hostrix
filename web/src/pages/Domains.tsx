@@ -33,10 +33,18 @@ export default function Domains({ me, focus }: { me: User; focus?: DomainFocus }
   const hasPrimary = domains.some((d) => d.type === "primary");
   useEffect(() => { if (hasPrimary) setForm((f) => (f.type === "primary" ? { ...f, type: "addon" } : f)); }, [hasPrimary, form.type]);
 
+  const parentName = domains.find((d) => String(d.id) === form.parent_id)?.name;
+  const suffix = form.type === "subdomain" ? "." + (parentName ?? "…") : "";
+  const fullName = () => {
+    const typed = form.name.trim().toLowerCase().replace(/\.$/, "");
+    if (form.type !== "subdomain" || !parentName || typed.endsWith("." + parentName)) return typed;
+    return `${typed}.${parentName}`;
+  };
+
   async function create(e: FormEvent) {
     e.preventDefault(); setError(""); setNote("");
     try {
-      const body: { name: string; type: string; parent_id?: number; php_version?: string } = { name: form.name, type: form.type };
+      const body: { name: string; type: string; parent_id?: number; php_version?: string } = { name: fullName(), type: form.type };
       if (form.parent_id) body.parent_id = Number(form.parent_id);
       if (form.php_version) body.php_version = form.php_version;
       const r = await api.createDomain(body, accountId);
@@ -50,6 +58,10 @@ export default function Domains({ me, focus }: { me: User; focus?: DomainFocus }
 
   const parents = domains.filter((d) => d.type === "primary" || d.type === "addon" || (form.type === "alias" && d.type === "subdomain"));
   const current = domains.find((d) => d.id === selected) ?? null;
+  const firstParent = parents[0]?.id;
+  useEffect(() => {
+    if ((form.type === "subdomain" || form.type === "alias") && !form.parent_id && firstParent) setForm((f) => ({ ...f, parent_id: String(firstParent) }));
+  }, [form.type, form.parent_id, firstParent]);
 
   return (
     <div className="space-y-6">
@@ -59,8 +71,12 @@ export default function Domains({ me, focus }: { me: User; focus?: DomainFocus }
 
       <form onSubmit={create} className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Add domain">
         <h2 className="text-lg font-semibold sm:col-span-2 lg:col-span-5">Add a domain</h2>
-        <div className="lg:col-span-2"><label className="label" htmlFor="dn">Domain name</label>
-          <input id="dn" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="example.com" required /></div>
+        <div className="lg:col-span-2"><label className="label" htmlFor="dn">{form.type === "subdomain" ? "Subdomain name" : "Domain name"}</label>
+          <div className="flex items-center gap-1">
+            <input id="dn" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={form.type === "subdomain" ? "blog" : "example.com"} required />
+            {suffix && <span className="whitespace-nowrap text-sm text-slate-500">{suffix}</span>}
+          </div>
+          {form.type === "subdomain" && parentName && form.name.trim() && <p className="mt-0.5 text-xs text-slate-500">Will create <code>{fullName()}</code></p>}</div>
         <div><label className="label" htmlFor="dt">Type</label>
           <select id="dt" className="input" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value, parent_id: "" })}>
             <option value="primary" disabled={hasPrimary}>Primary domain{hasPrimary ? " (already added)" : ""}</option><option value="addon">Addon domain</option>
