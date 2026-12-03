@@ -1,6 +1,6 @@
 # Roundcube webmail
 
-Both ways of signing in were chosen in conversation on 2026-12-03. This written design awaits approval.
+Approved in conversation on 2026-12-03.
 
 ## Intent
 Mailbox users read and send mail in the browser. They sign in with their address and password, or
@@ -32,7 +32,8 @@ managed on the panel's E-mail page.
   machine. The mailbox's own password is neither read nor changed.
 - The browser sends a single-use token (valid 60 seconds) by POST to a small Roundcube plugin,
   which signs in. The token is never part of an address.
-- The temporary password works for at most 8 hours, then the user opens webmail again.
+- The temporary password works for at most 8 hours, then the user opens webmail again. A mailbox has
+  one at a time: opening it again ends the earlier one-click session.
 - It stops working at once for a suspended or deleted mailbox or account, and when the mailbox
   password is changed.
 - Every use is written to the audit log.
