@@ -48,6 +48,7 @@ func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, 
 	}
 	if a, ok := args.(proto.ServerCertArgs); ok && f.panelCert != "" {
 		_ = os.WriteFile(f.panelCert, []byte(a.CertPEM), 0o600)
+		_ = os.WriteFile(strings.TrimSuffix(f.panelCert, ".crt")+".key", []byte(a.KeyPEM), 0o600)
 	}
 	if a, ok := args.(proto.Hostname); ok && action == proto.ActHostnameSet {
 		f.hostname = a.Name

@@ -41,7 +41,7 @@ type Server struct {
 	loginUser *auth.Limiter
 	php       phpCache
 	certMu    sync.Mutex // one request for the server's own certificate at a time
-	busy      sync.Map // accounts with a backup or restore in progress
+	busy      sync.Map   // accounts with a backup or restore in progress
 
 	deployMu  sync.Mutex
 	deploying map[int64]bool // running Git deployments; true = run once more afterwards

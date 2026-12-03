@@ -1,6 +1,7 @@
 // The server's host name and its two nameservers (administrators only).
 import { FormEvent, useEffect, useState } from "react";
 import { api4, ServerNamesInfo } from "../api4";
+import ServerCert from "../components/ServerCert";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
 
@@ -56,6 +57,7 @@ export default function ServerNames() {
           </form>
         )}
       </section>
+      {info && <ServerCert key={info.hostname} />}
       {info && (
         <section className="card space-y-2 text-sm">
           <h3 className="font-semibold">What you still have to do at your domain registrar</h3>
