@@ -72,6 +72,14 @@
 | R35 | **Long-running customer applications** (Node.js) and `npm install` execute customer and third-party code. | Same sandbox as scheduled jobs; the service may only listen on its assigned port; environment values are encrypted at rest and kept in root-only files; `npm install` runs as the customer with a time limit. | Other local processes can connect to the port on 127.0.0.1; an application may bind all interfaces on its port, so keep 20000-29999 closed in the firewall. |
 | R36 | **Git deploy and its webhook**: an unauthenticated endpoint can start a deployment, and repository content ends up on a website. | The delivery must carry a valid HMAC or token for that deployment's random secret; only the branch name is read from it; git runs as the customer in the sandbox with HTTPS/SSH only; repository metadata is kept outside the web root; deploy keys and secrets are encrypted at rest; requests are rate limited and pushes are coalesced. | The first SSH connection trusts the server's host key; a GitLab token is replayable if the delivery is sent without TLS verification and intercepted. |
 
+### API, login links and MCP
+
+| ID | Risk | Mitigation | Residual |
+|---|---|---|---|
+| R37 | **Login link theft or misuse** (a URL that signs in without password or 2FA). | Needs a token with the separate `login` scope or a provider's session; customer accounts only; resellers need the right to sign in as customers; single use, 2 minutes, hashed at rest, secret in the fragment (never in server logs); exchange refuses cross-origin requests; the session is impersonated, 30 minutes, audited with both names, and cannot touch password, 2FA or tokens. | Whoever sees the link first can use it. A stolen `login` token reaches every customer of its owner. |
+| R38 | **Prompt injection through MCP**: text in a customer's files or records instructs the connected assistant. | MCP adds no rights: each tool call is an API request with the user's token, so ownership, scopes, validation and audit apply; sign-in and token endpoints are not reachable; browser cookies are not accepted; destructive tools are marked. | Within the token's rights the assistant can do harm; use read-only tokens and client-side confirmation. |
+| R39 | **Usage collection reads tenant-controlled trees and logs as root.** | The walk is confined with `os.Root` and follows no symlinks; log names come from validated domains in a root-owned folder; only sizes are returned; one run per account at a time. | A very large home takes long to measure. Web logs are not rotated by Hostrix. |
+
 ## 3. Input validation policy
 - Validate at the edge (JSON schema from OpenAPI) **and** again in the agent action's `Validate` (never trust the caller).
 - Allowlists over denylists. Shared grammars in `internal/validate`: usernames, domain labels (IDNA→punycode), emails, relative paths (no `..`, no NUL, max depth/length), ini keys/values, cron expressions, CIDR.

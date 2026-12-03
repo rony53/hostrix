@@ -363,6 +363,61 @@ check(st in (200, 422) and time.time() - t0 < 10, "reading a FIFO does not hang 
 check(sh("find", "/home/itest", "-xdev", "-user", "root").stdout.strip() == "", "no root-owned files were created inside the home")
 
 # ------------------------------------------------------------------------------------------------
+print("== disk and bandwidth use, login link, MCP")
+code, _, _ = curl("example.test", "/", scheme="https")
+check(code == 200, "traffic to count")
+time.sleep(0.5)
+_, u = user.call("POST", f"/api/v1/accounts/{aid}/usage/refresh", None, 200)
+u = u["usage"]
+check(u["disk"]["files_bytes"] > 0 and u["disk"]["inodes"] > 0 and u["disk"]["measured_at"], f"disk use measured: {u['disk']['files_bytes']} bytes")
+counted = u["bandwidth"]["bytes"]
+check(counted > 0 and u["bandwidth"]["days"], f"web traffic counted from the real nginx logs: {counted} bytes")
+_, again = admin.call("POST", f"/api/v1/accounts/{aid}/usage/refresh", None, 200)
+check(again["usage"]["bandwidth"]["bytes"] == counted, "the same log lines are not counted twice")
+user2.call("GET", f"/api/v1/accounts/{aid}/usage", None, 404)
+
+_, tk = admin.call("POST", "/api/v1/auth/tokens", {"name": "billing", "scopes": ["read", "write", "login"]}, 201)
+
+
+def bearer(port, tok, path, body):
+    r = urllib.request.Request(f"https://127.0.0.1:{port}{path}", json.dumps(body).encode() if body is not None else None,
+                               {"Authorization": "Bearer " + tok, "Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(r, context=ssl.create_default_context(cafile=CA), timeout=60) as res:
+            return res.status, json.loads(res.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
+st, link = bearer(2087, tk["token"], f"/api/v1/accounts/{aid}/login-url", None)
+check(st == 201 and link["url"].startswith("https://127.0.0.1:2083/login-link#"), "a billing token makes a login link")
+secret = link["url"].split("#", 1)[1]
+visitor = Client(2083)
+_, signed = visitor.call("POST", "/api/v1/auth/login-link", {"token": secret}, 200)
+_, me = visitor.call("GET", "/api/v1/auth/me", None, 200)
+check(me["user"]["username"] == "itest" and me["impersonating"], "the link signs in as the customer")
+Client(2083).call("POST", "/api/v1/auth/login-link", {"token": secret}, 401)
+status, _, _ = Client(2083).raw("GET", "/login-link")
+check(status == 200, "the panel page answers the link address")
+
+_, mine = user.call("POST", "/api/v1/auth/tokens", {"name": "assistant", "scopes": ["read", "write"]}, 201)
+
+
+def tool(name, args):
+    st, out = bearer(2083, mine["token"], "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}})
+    check(st == 200 and "result" in out, f"MCP {name} answered")
+    return out["result"]["content"][0]["text"], out["result"]["isError"]
+
+
+text, bad = tool("write_file", {"path": "domains/example.test/public_html/mcp.txt", "content": "written through MCP\n"})
+check(not bad and os.stat("/home/itest/domains/example.test/public_html/mcp.txt").st_uid == 10000, "MCP writes files as the tenant")
+text, bad = tool("get_usage", {})
+check(not bad and '"username":"itest"' in text, "MCP reports the customer's own usage")
+text, bad = tool("list_domains", {})
+check(not bad and "example.test" in text, "MCP lists domains")
+admin.call("GET", "/api/v1/usage", None, 200)
+
+# ------------------------------------------------------------------------------------------------
 print("== Phase 4: MariaDB")
 MYSQL = ["mariadb", "--protocol=socket", "-N", "-B"]
 

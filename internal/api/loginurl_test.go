@@ -1,0 +1,163 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+func (e *env) mkToken(h *sess, scopes ...string) string {
+	e.t.Helper()
+	r := e.req(e.admin, "POST", "/api/v1/auth/tokens", map[string]any{"name": "t", "scopes": scopes}, h, nil)
+	if r.Code != 201 {
+		e.t.Fatalf("token %v: %d %s", scopes, r.Code, r.Body.String())
+	}
+	return r.json()["token"].(string)
+}
+
+func bearer(tok string) map[string]string { return map[string]string{"Authorization": "Bearer " + tok} }
+
+// linkToken returns the secret carried in the fragment of a login URL.
+func linkToken(t *testing.T, r resp) string {
+	t.Helper()
+	if r.Code != 201 {
+		t.Fatalf("login-url: %d %s", r.Code, r.Body.String())
+	}
+	u, err := url.Parse(r.json()["url"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Scheme != "https" || u.Host != "example.com:2083" || u.Path != "/login-link" || u.RawQuery != "" || len(u.Fragment) < 32 {
+		t.Fatalf("url must point at the customer port and keep the secret in the fragment: %s", u)
+	}
+	return u.Fragment
+}
+
+func TestLoginURLSignsInCustomerOnce(t *testing.T) {
+	w := newWebFix(t)
+	path := fmt.Sprintf("/api/v1/accounts/%d/login-url", w.alice.ID)
+	secret := linkToken(t, w.req(w.admin, "POST", path, nil, nil, bearer(w.mkToken(w.sa, "login"))))
+
+	var n int
+	_ = w.st.DB.QueryRow(`SELECT count(*) FROM login_links WHERE token_hash=?`, secret).Scan(&n)
+	if n != 0 {
+		t.Error("raw link secret stored")
+	}
+
+	r := w.req(w.user, "POST", "/api/v1/auth/login-link", map[string]string{"token": secret}, nil, nil)
+	if r.Code != 200 {
+		t.Fatalf("exchange: %d %s", r.Code, r.Body.String())
+	}
+	var s *sess
+	for _, c := range r.Result().Cookies() {
+		if c.Name == userCookieName {
+			s = &sess{name: c.Name, cookie: c.Value, csrf: r.json()["csrf_token"].(string)}
+		}
+	}
+	if s == nil {
+		t.Fatal("no customer session cookie")
+	}
+	me := w.req(w.user, "GET", "/api/v1/auth/me", nil, s, nil).json()
+	if me["user"].(map[string]any)["username"] != "alice" || me["impersonating"] != true {
+		t.Errorf("me: %v", me)
+	}
+	if r := w.req(w.user, "POST", "/api/v1/auth/login-link", map[string]string{"token": secret}, nil, nil); r.Code != 401 {
+		t.Errorf("a link works once: %d", r.Code)
+	}
+
+	// a session obtained through a link must not be able to plant lasting access
+	for _, c := range []struct {
+		method, path string
+		body         any
+	}{
+		{"POST", "/api/v1/auth/tokens", map[string]any{"name": "x"}},
+		{"DELETE", "/api/v1/auth/tokens/1", nil},
+		{"POST", "/api/v1/auth/password", map[string]string{"current": "a", "new": "b"}},
+		{"POST", "/api/v1/auth/totp/enroll", nil},
+		{"POST", "/api/v1/auth/totp/verify", map[string]string{"code": "000000"}},
+		{"POST", "/api/v1/auth/totp/disable", map[string]string{"password": "x"}},
+	} {
+		if r := w.req(w.user, c.method, c.path, c.body, s, nil); r.Code != 403 {
+			t.Errorf("%s %s while signed in by link: %d %s", c.method, c.path, r.Code, r.Body.String())
+		}
+	}
+}
+
+func TestLoginURLExpiryOriginAndSuspension(t *testing.T) {
+	w := newWebFix(t)
+	path := fmt.Sprintf("/api/v1/accounts/%d/login-url", w.alice.ID)
+	exchange := func(secret string, hdr map[string]string) int {
+		return w.req(w.user, "POST", "/api/v1/auth/login-link", map[string]string{"token": secret}, nil, hdr).Code
+	}
+
+	secret := linkToken(t, w.req(w.admin, "POST", path, nil, w.sa, nil))
+	if c := exchange(secret, map[string]string{"Origin": "https://evil.test"}); c != 403 {
+		t.Errorf("cross-origin exchange: %d", c)
+	}
+	if _, err := w.st.DB.Exec(`UPDATE login_links SET expires_at='2000-01-01T00:00:00.000Z'`); err != nil {
+		t.Fatal(err)
+	}
+	if c := exchange(secret, nil); c != 401 {
+		t.Errorf("expired link: %d", c)
+	}
+
+	secret = linkToken(t, w.req(w.admin, "POST", path, nil, w.sa, nil))
+	if err := w.st.SetUserStatus(context.Background(), w.alice.ID, "suspended", nil); err != nil {
+		t.Fatal(err)
+	}
+	if c := exchange(secret, nil); c != 401 {
+		t.Errorf("link of an account suspended meanwhile: %d", c)
+	}
+	if r := w.req(w.admin, "POST", path, nil, w.sa, nil); r.Code != 409 {
+		t.Errorf("link for a suspended account: %d", r.Code)
+	}
+	if c := exchange("nonsense", nil); c != 401 {
+		t.Errorf("unknown link: %d", c)
+	}
+}
+
+func TestLoginURLPermissions(t *testing.T) {
+	w := newWebFix(t)
+	res := w.mkUser("resel", "reseller", &w.boss.ID, nil, false)
+	bob := w.mkUser("bobby", "user", &res.ID, &w.pkg.ID, true)
+	sr := w.login(w.admin, "resel", "passw0rd-resel")
+	path := func(id int64) string { return fmt.Sprintf("/api/v1/accounts/%d/login-url", id) }
+	post := func(id int64, s *sess, h map[string]string) int {
+		return w.req(w.admin, "POST", path(id), nil, s, h).Code
+	}
+
+	if c := post(w.alice.ID, nil, bearer(w.mkToken(w.sa, "read", "write"))); c != 403 {
+		t.Errorf("a write token without the login scope: %d", c)
+	}
+	loginOnly := w.mkToken(w.sa, "login")
+	if r := w.req(w.admin, "GET", "/api/v1/accounts", nil, nil, bearer(loginOnly)); r.Code != 403 {
+		t.Errorf("the login scope grants nothing else: %d", r.Code)
+	}
+	if c := post(w.alice.ID, w.sc, nil); c != 403 && c != 404 {
+		t.Errorf("a customer cannot make login links: %d", c)
+	}
+	if c := post(w.boss.ID, w.sa, nil); c != 404 && c != 403 {
+		t.Errorf("not for yourself: %d", c)
+	}
+	if c := post(res.ID, w.sa, nil); c != 422 {
+		t.Errorf("only customer accounts: %d", c)
+	}
+	if c := post(w.alice.ID, sr, nil); c != 404 {
+		t.Errorf("reseller reaching a foreign customer: %d", c)
+	}
+	if c := post(bob.ID, sr, nil); c != 201 {
+		t.Errorf("reseller own customer: %d", c)
+	}
+	if _, err := w.st.DB.Exec(`UPDATE reseller_limits SET can_impersonate=0 WHERE user_id=?`, res.ID); err != nil {
+		t.Fatal(err)
+	}
+	if c := post(bob.ID, sr, nil); c != 403 {
+		t.Errorf("reseller without the right to sign in as customers: %d", c)
+	}
+	r := w.req(w.admin, "POST", "/api/v1/auth/tokens", map[string]any{"name": "x", "scopes": []string{"login"}}, w.sc, nil)
+	if r.Code != 422 || !strings.Contains(r.Body.String(), "login") {
+		t.Errorf("a customer token cannot have the login scope: %d %s", r.Code, r.Body.String())
+	}
+}

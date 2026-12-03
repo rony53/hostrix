@@ -100,6 +100,7 @@ func run(log *slog.Logger, cfgPath string) error {
 		Cfg: cfg, Sampler: sampler, Log: log, UI: web.FS(), Issuer: &acme.Issuer{Store: st, Key: master}})
 	go srv.RunRenewals(ctx)
 	go srv.RunBackups(ctx)
+	go srv.RunUsage(ctx)
 	log.Info("hostrix-api starting", "version", version.String())
 	return srv.ListenAndServe(ctx)
 }

@@ -93,7 +93,7 @@ func (rt *router) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_ = s.Store.RecordLoginResult(ctx, u.ID, true, maxFails, "")
-	token, csrf, err := rt.newSession(r, u, u.TOTPEnabled)
+	token, csrf, err := rt.newSession(r, u, u.TOTPEnabled, nil, s.sessionTTL())
 	if err != nil {
 		s.fail(w, r, err, false)
 		return
@@ -132,7 +132,7 @@ func (s *Server) sessionTTL() time.Duration {
 	return time.Duration(s.Cfg.Security.SessionMinutes) * time.Minute
 }
 
-func (rt *router) newSession(r *http.Request, u *store.User, mfa bool) (token, csrf string, err error) {
+func (rt *router) newSession(r *http.Request, u *store.User, mfa bool, impersonator *int64, ttl time.Duration) (token, csrf string, err error) {
 	token = crypto.RandomToken(32)
 	csrf = crypto.RandomToken(24)
 	ua := r.UserAgent()
@@ -141,7 +141,7 @@ func (rt *router) newSession(r *http.Request, u *store.User, mfa bool) (token, c
 	}
 	err = rt.s.Store.CreateSession(r.Context(), store.Session{
 		IDHash: crypto.SHA256Hex(token), UserID: u.ID, CSRFSecret: csrf, IP: clientIP(r), UserAgent: ua, MFAPassed: mfa,
-		ExpiresAt: store.Format(time.Now().Add(rt.s.sessionTTL())),
+		ImpersonatorID: impersonator, ExpiresAt: store.Format(time.Now().Add(ttl)),
 	})
 	return
 }
@@ -325,8 +325,14 @@ func (rt *router) tokenCreate(w http.ResponseWriter, r *http.Request, p *princip
 		req.Scopes = []string{"read"}
 	}
 	for _, sc := range req.Scopes {
-		if sc != "read" && sc != "write" {
-			writeProblem(w, 422, "validation", "Validation failed", "scopes must be read and/or write", nil)
+		if sc != "read" && sc != "write" && (sc != scopeLogin || p.User.Role == "user") {
+			detail := "scopes must be read and/or write"
+			if p.User.Role != "user" {
+				detail += " and/or login"
+			} else if sc == scopeLogin {
+				detail = "the login scope is for administrators and resellers"
+			}
+			writeProblem(w, 422, "validation", "Validation failed", detail, nil)
 			return
 		}
 	}

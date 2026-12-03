@@ -22,6 +22,10 @@ import Databases from "./pages/Databases";
 import Dns from "./pages/Dns";
 import Access from "./pages/Access";
 import Mail from "./pages/Mail";
+import ApiAccess from "./pages/ApiAccess";
+import ApiDocs from "./pages/ApiDocs";
+import Usage from "./pages/Usage";
+import { access } from "./apiAccess";
 
 function useTheme() {
   const [dark, setDark] = useState(() => {
@@ -35,6 +39,16 @@ function useTheme() {
   return [dark, () => setDark((d) => !d)] as const;
 }
 
+// A one-time sign-in link: the secret is in the fragment. It is read once, outside the component,
+// because the link works only once and React may run effects twice.
+function takeLoginLink(): Promise<string> | undefined {
+  if (window.location.pathname !== "/login-link") return undefined;
+  const secret = window.location.hash.slice(1);
+  window.history.replaceState(null, "", "/");
+  return access.useLoginLink(secret).then(() => "", (e) => (e instanceof Error ? e.message : "the sign-in link did not work"));
+}
+const loginLink = takeLoginLink();
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
@@ -46,7 +60,9 @@ export default function App() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    api.me().then((r) => { setCsrf(r.csrf_token); setUser(r.user); }).catch(() => undefined).finally(() => setReady(true));
+    Promise.resolve(loginLink)
+      .then((problem) => { if (problem) setNotice(problem); return api.me(); })
+      .then((r) => { setCsrf(r.csrf_token); setUser(r.user); }).catch(() => undefined).finally(() => setReady(true));
   }, []);
 
   // All tabs of one browser share the session. If another tab signed in as someone else (or out),
@@ -74,7 +90,12 @@ export default function App() {
 
   const shell = "min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-900 dark:text-slate-100";
   if (!ready) return <div className={shell} />;
-  if (!user) return <div className={shell}><Login onLogin={onLogin} /></div>;
+  if (!user) return (
+    <div className={shell}>
+      {notice && <p role="alert" className="mx-auto max-w-md p-3 text-center text-sm text-red-600 dark:text-red-400">{notice}</p>}
+      <Login onLogin={onLogin} />
+    </div>
+  );
 
   const isAdmin = user.role === "admin";
   const canManage = isAdmin || user.role === "reseller";
@@ -132,6 +153,9 @@ export default function App() {
         {page === "dns" && <Dns me={user} />}
         {page === "access" && <Access me={user} />}
         {page === "mail" && <Mail me={user} />}
+        {page === "api" && <ApiAccess me={user} onDocs={() => go("apidocs")} />}
+        {page === "apidocs" && <ApiDocs onTokens={() => go("api")} />}
+        {page === "usage" && <Usage me={user} />}
         {page === "security" && <Security me={user} onChanged={() => api.me().then((r) => setUser(r.user))} />}
       </main>
     </div>

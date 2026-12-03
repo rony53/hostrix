@@ -1,6 +1,6 @@
 # Hostrix — REST API design
 
-Base path `/api/v1`. Spec-first: `openapi/openapi.yaml` is the source of truth; server stubs (`oapi-codegen`), the TypeScript client and `hostrixctl` are generated/validated from it. Swagger UI at `/api/docs` (admin port, auth required).
+Base path `/api/v1`. How to use it, with examples and the MCP server: [api.md](api.md). An OpenAPI description is planned, not yet written.
 
 ## Conventions
 - JSON only; `Content-Type: application/json`; request bodies are decoded with `DisallowUnknownFields` and size-limited (1 MB default; uploads use a dedicated chunked endpoint).
@@ -15,7 +15,8 @@ Base path `/api/v1`. Spec-first: `openapi/openapi.yaml` is the source of truth; 
 | Client | Mechanism |
 |---|---|
 | UI | `__Host-hx_session` cookie (HttpOnly, Secure, SameSite=Strict), server-side session, **CSRF** double-submit header `X-CSRF-Token` required on every non-GET. |
-| API/CLI | `Authorization: Bearer hx_<256-bit>`; scoped (`domains:write`, `mail:read`, …), optional IP allow-list and expiry. Tokens cannot call `/auth/*`, impersonation, or token management. |
+| API/CLI/MCP | `Authorization: Bearer hx_<256-bit>`; scopes `read`, `write`, `login` (providers: `POST /accounts/{id}/login-url` only), optional expiry. Of `/auth/*` tokens may call only `/auth/me`. |
+| Login link | `POST /accounts/{id}/login-url` returns a single-use link (2 min) to the customer port; its secret is in the URL fragment and is exchanged with `POST /auth/login-link` for a 30-minute impersonated session. |
 | 2FA | TOTP (RFC 6238) + 10 single-use recovery codes; admins can require it per role. |
 | Ports | 2087 serves `/admin/*` and `/reseller/*` + user routes for those roles; 2083 serves user routes only. Role is enforced server-side regardless of port. |
 
@@ -31,6 +32,7 @@ RBAC + ownership: `can(actor, action, resource)` is a single policy function (`i
 | Area | Endpoints (excerpt) | Min role |
 |---|---|---|
 | Auth | `POST /auth/login`, `/auth/logout`, `/auth/totp/{enroll,verify}`, `/auth/password`, `GET /auth/me`, `/auth/tokens` CRUD | any |
+| Usage | `GET /usage`, `GET /accounts/{id}/usage`, `POST /accounts/{id}/usage/refresh` (`?month=YYYY-MM`) | user |
 | Accounts | `GET/POST /accounts`, `GET/PATCH/DELETE /accounts/{id}`, `POST /accounts/{id}/{suspend,unsuspend}` | reseller |
 | Packages | `/packages` CRUD | reseller |
 | Resellers | `/resellers` CRUD, `/resellers/{id}/limits` | admin |
