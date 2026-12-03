@@ -82,9 +82,11 @@ type Env struct {
 	Journal *txn.Journal
 	Chown   func(path string, uid, gid int) error
 	FChown  func(f *os.File, uid, gid int) error // chown by handle, for files in tenant-writable folders
-	Helper  HelperFunc
-	SQL     SQLClient
-	HTTP    HTTPDoer // PowerDNS API client (fake in tests)
+	// RootChown changes ownership inside a tenant-controlled tree without following symlinks.
+	RootChown func(r *os.Root, name string, uid, gid int) error
+	Helper    HelperFunc
+	SQL       SQLClient
+	HTTP      HTTPDoer // PowerDNS API client (fake in tests)
 
 	Download HTTPDoer // release downloads (fake in tests)
 	Signers  string   // OpenSSH allowed_signers for releases, compiled in
@@ -95,7 +97,7 @@ type Env struct {
 
 // NewEnv builds a production Env.
 func NewEnv(plat platform.Info, journal *txn.Journal) *Env {
-	return &Env{Run: execx.OS{}, Paths: DefaultPaths(), Plat: plat, Locks: &txn.Locks{}, Journal: journal, Chown: os.Chown, FChown: (*os.File).Chown,
+	return &Env{Run: execx.OS{}, Paths: DefaultPaths(), Plat: plat, Locks: &txn.Locks{}, Journal: journal, Chown: os.Chown, FChown: (*os.File).Chown, RootChown: (*os.Root).Lchown,
 		SQL: &mdb.Client{}, HTTP: &http.Client{Timeout: 30 * time.Second},
 		Signers: selfupdate.Signers(), Download: &http.Client{Timeout: 100 * time.Second,
 			CheckRedirect: func(r *http.Request, via []*http.Request) error {

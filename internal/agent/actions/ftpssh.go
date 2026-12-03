@@ -55,10 +55,9 @@ func ftpSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		}
 		dir := filepath.Join(home, sub)
 		if _, err := os.Stat(dir); os.IsNotExist(err) {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
+			if err := e.mkdirOwned(home, sub, 0o755, int(a.Owner.UID), int(a.Owner.GID), false); err != nil {
 				return nil, err
 			}
-			_ = e.Chown(dir, int(a.Owner.UID), int(a.Owner.GID))
 		}
 		if !insideHome(home, dir) {
 			return nil, fmt.Errorf("%w: home_subdir must stay inside the home directory", validate.ErrInvalid)
