@@ -45,7 +45,9 @@ func (in *installer) tls(ctx context.Context) error {
 		return err
 	}
 	crt, key := in.path(in.cfg.API.TLSCert), in.path(in.cfg.API.TLSKey)
-	if _, err := os.Stat(crt); err == nil && !in.Force {
+	if keep, err := in.keepCertificate(crt, key); err != nil {
+		return err
+	} else if keep {
 		in.p("      certificate exists; keeping it")
 		return nil
 	}
@@ -62,5 +64,8 @@ func (in *installer) tls(ctx context.Context) error {
 	if err := os.WriteFile(key, k, 0o440); err != nil {
 		return err
 	}
-	return os.Chown(key, 0, gid) // root-owned, readable by the hostrix group only
+	if err := os.Chmod(key, 0o440); err != nil {
+		return err
+	}
+	return os.Chown(key, in.rootUID(), gid) // root-owned, readable by the hostrix group only
 }
