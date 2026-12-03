@@ -59,18 +59,24 @@ func recoverMW(log *slog.Logger) middleware {
 
 var reCSPHost = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,252})$`)
 
-// formAction lists where the panel's forms may submit: itself, plus phpMyAdmin on the same host
-// but its own port (the single sign-on token is POSTed there). The Host header is only used when
-// it is a plain hostname or IPv4 address, so it cannot add directives to the policy.
-func formAction(requestHost, pmaPort string) string {
+// formAction lists where the panel's forms may submit: itself, plus phpMyAdmin and webmail on the
+// same host but their own ports (sign-on tokens are POSTed there). The Host header is only used
+// when it is a plain hostname or IPv4 address, so it cannot add directives to the policy.
+func formAction(requestHost string, ports ...string) string {
 	host := requestHost
 	if h, _, err := net.SplitHostPort(requestHost); err == nil {
 		host = h
 	}
-	if n, err := strconv.Atoi(pmaPort); err != nil || n < 1 || n > 65535 || !reCSPHost.MatchString(host) {
-		return "'self'"
+	out := "'self'"
+	if !reCSPHost.MatchString(host) {
+		return out
 	}
-	return "'self' https://" + host + ":" + pmaPort
+	for _, p := range ports {
+		if n, err := strconv.Atoi(p); err == nil && n >= 1 && n <= 65535 {
+			out += " https://" + host + ":" + p
+		}
+	}
+	return out
 }
 
 func (s *Server) securityHeadersMW(next http.Handler) http.Handler {
@@ -87,7 +93,7 @@ func (s *Server) securityHeadersMW(next http.Handler) http.Handler {
 		// elements and attributes at runtime); blob: workers are Monaco's language/editor workers.
 		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "+
 			"img-src 'self' data:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; "+
-			"frame-ancestors 'none'; base-uri 'none'; form-action "+formAction(r.Host, pmaPort)+"; object-src 'none'")
+			"frame-ancestors 'none'; base-uri 'none'; form-action "+formAction(r.Host, pmaPort, webmailPort)+"; object-src 'none'")
 		next.ServeHTTP(w, r)
 	})
 }
