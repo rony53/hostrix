@@ -204,11 +204,8 @@ func domainApply(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 	created := false
 	if _, err := os.Stat(docroot); os.IsNotExist(err) {
 		created = true
-		if err := os.MkdirAll(docroot, 0o755); err != nil {
+		if err := e.mkdirOwned(home, s.DocRoot, 0o755, int(s.Owner.UID), int(s.Owner.GID), false); err != nil {
 			return nil, err
-		}
-		for p := docroot; p != home && strings.HasPrefix(p, home+"/"); p = filepath.Dir(p) {
-			_ = e.Chown(p, int(s.Owner.UID), int(s.Owner.GID))
 		}
 	}
 	if !insideHome(home, docroot) {
