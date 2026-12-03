@@ -4,6 +4,7 @@ import Login from "./pages/Login";
 import Home from "./pages/Home";
 import UserHome from "./pages/UserHome";
 import ServerStatus from "./pages/ServerStatus";
+import PhpVersions from "./pages/PhpVersions";
 import Update from "./pages/Update";
 import PhpIni from "./pages/PhpIni";
 import Cron from "./pages/Cron";
@@ -114,6 +115,7 @@ export default function App() {
           ? <UserHome me={user} go={go} domainId={domainId} setDomainId={setDomainId} />
           : <Home me={user} go={go} />)}
         {page === "status" && isAdmin && <ServerStatus />}
+        {page === "phpversions" && isAdmin && <PhpVersions />}
         {page === "update" && isAdmin && <Update />}
         {page === "php" && <PhpIni me={user} />}
         {page === "cron" && <Cron me={user} />}

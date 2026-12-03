@@ -57,6 +57,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
+export interface PhpItem { version: string; installed: boolean; state: "" | "queued" | "installing" | "failed"; message?: string }
+export interface PhpCatalog { supported: boolean; repo_added: boolean; items: PhpItem[]; installed: string[]; default: string }
+
 export const api = {
   login: (username: string, password: string, totp?: string) =>
     request<{ user: User; csrf_token: string }>("POST", "/auth/login", { username, password, ...(totp ? { totp } : {}) }),
@@ -68,6 +71,9 @@ export const api = {
   totpDisable: (password: string) => request<unknown>("POST", "/auth/totp/disable", { password }),
   updateCheck: () => request<UpdateInfo>("GET", "/server/update"),
   updateApply: (version: string, password: string) => request<unknown>("POST", "/server/update", { version, password }),
+  phpCatalog: () => request<PhpCatalog>("GET", "/server/php"),
+  phpInstall: (version: string, password: string, accept_repository: boolean) => request<unknown>("POST", "/server/php/install", { version, password, accept_repository }),
+  phpSetDefault: (version: string) => request<unknown>("PUT", "/server/php/default", { version }),
   stats: () => request<Stats>("GET", "/server/stats"),
   services: () => request<{ services: Service[] }>("GET", "/server/services"),
   serviceOp: (name: string, op: string) => request<unknown>("POST", `/server/services/${name}/${op}`),
