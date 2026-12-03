@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"regexp"
 	"sort"
 	"strconv"
@@ -347,7 +348,7 @@ func (e *Env) writePreview(home string, s *proto.DomainSpec) (err error) {
 	}
 	defer root.Close()
 	name := path.Join(s.DocRoot, "index.html")
-	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
 	if errors.Is(err, os.ErrExist) {
 		return nil
 	}
@@ -363,7 +364,8 @@ func (e *Env) writePreview(home string, s *proto.DomainSpec) (err error) {
 	if _, err := f.WriteString(page); err != nil {
 		return err
 	}
-	if err := f.Chmod(0o644); err != nil { // the agent's umask would leave 0600
+	// 0640: the web server reads through its ACL; an upload over this page keeps the mode
+	if err := f.Chmod(0o640); err != nil { // the agent's umask would leave 0600
 		return err
 	}
 	return e.FChown(f, int(s.Owner.UID), int(s.Owner.GID))
@@ -606,7 +608,11 @@ func certRemove(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 }
 
 func phpVersions(ctx context.Context, e *Env, _ json.RawMessage) (any, error) {
-	vs := e.Plat.PHPVersions(e.Paths.Root)
+	// a version the panel is still installing (or failed to set up) is not ready for domains
+	vs := slices.DeleteFunc(e.Plat.PHPVersions(e.Paths.Root), func(v string) bool {
+		_, err := os.Stat(phpStatePath(e.Paths.PHPStateDir, v))
+		return err == nil
+	})
 	res := proto.PHPVersionsResult{Versions: vs}
 	if len(vs) > 0 {
 		res.Default = vs[0]

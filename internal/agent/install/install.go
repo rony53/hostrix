@@ -212,6 +212,16 @@ func (in *installer) optionalPackages(ctx context.Context, bin string) {
 	if missing("/usr/bin/npm") {
 		node = append(node, "npm")
 	}
+	var composer []string
+	if missing("/usr/bin/composer") && missing("/usr/local/bin/composer") {
+		composer = []string{"composer", "unzip"}
+	}
+	install("Composer", composer...)
+	if bin == "apt-get" {
+		install("Laravel PHP extensions", "php-bcmath", "php-sqlite3")
+	} else {
+		install("Laravel PHP extensions", "php-bcmath", "php-pdo")
+	}
 	install("Git deploy", git...)
 	install("Node.js applications", node...)
 }

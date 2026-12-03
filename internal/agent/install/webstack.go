@@ -58,15 +58,16 @@ func (in *installer) webStack(ctx context.Context) error {
 	if in.plat.Family == "rhel" {
 		sockDir = "/run/php-fpm"
 	}
-	idle := fmt.Sprintf("; Managed by Hostrix: keeps PHP-FPM startable when no tenant pools exist.\n[hostrix-idle]\nuser = nobody\n"+
-		"listen = %s/hostrix-idle.sock\nlisten.owner = root\nlisten.group = root\nlisten.mode = 0600\n"+
-		"pm = ondemand\npm.max_children = 1\n", sockDir)
 	for _, v := range in.plat.PHPVersions(in.Root) {
 		dir := in.path(in.plat.PHPPoolDir(v))
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dir, "00-hostrix-idle.conf"), []byte(idle), 0o644); err != nil {
+		socket := sockDir + "/hostrix-idle.sock"
+		if v != "system" { // each PHP-FPM version is its own server and needs its own socket
+			socket = sockDir + "/hostrix-idle-" + v + ".sock"
+		}
+		if err := writeIdlePool(dir, socket); err != nil {
 			return err
 		}
 	}
@@ -99,4 +100,12 @@ func (in *installer) webStack(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// writeIdlePool adds the inert pool that keeps a PHP-FPM version startable.
+func writeIdlePool(dir, socket string) error {
+	idle := fmt.Sprintf("; Managed by Hostrix: keeps PHP-FPM startable when no tenant pools exist.\n[hostrix-idle]\nuser = nobody\n"+
+		"listen = %s\nlisten.owner = root\nlisten.group = root\nlisten.mode = 0600\n"+
+		"pm = ondemand\npm.max_children = 1\n", socket)
+	return os.WriteFile(filepath.Join(dir, "00-hostrix-idle.conf"), []byte(idle), 0o644)
 }

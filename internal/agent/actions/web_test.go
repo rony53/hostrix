@@ -492,7 +492,7 @@ func TestDomainApplyWritesPreviewPage(t *testing.T) {
 	if !strings.Contains(read(t, p), "Mahbub Hasan") {
 		t.Error("preview page content missing")
 	}
-	if st, _ := os.Stat(p); st.Mode().Perm() != 0o644 {
+	if st, _ := os.Stat(p); st.Mode().Perm() != 0o640 {
 		t.Errorf("mode %v", st.Mode().Perm())
 	}
 	_ = os.WriteFile(p, []byte("mine"), 0o644)
@@ -539,7 +539,7 @@ func TestDomainApplyPreviewPageModeIgnoresUmask(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, err := os.Stat(filepath.Join(w.home("alice"), "public_html/index.html"))
-	if err != nil || st.Mode().Perm() != 0o644 {
+	if err != nil || st.Mode().Perm() != 0o640 {
 		t.Fatalf("stat: %v %v", st, err)
 	}
 	if len(chowned) != 2 || chowned[0] != 10000 || chowned[1] != 10000 {

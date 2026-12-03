@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -27,6 +28,7 @@ import (
 	"github.com/hostrix/hostrix/internal/agent/txn"
 	"github.com/hostrix/hostrix/internal/config"
 	"github.com/hostrix/hostrix/internal/crypto"
+	"github.com/hostrix/hostrix/internal/proto"
 	"github.com/hostrix/hostrix/internal/selfupdate"
 	"github.com/hostrix/hostrix/internal/version"
 )
@@ -50,6 +52,8 @@ func main() {
 		os.Exit(jailshell.Main())
 	case "apply-update": // started by the agent through systemd-run; never run by hand
 		err = applyUpdate(args)
+	case "php-install": // started by the agent through systemd-run; never run by hand
+		err = phpInstallCmd(args)
 	case "version":
 		fmt.Println(version.String())
 	default:
@@ -158,6 +162,46 @@ func panelHealthy(ctx context.Context, cfg config.Config) error {
 		}
 	}
 	return fmt.Errorf("the new version did not come up")
+}
+
+func phpInstallCmd(args []string) error {
+	fs := flag.NewFlagSet("php-install", flag.ExitOnError)
+	v := fs.String("version", "", "PHP version to add")
+	_ = fs.Parse(args)
+	if os.Geteuid() != 0 || !slices.Contains(proto.InstallablePHP, *v) {
+		return fmt.Errorf("php-install is started by the agent only")
+	}
+	plat, err := platform.Detect()
+	if err != nil {
+		return err
+	}
+	dir := actions.DefaultPaths().PHPStateDir
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	// one installation at a time; the others wait here as "queued"
+	lock, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return err
+	}
+	if err := actions.WritePHPState(dir, *v, "installing", ""); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
+	defer cancel()
+	if err := install.InstallPHP(ctx, install.PHPOptions{Run: execx.OS{}, Version: *v, Plat: plat, Out: os.Stdout}); err != nil {
+		msg := err.Error()
+		if len(msg) > 1500 {
+			msg = "…" + msg[len(msg)-1500:]
+		}
+		_ = actions.WritePHPState(dir, *v, "failed", msg)
+		return err
+	}
+	return actions.WritePHPState(dir, *v, "", "")
 }
 
 func installCmd(args []string) error {
