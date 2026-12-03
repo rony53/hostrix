@@ -148,6 +148,9 @@ func (s *Server) issueLE(ctx context.Context, p *principal, d *store.Domain, o *
 		return fmt.Errorf("ACME is not available on this server")
 	}
 	cfg := s.acmeConfig(ctx)
+	if validate.Email(o.Email) == nil { // the account owner's address; otherwise the server-wide one
+		cfg.Email = o.Email
+	}
 	if s.dnsEnabled(ctx) {
 		cfg.DNS = &agentDNS{s: s, p: p, o: o}
 	}

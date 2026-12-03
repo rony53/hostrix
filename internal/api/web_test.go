@@ -17,12 +17,14 @@ import (
 )
 
 type fakeIssuer struct {
-	calls [][]string
-	err   error
+	calls  [][]string
+	emails []string // ACME contact address of each call
+	err    error
 }
 
-func (f *fakeIssuer) Issue(_ context.Context, _ acme.Config, names []string) (*acme.Result, error) {
+func (f *fakeIssuer) Issue(_ context.Context, cfg acme.Config, names []string) (*acme.Result, error) {
 	f.calls = append(f.calls, names)
+	f.emails = append(f.emails, cfg.Email)
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -536,6 +538,32 @@ func TestDomainDeleteRemovesVhostsAndPools(t *testing.T) {
 	if _, err := w.st.GetDomain(context.Background(), id2); err != nil {
 		t.Error("row must remain after a failed removal")
 	}
+}
+
+func TestCertificateContactEmail(t *testing.T) {
+	w := newWebFix(t)
+	ctx := context.Background()
+	if err := w.st.SetSetting(ctx, "acme.email", "ops@example.net"); err != nil {
+		t.Fatal(err)
+	}
+	id := domID(w.createDomain(map[string]any{"name": "example.com", "type": "primary"}, w.sc, ""))
+	issue := func(want string) {
+		t.Helper()
+		r := w.req(w.admin, "POST", "/api/v1/domains/"+idStr(id)+"/certificate/issue", nil, w.sc, nil)
+		if r.Code != 200 {
+			t.Fatalf("issue: %d %s", r.Code, r.Body.String())
+		}
+		if got := w.iss.emails[len(w.iss.emails)-1]; got != want {
+			t.Errorf("ACME contact = %q, want %q", got, want)
+		}
+	}
+	// the domain owner's account address wins over the server-wide one
+	issue("alice@example.com")
+	// an unusable owner address (dotless host) falls back to the server setting
+	if _, err := w.st.DB.Exec(`UPDATE users SET email='alice@myserver' WHERE id=?`, w.alice.ID); err != nil {
+		t.Fatal(err)
+	}
+	issue("ops@example.net")
 }
 
 func TestServerSettings(t *testing.T) {
