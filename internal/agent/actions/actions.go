@@ -54,6 +54,9 @@ type Paths struct {
 	MailDB  string // /var/lib/hostrix-mail/mail.db: what postfix and dovecot read
 	DKIMDir string // /var/lib/hostrix-mail/dkim: signing keys read by rspamd
 
+	WebmailDir  string // /var/lib/hostrix-webmail (root owned): Roundcube's database, key and sign-in tokens
+	WebmailUser string // hostrix-webmail
+
 	// Self-update
 	PHPStateDir string // /var/lib/hostrix-php (root only, outside the API user's directory): PHP install progress
 
@@ -76,6 +79,7 @@ func DefaultPaths() Paths {
 		SSHKeysDir: "/etc/ssh/hostrix-keys", SFTPRoot: "/srv/hostrix-sftp",
 		CronDir: "/var/lib/hostrix-cron", AppDir: "/var/lib/hostrix-apps", GitDir: "/var/lib/hostrix-git",
 		MailDB: "/var/lib/hostrix-mail/mail.db", DKIMDir: "/var/lib/hostrix-mail/dkim",
+		WebmailDir: "/var/lib/hostrix-webmail", WebmailUser: "hostrix-webmail",
 		PHPStateDir: "/var/lib/hostrix-php", MailStateDir: "/var/lib/hostrix-mail-setup", UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
 }
 
@@ -186,8 +190,9 @@ func Registry() map[string]Spec {
 		proto.ActSSHSync:    {sshSync, "user"},
 		proto.ActMailSync:   {mailSync, "user"},
 		// any signed-in user: the panel only learns whether e-mail became available
-		proto.ActMailStatus:  {mailStatus, "user"},
-		proto.ActMailInstall: {mailInstallStart, "admin"},
+		proto.ActMailStatus:   {mailStatus, "user"},
+		proto.ActMailInstall:  {mailInstallStart, "admin"},
+		proto.ActWebmailLogin: {webmailLogin, "user"},
 
 		proto.ActPHPCatalog: {phpCatalog, "admin"},
 		proto.ActPHPInstall: {phpInstall, "admin"},
