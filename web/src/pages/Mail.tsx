@@ -23,7 +23,7 @@ export default function Mail({ me }: { me: User }) {
   const missing = data !== null && !data.available;
   const server = useMailServer(me.role === "admin" && missing, load);
   const [installing, setInstalling] = useState(false); // the form is open
-  const webmail = useWebmailServer(me.role === "admin" && data?.available === true && !data.webmail.available, load);
+  const webmail = useWebmailServer(me.role === "admin" && data?.available === true, load);
   const [addingWebmail, setAddingWebmail] = useState(false);
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setError(""); setNote("");
@@ -59,9 +59,9 @@ export default function Mail({ me }: { me: User }) {
           <h2 className="text-lg font-semibold">Mailboxes</h2>
           <p className="text-sm text-slate-500">Sign in with the full address. Incoming: {String(data.connection.host)}, IMAP {data.connection.imap_port} or POP3 {data.connection.pop3_port} (SSL/TLS). Outgoing: SMTP {data.connection.smtp_port} (STARTTLS) or {data.connection.smtps_port} (SSL/TLS). The certificate is self-signed, so mail programs warn once.</p>
           {data.webmail.available && <p className="text-sm text-slate-500">Webmail: <a className="underline" href={data.webmail.url} target="_blank" rel="noreferrer">{data.webmail.url}</a> (sign in with the full address and the mailbox password). The first time, the browser may warn about the certificate; accept it{data.webmail.one_click && " and click Open webmail again"}.</p>}
-          {!data.webmail.available && webmail.status && (
+          {webmail.status && !webmail.status.installed && (
             <div className="space-y-2 text-sm">
-              <div className="flex flex-wrap items-center gap-2"><span>Webmail is not installed.</span>
+              <div className="flex flex-wrap items-center gap-2"><span>{data.webmail.available ? "Webmail setup did not finish." : "Webmail is not installed."}</span>
                 {!addingWebmail && !webmail.working && webmail.status.state !== "failed" && <button className="btn" onClick={() => setAddingWebmail(true)}>Install webmail</button>}</div>
               {(addingWebmail || webmail.working || webmail.status.state === "failed") && (
                 <WebmailInstallForm status={webmail.status} onStarted={() => { setAddingWebmail(false); webmail.reload(); }} onCancel={addingWebmail ? () => setAddingWebmail(false) : undefined} />

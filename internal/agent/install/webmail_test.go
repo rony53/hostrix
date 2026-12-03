@@ -308,3 +308,44 @@ func TestWebmailRepairsAnOlderMailFilter(t *testing.T) {
 		}
 	}
 }
+
+// somebody's own Roundcube must survive every way of installing webmail
+func TestWebmailLeavesForeignRoundcubeAlone(t *testing.T) {
+	const mine = "<?php // my own settings\n"
+	root, _ := mailRoot(t)
+	putIn(t, root, "/etc/roundcube/config.inc.php", mine)
+	f := &aptFake{}
+	err := InstallWebmail(context.Background(), MailOptions{Plat: noble, Run: f, Root: root, Out: &bytes.Buffer{}})
+	if err == nil || !strings.Contains(err.Error(), "left alone") || f.ran("roundcube-core") {
+		t.Errorf("err=%v calls=%v", err, f.calls)
+	}
+	for _, force := range []bool{false, true} {
+		f = &aptFake{}
+		in := webInstaller(f, root, nil)
+		in.Mail, in.mailReady, in.Force = true, true, force
+		if err := in.webmailStep(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if in.webmailReady || len(f.calls) != 0 || !strings.Contains(in.Out.(*bytes.Buffer).String(), "left alone") || webmailRecord(root) != "" {
+			t.Errorf("force=%v ready=%v calls=%v record=%s", force, in.webmailReady, f.calls, webmailRecord(root))
+		}
+	}
+	if readIn(t, root, "/etc/roundcube/config.inc.php") != mine {
+		t.Error("the settings were replaced")
+	}
+}
+
+// after Hostrix's own failed attempt the package's settings are no reason to refuse
+func TestWebmailRetryAfterOwnFailure(t *testing.T) {
+	root, _ := mailRoot(t)
+	o := MailOptions{Plat: noble, Run: &aptFake{failOn: "roundcube-core roundcube-sqlite3"}, Root: root, Out: &bytes.Buffer{}}
+	if InstallWebmail(context.Background(), o) == nil {
+		t.Fatal("the failing package step passed")
+	}
+	putIn(t, root, "/etc/roundcube/config.inc.php", "<?php // Debian's default\n")
+	in := webInstaller(&aptFake{}, root, nil)
+	in.Mail, in.mailReady = true, true
+	if err := in.webmailStep(context.Background()); err != nil || !in.webmailReady {
+		t.Errorf("err=%v ready=%v %s", err, in.webmailReady, in.Out)
+	}
+}

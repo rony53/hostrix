@@ -123,7 +123,8 @@ Roundcube (Ubuntu's package) comes with the mail server: with `--mail`, or after
 - Address: `https://SERVER_IP:2095`. Open the port: `ufw allow 2095/tcp`. It uses the panel's self-signed certificate.
 - Mailbox users sign in with the full address and the mailbox password.
 - The account that owns a mailbox can also press **Open webmail** beside it. Hostrix then makes a temporary password for that one mailbox, accepted only from the server itself, for at most 8 hours. Administrators and resellers cannot open a customer's mail this way.
-- Roundcube comes from Ubuntu's `universe` repository and is updated with the server's other packages.
+- Roundcube comes from Ubuntu's `universe` repository. It is updated with the server's other packages when Ubuntu publishes a fix, but Ubuntu does not promise security fixes for `universe` packages without Ubuntu Pro.
+- A Roundcube that you set up yourself on this server is left alone; Hostrix then does not add its webmail.
 - Not included yet: mail filters, auto-replies, changing the password inside webmail, removing webmail.
 
 ## Sign in

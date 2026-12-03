@@ -57,6 +57,15 @@ class Browser:
         return self.req("/" + location.lstrip("./"))
 
 
+def assets(b, page, what):
+    """Every style sheet, script and picture of a page loads, as a browser would need them to."""
+    urls = [html.unescape(u) for u in re.findall(r'<(?:link\b[^>]*?\bhref|script\b[^>]*?\bsrc|img\b[^>]*?\bsrc)="([^"]+)"', page)]
+    urls = [u for u in urls if not re.match(r"(https?:|data:|#|$)", u)]
+    check(any(".css" in u for u in urls) and any(".js" in u for u in urls), f"{what}: the page names styles and scripts")
+    bad = [(u, st) for u in urls for st in [b.req("/" + u.lstrip("./"))[0]] if st != 200]
+    check(not bad, f"{what}: all {len(urls)} files it needs load {bad[:8]}")
+
+
 def webmail():
     return Browser("https://127.0.0.1:2095")
 
@@ -65,6 +74,7 @@ def signed_in(b, status, headers, what):
     check(status in (302, 303) and "_task=mail" in headers.get("Location", ""), f"{what}: signed in ({status} {headers.get('Location')})")
     st, page, _ = b.follow(headers["Location"])
     check(st == 200 and BOX in page and "rcmloginuser" not in page, f"{what}: the mailbox opens")
+    assets(b, page, what)
 
 
 def imap(host, password, secure=False):
@@ -107,6 +117,7 @@ check(view == {"available": True, "one_click": True, "url": "https://127.0.0.1:2
 w = webmail()
 st, page, _ = w.req("/?_task=login")
 check(st == 200 and "rcmloginuser" in page, "login page on port 2095")
+assets(w, page, "login page")
 token = re.search(r'name="_token" value="([^"]+)"', page).group(1)
 st, _, h = w.form("/?_task=login", {"_token": token, "_task": "login", "_action": "login", "_user": BOX, "_pass": BOXPASS})
 signed_in(w, st, h, "mailbox password")

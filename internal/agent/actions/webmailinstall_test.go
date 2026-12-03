@@ -14,6 +14,7 @@ import (
 func webmailSetupEnv(t *testing.T) *webT {
 	t.Helper()
 	w := mailSetupEnv(t)
+	w.Paths.WebmailDir = filepath.Join(w.root, "hostrix-webmail")
 	w.Paths.MailDB = filepath.Join(w.root, "mail.db")
 	if err := InitMailDB(w.Paths.MailDB); err != nil {
 		t.Fatal(err)
@@ -69,6 +70,9 @@ func TestWebmailInstallStartRunsItsOwnUnit(t *testing.T) {
 	// after a failure it can be tried again, also though the package left its own settings
 	_ = WriteInstallState(w.Paths.MailStateDir, WebmailRecord, "failed", "boom")
 	rootFile(t, w, "etc/roundcube/config.inc.php", "<?php // Debian's default\n")
+	if err := os.Mkdir(w.Paths.WebmailDir, 0o755); err != nil { // the installer had started on it
+		t.Fatal(err)
+	}
 	if err := installWebmail(w); err != nil {
 		t.Errorf("retry: %v", err)
 	}
@@ -115,6 +119,16 @@ func TestQueueWebmail(t *testing.T) {
 		t.Fatal(err)
 	}
 	if w.f.called(webmailRun) != 1 || webmailState(t, w).State != "queued" {
+		t.Errorf("calls: %v", w.f.calls)
+	}
+}
+
+// a recorded failure does not make somebody else's Roundcube ours
+func TestWebmailRetryLeavesForeignRoundcubeAlone(t *testing.T) {
+	w := webmailSetupEnv(t)
+	_ = WriteInstallState(w.Paths.MailStateDir, WebmailRecord, "failed", "Roundcube was left alone")
+	rootFile(t, w, "etc/roundcube/config.inc.php", "<?php // mine\n")
+	if installWebmail(w) == nil || w.f.called(webmailRun) != 0 {
 		t.Errorf("calls: %v", w.f.calls)
 	}
 }

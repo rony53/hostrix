@@ -177,3 +177,29 @@ func TestWebmailServerInstall(t *testing.T) {
 		t.Errorf("second install: %d", r.Code)
 	}
 }
+
+// when an upgrade cannot set webmail up again, the administrator can retry from the panel
+func TestWebmailServerRetryAfterFailedUpgrade(t *testing.T) {
+	w := newWebFix(t)
+	w.enableMail(t)
+	w.enableWebmail(t)
+	status := func(state string, installed bool) {
+		t.Helper()
+		w.agent.webmail = proto.WebmailStatusResult{Supported: true, State: state}
+		if r := w.req(w.admin, "GET", "/api/v1/server/webmail", nil, w.sa, nil); r.json()["installed"] != installed {
+			t.Errorf("%q: %s", state, r.Body.String())
+		}
+	}
+	post := func() int {
+		return w.req(w.admin, "POST", "/api/v1/server/webmail/install", map[string]any{"password": "passw0rd-boss"}, w.sa, nil).Code
+	}
+	status("done", true)
+	if c := post(); c != 409 {
+		t.Errorf("working webmail reinstalled: %d", c)
+	}
+	status("failed", false)
+	if c := post(); c != 202 {
+		t.Errorf("retry refused: %d", c)
+	}
+	status("installing", false)
+}

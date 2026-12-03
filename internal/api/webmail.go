@@ -36,6 +36,12 @@ func (s *Server) webmailInstallStatus(ctx context.Context, p *principal) (proto.
 	return res, nil
 }
 
+// webmailWorking reports whether webmail is installed and nothing is left to do: an upgrade that
+// could not set it up again leaves it switched on, and the administrator must be able to retry.
+func (s *Server) webmailWorking(ctx context.Context, st proto.WebmailStatusResult) bool {
+	return s.webmailEnabled(ctx) && (st.State == "done" || st.State == "")
+}
+
 // mayOpenWebmail reports whether this session may open mailboxes of the account with one click:
 // only the account itself, signed in to the panel and not impersonated.
 func mayOpenWebmail(p *principal, o *store.User) bool {
@@ -98,7 +104,7 @@ func (rt *router) serverWebmail(w http.ResponseWriter, r *http.Request, p *princ
 		rt.s.fail(w, r, err, true)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"installed": rt.s.webmailEnabled(r.Context()), "supported": st.Supported,
+	writeJSON(w, 200, map[string]any{"installed": rt.s.webmailWorking(r.Context(), st), "supported": st.Supported,
 		"state": st.State, "message": st.Message})
 }
 
@@ -126,7 +132,12 @@ func (rt *router) serverWebmailInstall(w http.ResponseWriter, r *http.Request, p
 	if !rt.needMail(w, r) {
 		return
 	}
-	if rt.s.webmailEnabled(r.Context()) {
+	st, err := rt.s.webmailInstallStatus(r.Context(), p)
+	if err != nil {
+		rt.s.fail(w, r, err, true)
+		return
+	}
+	if rt.s.webmailWorking(r.Context(), st) {
 		writeProblem(w, 409, "conflict", "Conflict", "webmail is already installed", nil)
 		return
 	}

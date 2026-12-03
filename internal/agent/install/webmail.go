@@ -3,6 +3,7 @@ package install
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -59,8 +60,12 @@ func (in *installer) webmailStep(ctx context.Context) error {
 		in.p("      webmail is supported on Ubuntu 24.04 only; it was not set up.")
 		return nil
 	}
-	err = nil
-	if wanted {
+	err = in.claimWebmail()
+	if errors.Is(err, actions.ErrForeignRoundcube) {
+		in.p("      webmail was not set up: %v.", err)
+		return nil
+	}
+	if err == nil && wanted {
 		err = in.webmailPackages(ctx)
 	}
 	if err == nil {
@@ -86,6 +91,9 @@ func InstallWebmail(ctx context.Context, o MailOptions) error {
 	}
 	in := &installer{Options: Options{Run: o.Run, Root: o.Root, Out: o.Out}, plat: o.Plat, livePanel: true}
 	if err := in.requireHostrixMail(); err != nil {
+		return err
+	}
+	if err := in.claimWebmail(); err != nil {
 		return err
 	}
 	cfg, err := config.Load(in.path("/etc/hostrix/hostrix.toml"), true)
@@ -115,6 +123,16 @@ func (in *installer) requireHostrixMail() error {
 		}
 	}
 	return fmt.Errorf("webmail needs the mail server that Hostrix sets up; install that first")
+}
+
+// claimWebmail refuses a Roundcube somebody else set up, and otherwise leaves the mark that
+// Hostrix has started on webmail. It comes before anything that touches the package.
+func (in *installer) claimWebmail() error {
+	dir := in.path(actions.DefaultPaths().WebmailDir)
+	if err := actions.ForeignRoundcube(in.path(roundcubeConf), dir); err != nil {
+		return err
+	}
+	return os.MkdirAll(dir, 0o755)
 }
 
 func (in *installer) webmailPackages(ctx context.Context) error {

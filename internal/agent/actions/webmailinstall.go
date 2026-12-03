@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,6 +19,26 @@ import (
 const WebmailRecord = "webmail"
 
 const webmailUnit = "hostrix-webmail-install"
+
+// ErrForeignRoundcube is why Hostrix does not touch a Roundcube it did not set up.
+var ErrForeignRoundcube = errors.New("Roundcube is already in use on this server and was not set up by Hostrix; it is left alone")
+
+// ForeignRoundcube returns ErrForeignRoundcube if the settings in conf were not written by Hostrix
+// and Hostrix never started on webmail here (webmailDir is absent). After a failed attempt of its
+// own, the package's default settings are in place but so is webmailDir.
+func ForeignRoundcube(conf, webmailDir string) error {
+	b, err := os.ReadFile(conf)
+	if os.IsNotExist(err) || (err == nil && strings.Contains(string(b), "Managed by Hostrix")) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(webmailDir); !os.IsNotExist(err) {
+		return err
+	}
+	return ErrForeignRoundcube
+}
 
 func webmailStatus(ctx context.Context, e *Env, _ json.RawMessage) (any, error) {
 	res := proto.WebmailStatusResult{Supported: mailspec.PanelInstallSupported(e.Plat.ID, e.Plat.VersionID)}
@@ -48,14 +69,11 @@ func webmailInstallStart(ctx context.Context, e *Env, _ json.RawMessage) (any, e
 		return nil, perr(proto.CodeConflict, "webmail is already being installed")
 	case "done":
 		return nil, perr(proto.CodeConflict, "webmail is already installed")
-	case "": // never tried here: do not take over a Roundcube somebody else set up
-		b, err := os.ReadFile(filepath.Join(e.Paths.Root, "etc/roundcube/config.inc.php"))
-		if err != nil && !os.IsNotExist(err) {
-			return nil, err
-		}
-		if err == nil && !strings.Contains(string(b), "Managed by Hostrix") {
-			return nil, perr(proto.CodeConflict, "Roundcube is already in use on this server and was not set up by Hostrix; it is left alone")
-		}
+	}
+	if err := ForeignRoundcube(filepath.Join(e.Paths.Root, "etc/roundcube/config.inc.php"), e.Paths.WebmailDir); errors.Is(err, ErrForeignRoundcube) {
+		return nil, perr(proto.CodeConflict, "%s", err)
+	} else if err != nil {
+		return nil, err
 	}
 	if err := QueueWebmail(ctx, e.Run, e.Paths); err != nil {
 		return nil, err
