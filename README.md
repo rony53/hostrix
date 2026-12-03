@@ -23,9 +23,9 @@ Go API + root agent + React UI, SQLite panel database, AGPL-3.0.
 | Backups | websites and databases, on demand or daily/weekly, download and restore (stored on the server, in the account's home) |
 | Scheduled jobs | cron-style schedules, run as sandboxed systemd timers under the account's resource limits |
 | Panel | tiled dashboards for administrators and customers, update from signed GitHub releases |
-| E-mail (new, untested on a real server) | mailboxes on your domains over IMAP, POP3 and SMTP, with DKIM, SPF and DMARC records; install with `--mail` |
+| E-mail (new, untested on a real server) | mailboxes on your domains over IMAP, POP3 and SMTP, with DKIM, SPF and DMARC records, and Roundcube webmail with one-click sign-in from the panel; install with `--mail` |
 
-Not built yet: webmail, forwarders, auto-replies, mailing lists and the mail queue screen.
+Not built yet: forwarders, auto-replies, mailing lists and the mail queue screen.
 
 Each website lives in:
 
@@ -114,6 +114,17 @@ Before you rely on it:
 - Each mailbox may send 200 messages per hour. The per-package sending limit is not applied yet.
 - Hostrix backups do not include mailboxes yet.
 - An upgrade without `--mail` leaves an existing mail setup as it is.
+- Versions before webmail was added set up Rspamd so that all mail was refused with "try again later". Installing webmail, or running the upgrade command with `--mail`, corrects it.
+
+### Webmail
+
+Roundcube (Ubuntu's package) comes with the mail server: with `--mail`, or after **Install mail server** in the panel. On a server that already has mail, an administrator presses **Install webmail** on the E-mail page.
+
+- Address: `https://SERVER_IP:2095`. Open the port: `ufw allow 2095/tcp`. It uses the panel's self-signed certificate.
+- Mailbox users sign in with the full address and the mailbox password.
+- The account that owns a mailbox can also press **Open webmail** beside it. Hostrix then makes a temporary password for that one mailbox, accepted only from the server itself, for at most 8 hours. Administrators and resellers cannot open a customer's mail this way.
+- Roundcube comes from Ubuntu's `universe` repository and is updated with the server's other packages.
+- Not included yet: mail filters, auto-replies, changing the password inside webmail, removing webmail.
 
 ## Sign in
 
@@ -131,7 +142,7 @@ First steps: **Hosting Packages** (create a package) → **Accounts** (create a 
 If you use ufw (allow your SSH port first):
 
 ```bash
-ufw allow 22/tcp && ufw allow 80,443,2083,2087,2096,21/tcp && ufw allow 30000:30100/tcp && ufw allow 53 && ufw enable
+ufw allow 22/tcp && ufw allow 80,443,2083,2087,2095,2096,21/tcp && ufw allow 30000:30100/tcp && ufw allow 53 && ufw enable
 ```
 
 | Port | Used for |
@@ -139,6 +150,7 @@ ufw allow 22/tcp && ufw allow 80,443,2083,2087,2096,21/tcp && ufw allow 30000:30
 | 22 | SSH and SFTP |
 | 80, 443 | websites |
 | 2083 / 2087 | customer / admin panel |
+| 2095 | webmail (only with e-mail) |
 | 2096 | phpMyAdmin |
 | 21, 30000-30100 | FTP over TLS |
 | 53 | DNS |

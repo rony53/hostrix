@@ -299,6 +299,20 @@ deletes go to a per-account trash; archives/extraction skip links/devices, strip
 | Bcrypt (`BLF-CRYPT`) mailbox passwords | same format as FTP, built into Dovecot |
 | E-mail only on primary and addon domains | they own a DNS zone |
 
+## 11f. Webmail (Roundcube)
+
+Ubuntu's Roundcube runs on nginx port 2095 with its own system user and PHP 8.3 pool; its settings, key, SQLite database and token folder are described in `internal/agent/install/webmail.go`.
+
+One click: `POST /mail/mailboxes/{id}/webmail` makes the agent (`webmail.login`) store the hash of a random password in the table `webmail_logins` of the mail database and write a single-use token file readable only by `hostrix-webmail`. The browser POSTs the token to Roundcube, where the plugin `hostrix_sso` consumes it and signs in. Dovecot reads the table as a second password source and accepts that password from 127.0.0.1/::1 only.
+
+| Decision | Why |
+|---|---|
+| A temporary password per mailbox, no Dovecot master user | one master secret would open every mailbox |
+| Only the owning account, never an administrator or an impersonated session | reading a customer's mail is not a panel task |
+| nginx hands PHP only Roundcube's two cookies | browsers send the panel's session cookies to every port of the host |
+| The database is created and upgraded by `updatedb.sh` as `hostrix-webmail` | root never opens a file in a folder webmail can write to |
+| apt is pinned to Ubuntu for `php*` while installing | with another PHP repository the `php` package would pull in Apache |
+
 ## 12. Phase map
 
 | Phase | Scope |
