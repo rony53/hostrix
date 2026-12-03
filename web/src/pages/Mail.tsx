@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { User } from "../api";
 import { api4, MailOverview } from "../api4";
 import { AccountSelect, useAccountPicker } from "../components/AccountPicker";
+import { MailInstallForm, useMailServer } from "../components/MailSetup";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
 
@@ -18,6 +19,9 @@ export default function Mail({ me }: { me: User }) {
     api4.mail(accountId).then(setData).catch((e) => setError(errMsg(e)));
   }, [accountId, ready]);
   useEffect(load, [load]);
+  const missing = data !== null && !data.available;
+  const server = useMailServer(me.role === "admin" && missing, load);
+  const [installing, setInstalling] = useState(false); // the form is open
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setError(""); setNote("");
     try { await fn(); if (ok) setNote(ok); load(); return true; } catch (e) { setError(errMsg(e)); return false; }
@@ -35,7 +39,17 @@ export default function Mail({ me }: { me: User }) {
       {manager && <AccountSelect customers={customers} accountId={accountId} setAccountId={setAccountId} />}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {note && <p role="status" className="text-sm text-green-700 dark:text-green-400">{note}</p>}
-      {data && !data.available && <p className="card text-sm">No mail server is installed on this system. An administrator can add it by running the installer with <code>--mail</code>.</p>}
+      {missing && (
+        <section className="card space-y-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>No mail server is installed on this system.{me.role !== "admin" && " Ask your administrator to add it."}</p>
+            {server.status && !installing && !server.working && <button className="btn" onClick={() => setInstalling(true)}>Install mail server</button>}
+          </div>
+          {server.status && (installing || server.working || server.status.state === "failed") && (
+            <MailInstallForm status={server.status} onStarted={() => { setInstalling(false); server.reload(); }} onCancel={installing ? () => setInstalling(false) : undefined} />
+          )}
+        </section>
+      )}
 
       {data?.available && <>
         <section className="card space-y-3">

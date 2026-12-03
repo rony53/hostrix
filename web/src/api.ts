@@ -60,6 +60,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export interface PhpItem { version: string; installed: boolean; state: "" | "queued" | "installing" | "failed"; message?: string }
 export interface PhpCatalog { supported: boolean; repo_added: boolean; items: PhpItem[]; installed: string[]; default: string }
 
+export interface MailServer { installed: boolean; supported: boolean; state: "" | "queued" | "installing" | "failed" | "done"; message?: string }
+
 export const api = {
   login: (username: string, password: string, totp?: string) =>
     request<{ user: User; csrf_token: string }>("POST", "/auth/login", { username, password, ...(totp ? { totp } : {}) }),
@@ -74,6 +76,8 @@ export const api = {
   phpCatalog: () => request<PhpCatalog>("GET", "/server/php"),
   phpInstall: (version: string, password: string, accept_repository: boolean) => request<unknown>("POST", "/server/php/install", { version, password, accept_repository }),
   phpSetDefault: (version: string) => request<unknown>("PUT", "/server/php/default", { version }),
+  mailServer: () => request<MailServer>("GET", "/server/mail"),
+  mailInstall: (host: string, password: string) => request<unknown>("POST", "/server/mail/install", { host, password }),
   stats: () => request<Stats>("GET", "/server/stats"),
   services: () => request<{ services: Service[] }>("GET", "/server/services"),
   serviceOp: (name: string, op: string) => request<unknown>("POST", `/server/services/${name}/${op}`),

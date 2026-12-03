@@ -95,7 +95,7 @@ There is no `curl | bash` installer yet.
 
 ## E-mail
 
-E-mail is optional and supported on Ubuntu 24.04 only. Add `--mail` to the install or upgrade command:
+E-mail is optional and supported on Ubuntu 24.04 only. On an installed panel an administrator can press **Install mail server** on the E-mail page. Or add `--mail` to the install or upgrade command:
 
 ```bash
 ./dist/hostrix-agent install --bin-dir ./dist --force --mail

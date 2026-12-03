@@ -83,6 +83,7 @@ var units = map[string]map[string]string{
 	"mariadb":       {"debian": "mariadb.service", "rhel": "mariadb.service"},
 	"postfix":       {"debian": "postfix.service", "rhel": "postfix.service"},
 	"dovecot":       {"debian": "dovecot.service", "rhel": "dovecot.service"},
+	"rspamd":        {"debian": "rspamd.service", "rhel": "rspamd.service"},
 	"pdns":          {"debian": "pdns.service", "rhel": "pdns.service"},
 	"fail2ban":      {"debian": "fail2ban.service", "rhel": "fail2ban.service"},
 	"ssh":           {"debian": "ssh.service", "rhel": "sshd.service"},

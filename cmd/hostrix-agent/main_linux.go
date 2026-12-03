@@ -28,6 +28,7 @@ import (
 	"github.com/hostrix/hostrix/internal/agent/txn"
 	"github.com/hostrix/hostrix/internal/config"
 	"github.com/hostrix/hostrix/internal/crypto"
+	"github.com/hostrix/hostrix/internal/mailspec"
 	"github.com/hostrix/hostrix/internal/proto"
 	"github.com/hostrix/hostrix/internal/selfupdate"
 	"github.com/hostrix/hostrix/internal/version"
@@ -54,6 +55,8 @@ func main() {
 		err = applyUpdate(args)
 	case "php-install": // started by the agent through systemd-run; never run by hand
 		err = phpInstallCmd(args)
+	case "mail-install": // started by the agent through systemd-run; never run by hand
+		err = mailInstallCmd(args)
 	case "version":
 		fmt.Println(version.String())
 	default:
@@ -176,19 +179,12 @@ func phpInstallCmd(args []string) error {
 		return err
 	}
 	dir := actions.DefaultPaths().PHPStateDir
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	// one installation at a time; the others wait here as "queued"
-	lock, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	unlock, err := lockInstalls()
 	if err != nil {
 		return err
 	}
-	defer lock.Close()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		return err
-	}
-	if err := actions.WritePHPState(dir, *v, "installing", ""); err != nil {
+	defer unlock()
+	if err := actions.WriteInstallState(dir, *v, "installing", ""); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
@@ -198,10 +194,64 @@ func phpInstallCmd(args []string) error {
 		if len(msg) > 1500 {
 			msg = "…" + msg[len(msg)-1500:]
 		}
-		_ = actions.WritePHPState(dir, *v, "failed", msg)
+		_ = actions.WriteInstallState(dir, *v, "failed", msg)
 		return err
 	}
-	return actions.WritePHPState(dir, *v, "", "")
+	return actions.WriteInstallState(dir, *v, "", "")
+}
+
+// lockInstalls lets one panel-started installation run at a time; the others wait as "queued".
+// Package setup must not overlap: the mail installer forbids service starts while it runs.
+func lockInstalls() (unlock func(), err error) {
+	dir := actions.DefaultPaths().PHPStateDir
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	lock, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		lock.Close()
+		return nil, err
+	}
+	return func() { lock.Close() }, nil
+}
+
+func mailInstallCmd(args []string) error {
+	fs := flag.NewFlagSet("mail-install", flag.ExitOnError)
+	host := fs.String("host", "", "the mail server's host name")
+	_ = fs.Parse(args)
+	if os.Geteuid() != 0 || mailspec.ServerName(*host) != nil {
+		return fmt.Errorf("mail-install is started by the agent only")
+	}
+	plat, err := platform.Detect()
+	if err != nil {
+		return err
+	}
+	unlock, err := lockInstalls()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	dir := actions.DefaultPaths().MailStateDir
+	if err := actions.WriteInstallState(dir, actions.MailRecord, "installing", ""); err != nil {
+		return err
+	}
+	// stopping the unit cancels the context, so the clean-up (service start ban, services) still runs
+	sig, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	ctx, cancel := context.WithTimeout(sig, time.Hour)
+	defer cancel()
+	if err := install.InstallMail(ctx, install.MailOptions{Run: execx.OS{}, Host: *host, Plat: plat, Out: os.Stdout}); err != nil {
+		msg := err.Error()
+		if len(msg) > 1500 {
+			msg = "…" + msg[len(msg)-1500:]
+		}
+		_ = actions.WriteInstallState(dir, actions.MailRecord, "failed", msg)
+		return err
+	}
+	return actions.WriteInstallState(dir, actions.MailRecord, "done", "")
 }
 
 func installCmd(args []string) error {

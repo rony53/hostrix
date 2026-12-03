@@ -30,6 +30,7 @@ type fakeAgent struct {
 	zones         []proto.DNSZoneSpec // every dns.zone.apply
 	fsFn          func(a proto.FSArgs) (*proto.FSResponse, error)
 	phpInstalled  []string // nil = 8.3 and 8.2; the newest is the agent's default
+	mail          proto.MailStatusResult
 }
 
 func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, out any) error {
@@ -70,6 +71,8 @@ func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, 
 			o.Versions = []string{"8.3", "8.2"}
 		}
 		o.Default = o.Versions[0]
+	case *proto.MailStatusResult:
+		*o = f.mail
 	case *proto.PHPCatalogResult:
 		o.Supported, o.Items = true, []proto.PHPItem{{Version: "8.5"}}
 	case *proto.FSResponse:
