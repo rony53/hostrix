@@ -347,7 +347,7 @@ func (e *Env) writePreview(home string, s *proto.DomainSpec) (err error) {
 	}
 	defer root.Close()
 	name := path.Join(s.DocRoot, "index.html")
-	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
 	if errors.Is(err, os.ErrExist) {
 		return nil
 	}
@@ -363,7 +363,8 @@ func (e *Env) writePreview(home string, s *proto.DomainSpec) (err error) {
 	if _, err := f.WriteString(page); err != nil {
 		return err
 	}
-	if err := f.Chmod(0o644); err != nil { // the agent's umask would leave 0600
+	// 0640: the web server reads through its ACL; an upload over this page keeps the mode
+	if err := f.Chmod(0o640); err != nil { // the agent's umask would leave 0600
 		return err
 	}
 	return e.FChown(f, int(s.Owner.UID), int(s.Owner.GID))

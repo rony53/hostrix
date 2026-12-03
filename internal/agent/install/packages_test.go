@@ -85,3 +85,23 @@ func TestRequiredPackageFailureExplainsItself(t *testing.T) {
 		t.Errorf("error lacks apt's explanation: %v", err)
 	}
 }
+
+func TestLaravelToolsAreInstalled(t *testing.T) {
+	f := &aptFake{}
+	if _, err := packageStep(t, f); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"composer", "unzip", "php-bcmath", "php-sqlite3"} {
+		if !f.ran(p) {
+			t.Errorf("%s not installed: %v", p, f.calls)
+		}
+	}
+}
+
+func TestComposerFailureDoesNotStopTheInstall(t *testing.T) {
+	f := &aptFake{failOn: "composer"}
+	out, err := packageStep(t, f)
+	if err != nil || !strings.Contains(out, "Composer") {
+		t.Errorf("err=%v out=%s", err, out)
+	}
+}
