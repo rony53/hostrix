@@ -31,7 +31,7 @@ and hand a customer their own login, all from one web page.</p>
 
 Go API + root agent + React UI, SQLite panel database.
 
-> **Work in progress, not production ready.** Use it on a test server.
+> **Work in progress.** Core web hosting has passed checks on a real test system; see the notes below before using it in production.
 > On a real test system the web hosting, MariaDB, phpMyAdmin and most DNS checks have passed. Disabling DNSSEC, FTP, SSH/SFTP,
 > suspension of those logins, Phase 4 account cleanup and the panel updater have not been verified end to end.
 
