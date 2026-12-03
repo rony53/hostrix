@@ -118,7 +118,8 @@ func (s *Server) poolChildren(ctx context.Context, o *store.User) int {
 
 type specOpts struct {
 	dropPools   []string
-	previewPage bool // first apply of a new domain
+	previewPage bool      // first apply of a new domain
+	warnings    *[]string // if set, receives the agent's warnings
 }
 
 // webSpec assembles the complete desired state of d's vhost from the database.
@@ -213,10 +214,14 @@ func (s *Server) syncDomain(ctx context.Context, p *principal, d *store.Domain, 
 			_ = s.Store.SetDomainStatus(ctx, d.ID, status, detail)
 		}
 	}
-	if err := s.Agent.Call(ctx, proto.ActDomainApply, p.actor(), spec, nil); err != nil {
+	var res proto.ActionResult
+	if err := s.Agent.Call(ctx, proto.ActDomainApply, p.actor(), spec, &res); err != nil {
 		msg := err.Error()
 		mark("error", &msg)
 		return err
+	}
+	if opts.warnings != nil {
+		*opts.warnings = append(*opts.warnings, res.Warnings...)
 	}
 	status := "active"
 	if o.Status != "active" {
@@ -441,7 +446,8 @@ func (rt *router) domainCreate(w http.ResponseWriter, r *http.Request, p *princi
 		s.fail(w, r, err, false)
 		return
 	}
-	if err := s.syncDomain(ctx, p, created, o, specOpts{previewPage: created.Type != "alias"}); err != nil {
+	var warnings []string
+	if err := s.syncDomain(ctx, p, created, o, specOpts{previewPage: created.Type != "alias", warnings: &warnings}); err != nil {
 		_ = s.Store.DeleteDomain(ctx, created.ID)
 		if parent != nil && created.Type == "alias" {
 			_ = s.syncDomain(ctx, p, parent, o, specOpts{}) // restore the parent's previous state
@@ -450,7 +456,6 @@ func (rt *router) domainCreate(w http.ResponseWriter, r *http.Request, p *princi
 		s.fail(w, r, err, p.User.Role == "admin")
 		return
 	}
-	var warnings []string
 	if created.Type != "alias" { // HTTPS from the first minute: self-signed until a real certificate is issued
 		if err := s.installSelfSigned(ctx, p, created, o); err != nil {
 			warnings = append(warnings, "self-signed certificate could not be installed: "+err.Error())

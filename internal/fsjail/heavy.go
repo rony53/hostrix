@@ -406,7 +406,7 @@ func (j *Jail) extractOne(destDir, name string, fi fs.FileInfo, open func() (io.
 			return MapErr(err)
 		}
 	}
-	if !overwrite && j.exists(target) {
+	if !overwrite && j.exists(target) && !j.isPreviewPage(target) {
 		b.skipped++
 		return nil
 	}
@@ -440,6 +440,20 @@ func (j *Jail) extractOne(destDir, name string, fi fs.FileInfo, open func() (io.
 		return invalid("compression ratio too high: refusing to continue (possible zip bomb)")
 	}
 	return nil
+}
+
+// isPreviewPage reports whether p is still the panel's placeholder page, which a real site replaces.
+func (j *Jail) isPreviewPage(p string) bool {
+	if fi, err := j.root.Lstat(p); err != nil || !fi.Mode().IsRegular() {
+		return false
+	}
+	f, _, err := j.openRead(p)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head, err := io.ReadAll(io.LimitReader(f, 512))
+	return err == nil && strings.Contains(string(head), proto.PreviewMarker)
 }
 
 // ---- search and usage ----

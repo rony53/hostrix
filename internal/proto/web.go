@@ -75,6 +75,9 @@ type DomainSpec struct {
 	PreviewPage     bool              `json:"preview_page"` // new domain: put a placeholder index.html into a docroot this apply creates
 }
 
+// PreviewMarker identifies the placeholder page of a new domain: extracting an archive may replace it.
+const PreviewMarker = `<meta name="generator" content="hostrix-preview">`
+
 type DomainRemoveArgs struct {
 	Owner          Owner    `json:"owner"`
 	Name           string   `json:"name"`

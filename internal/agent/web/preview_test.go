@@ -3,6 +3,8 @@ package web
 import (
 	"strings"
 	"testing"
+
+	"github.com/hostrix/hostrix/internal/proto"
 )
 
 func TestRenderPreview(t *testing.T) {
@@ -11,7 +13,7 @@ func TestRenderPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"<!doctype html>", `name="viewport"`, "Your site is live", "example.com",
-		"Upload your files to public_html to replace it.", "Mahbub Hasan", "Author"} {
+		"Upload your files to public_html to replace it.", "Mahbub Hasan", "Author", proto.PreviewMarker} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q", want)
 		}

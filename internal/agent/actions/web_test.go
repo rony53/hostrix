@@ -546,3 +546,22 @@ func TestDomainApplyPreviewPageModeIgnoresUmask(t *testing.T) {
 		t.Errorf("owner: %v", chowned)
 	}
 }
+
+// a full disk quota must not stop the domain from being added
+func TestDomainApplyPreviewPageFailureIsAWarning(t *testing.T) {
+	w := newWebEnv(t)
+	w.addAccount("alice", 10000)
+	w.FChown = func(*os.File, int, int) error { return syscall.EDQUOT }
+	s := spec("example.com", 10000, "alice")
+	s.PreviewPage = true
+	res, err := w.apply(t, admin, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := res.(proto.ActionResult); !ok || len(r.Warnings) != 1 {
+		t.Errorf("result: %+v", res)
+	}
+	if _, err := os.Stat(filepath.Join(w.home("alice"), "public_html/index.html")); !os.IsNotExist(err) {
+		t.Errorf("partial page left behind: %v", err)
+	}
+}

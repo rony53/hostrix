@@ -215,9 +215,10 @@ func domainApply(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 	if !insideHome(home, docroot) {
 		return nil, fmt.Errorf("%w: docroot must stay inside the home directory", validate.ErrInvalid)
 	}
+	var warnings []string
 	if created && s.PreviewPage {
-		if err := e.writePreview(home, &s); err != nil {
-			return nil, fmt.Errorf("preview page: %w", err)
+		if err := e.writePreview(home, &s); err != nil { // cosmetic: never a reason to refuse the domain
+			warnings = append(warnings, "preview page could not be written: "+err.Error())
 		}
 	}
 	if !s.Suspended {
@@ -333,7 +334,7 @@ func domainApply(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 			_ = os.Remove(wenv.HtpasswdPath(s.Name, i))
 		}
 	}
-	return proto.ActionResult{}, nil
+	return proto.ActionResult{Warnings: warnings}, nil
 }
 
 // writePreview puts the placeholder page into a new document root. The path is resolved inside the

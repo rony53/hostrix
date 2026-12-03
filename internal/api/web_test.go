@@ -591,3 +591,12 @@ func TestDomainCreateAsksForPreviewPage(t *testing.T) {
 		}
 	}
 }
+
+func TestDomainCreateReportsPreviewWarning(t *testing.T) {
+	w := newWebFix(t)
+	w.agent.applyWarnings = []string{"preview page could not be written"}
+	r := w.createDomain(map[string]any{"name": "example.com", "type": "primary"}, w.sc, "")
+	if r.Code != 201 || !strings.Contains(r.Body.String(), "preview page could not be written") {
+		t.Errorf("create: %d %s", r.Code, r.Body.String())
+	}
+}
