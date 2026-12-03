@@ -1,7 +1,35 @@
-# Hostrix
+<p align="center">
+  <img src="docs/images/banner.png" alt="Hostrix: websites, Node.js apps and e-mail on your own Linux server" width="100%">
+</p>
 
-Open-source web hosting control panel (cPanel/WHM/DirectAdmin class) for Linux.
-Go API + root agent + React UI, SQLite panel database, AGPL-3.0.
+<h1 align="center">Hostrix</h1>
+
+<p align="center"><b>A free, open-source web hosting control panel for Linux, in the class of cPanel/WHM and DirectAdmin.<br>
+PHP sites, Node.js apps, Git deploy, databases, DNS, SSL, e-mail, FTP/SSH, backups and customer logins.</b></p>
+
+<p align="center">Put a website online on your own server, give it a domain and a padlock, host the mailboxes for it,<br>
+and hand a customer their own login, all from one web page.</p>
+
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#requirements">Requirements</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#e-mail">E-mail</a> ·
+  <a href="#upgrade-to-the-latest-version">Upgrade</a> ·
+  <a href="#docs">Docs</a> ·
+  <a href="#author">Author</a> ·
+  <a href="#license">License</a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
+  <a href="https://github.com/rony53/hostrix/releases/latest"><img src="https://img.shields.io/github/v/release/rony53/hostrix" alt="Latest release"></a>
+  <a href="https://github.com/rony53/hostrix/actions/workflows/ci.yml"><img src="https://github.com/rony53/hostrix/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <img src="https://img.shields.io/badge/Ubuntu-24.04-E95420" alt="Ubuntu 24.04">
+</p>
+
+Go API + root agent + React UI, SQLite panel database.
 
 > **Work in progress, not production ready.** Use it on a test server.
 > On a real test system the web hosting, MariaDB, phpMyAdmin and most DNS checks have passed. Disabling DNSSEC, FTP, SSH/SFTP,
@@ -11,19 +39,19 @@ Go API + root agent + React UI, SQLite panel database, AGPL-3.0.
 
 | Area | What works today |
 |---|---|
-| Accounts | administrators, resellers and customers, hosting packages with limits, two-factor login |
-| Websites | primary, addon, subdomain and alias domains, Nginx, per-account PHP-FPM, redirects, error pages, hotlink and password protection |
-| SSL | self-signed, custom, Let's Encrypt with auto-renewal, wildcard certificates (with Hostrix DNS) |
-| Files | web file manager with editor, archives and trash |
-| Databases | MariaDB databases and users, import/export, phpMyAdmin single sign-on (see Known issues) |
-| DNS | PowerDNS zones and records, DNSSEC, secondary servers |
-| Access | FTP over TLS, SFTP and an optional jailed shell with SSH keys |
-| Node.js apps | run as sandboxed services with their own port, npm install, environment variables, logs, connected to a domain |
-| Git deploy | pull a branch into a site over SSH (generated deploy key) or HTTPS; deploy on push with a GitHub, Gitea or GitLab webhook; Node.js apps in that folder are reinstalled and restarted |
-| Backups | websites and databases, on demand or daily/weekly, download and restore (stored on the server, in the account's home) |
-| Scheduled jobs | cron-style schedules, run as sandboxed systemd timers under the account's resource limits |
-| Panel | tiled dashboards for administrators and customers, update from signed GitHub releases |
-| E-mail (new, untested on a real server) | mailboxes on your domains over IMAP, POP3 and SMTP, with DKIM, SPF and DMARC records, and Roundcube webmail with one-click sign-in from the panel; install with `--mail` |
+| 👥 **Accounts** | administrators, resellers and customers, hosting packages with limits, two-factor login |
+| 🌐 **Websites** | primary, addon, subdomain and alias domains, Nginx, per-account PHP-FPM, redirects, error pages, hotlink and password protection |
+| 🔒 **SSL** | self-signed, custom, Let's Encrypt with auto-renewal, wildcard certificates (with Hostrix DNS) |
+| 📁 **Files** | web file manager with editor, archives and trash |
+| 🗄️ **Databases** | MariaDB databases and users, import/export, phpMyAdmin single sign-on (see Known issues) |
+| 🧭 **DNS** | PowerDNS zones and records, DNSSEC, secondary servers |
+| 🔑 **Access** | FTP over TLS, SFTP and an optional jailed shell with SSH keys |
+| 🟩 **Node.js apps** | run as sandboxed services with their own port, npm install, environment variables, logs, connected to a domain |
+| 🚀 **Git deploy** | pull a branch into a site over SSH (generated deploy key) or HTTPS; deploy on push with a GitHub, Gitea or GitLab webhook; Node.js apps in that folder are reinstalled and restarted |
+| 💾 **Backups** | websites and databases, on demand or daily/weekly, download and restore (stored on the server, in the account's home) |
+| ⏰ **Scheduled jobs** | cron-style schedules, run as sandboxed systemd timers under the account's resource limits |
+| 🖥️ **Panel** | tiled dashboards for administrators and customers, update from signed GitHub releases |
+| ✉️ **E-mail** (new, untested on a real server) | mailboxes on your domains over IMAP, POP3 and SMTP, with DKIM, SPF and DMARC records, and Roundcube webmail with one-click sign-in from the panel; install with `--mail` |
 
 Not built yet: forwarders, auto-replies, mailing lists and the mail queue screen.
 
@@ -34,6 +62,72 @@ Each website lives in:
 ```
 
 A new primary, addon or subdomain starts with a preview page (`index.html`) in that folder. Upload your own files to replace it.
+
+## Screenshots
+
+Taken from a throw-away demo panel with made-up data. Click a picture to see it full size.
+
+### Sign in and dashboards
+
+<table>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/sign-in.png"><img src="docs/images/sign-in.png" alt="Sign in"></a><br><sub><b>Sign in</b></sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/admin-dashboard.png"><img src="docs/images/admin-dashboard.png" alt="Administrator dashboard"></a><br><sub><b>Administrator dashboard</b></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/customer-dashboard.png"><img src="docs/images/customer-dashboard.png" alt="Customer dashboard"></a><br><sub><b>Customer dashboard</b></sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/security.png"><img src="docs/images/security.png" alt="Password and two-factor"></a><br><sub><b>Password and two-factor</b></sub></td>
+</tr>
+</table>
+
+### Websites
+
+<table>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/domains.png"><img src="docs/images/domains.png" alt="Domains"></a><br><sub><b>Domains</b></sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/file-manager.png"><img src="docs/images/file-manager.png" alt="File manager"></a><br><sub><b>File manager</b></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/php-settings.png"><img src="docs/images/php-settings.png" alt="PHP settings"></a><br><sub><b>PHP settings</b></sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/node-apps.png"><img src="docs/images/node-apps.png" alt="Node.js apps"></a><br><sub><b>Node.js apps</b></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/git-deploy.png"><img src="docs/images/git-deploy.png" alt="Git deploy"></a><br><sub><b>Git deploy</b></sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/cron-jobs.png"><img src="docs/images/cron-jobs.png" alt="Cron jobs"></a><br><sub><b>Cron jobs</b></sub></td>
+</tr>
+</table>
+
+### Databases, DNS, e-mail and access
+
+<table>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/databases.png"><img src="docs/images/databases.png" alt="Databases"></a><br><sub><b>Databases</b></sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/dns.png"><img src="docs/images/dns.png" alt="DNS records"></a><br><sub><b>DNS records</b></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/email.png"><img src="docs/images/email.png" alt="E-mail accounts"></a><br><sub><b>E-mail accounts</b></sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/ftp-ssh.png"><img src="docs/images/ftp-ssh.png" alt="FTP and SSH"></a><br><sub><b>FTP and SSH</b></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/backups.png"><img src="docs/images/backups.png" alt="Backups"></a><br><sub><b>Backups</b></sub></td>
+</tr>
+</table>
+
+### Server administration
+
+<table>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/admin-accounts.png"><img src="docs/images/admin-accounts.png" alt="Accounts"></a><br><sub><b>Accounts</b></sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/admin-packages.png"><img src="docs/images/admin-packages.png" alt="Hosting packages"></a><br><sub><b>Hosting packages</b></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/admin-server-status.png"><img src="docs/images/admin-server-status.png" alt="Server status and services"></a><br><sub><b>Server status and services</b></sub></td>
+<td width="50%" valign="top" align="center"><a href="docs/images/admin-php-versions.png"><img src="docs/images/admin-php-versions.png" alt="PHP versions"></a><br><sub><b>PHP versions</b></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center"><a href="docs/images/admin-server-names.png"><img src="docs/images/admin-server-names.png" alt="Server name and nameservers"></a><br><sub><b>Server name and nameservers</b></sub></td>
+</tr>
+</table>
 
 ## Requirements
 
@@ -57,6 +151,9 @@ make web build
 ./dist/hostrix-agent install --bin-dir ./dist
 ```
 
+<details>
+<summary><b>No snap? Install Go and Node.js from packages</b></summary>
+
 If snap is not available, or the shell says `go: not found`, you can install Go from Ubuntu's packages instead of
 `snap install go --classic`:
 
@@ -79,6 +176,8 @@ node -v && npm -v
 
 This runs NodeSource's setup script as root and adds their package repository, so use it only if you trust that
 source. NodeSource's `nodejs` already includes `npm`: do not also install Ubuntu's `npm` package, the two conflict.
+
+</details>
 
 The installer prints the `admin` password **once**. Save it.
 
@@ -242,6 +341,9 @@ push `internal/selfupdate/release_signers`, and upgrade each server once. From t
 passes the tests is published as a new version, and administrators see it on their dashboard.
 Read the security trade-off in [docs/updates.md](docs/updates.md).
 
+<details>
+<summary><b>Publishing releases from your own PC</b></summary>
+
 **Releases from your PC** (without `-InitCI`, pushing code alone shows no update):
 
 1. Once, on the publisher's Windows PC (needs OpenSSH, GitHub CLI, and Docker Desktop or a Linux build server):
@@ -256,6 +358,8 @@ Read the security trade-off in [docs/updates.md](docs/updates.md).
 Details, rollback and limits: [docs/updates.md](docs/updates.md).
 
 If you run your own fork, create your own key: whoever holds the signing key can run code as root on servers that trust it.
+
+</details>
 
 ## Troubleshooting
 
@@ -304,6 +408,26 @@ On Windows, `test/dev/devpanel.sh` starts a throw-away panel in Docker for the U
 | [DB schema](docs/db-schema.md) · [migrations](db/migrations) | |
 | [API design](docs/api-design.md) | |
 | [Security model](docs/security-model.md) | risks and mitigations |
+
+## Author
+
+<table>
+<tr>
+<td align="center" width="170"><a href="https://github.com/rony53"><img src="https://github.com/rony53.png?size=140" width="120" alt="Mahbub Hasan"></a></td>
+<td>
+
+**Mahbub Hasan** ([@rony53](https://github.com/rony53))<br>
+Ronbd · Bangladesh
+
+🌐 [www.ronbd.com](http://www.ronbd.com)<br>
+✉️ [rony_ahmedd@yahoo.com](mailto:rony_ahmedd@yahoo.com)<br>
+📞 [01717545153](tel:+8801717545153)
+
+</td>
+</tr>
+</table>
+
+Found a bug or want a feature? [Open an issue](https://github.com/rony53/hostrix/issues).
 
 ## License
 
