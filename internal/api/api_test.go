@@ -32,6 +32,7 @@ type fakeAgent struct {
 	phpInstalled  []string // nil = 8.3 and 8.2; the newest is the agent's default
 	mail          proto.MailStatusResult
 	webmail       proto.WebmailStatusResult
+	hostname      string // returned by server.hostname.get
 }
 
 func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, out any) error {
@@ -41,6 +42,9 @@ func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, 
 	f.calls = append(f.calls, action+" "+string(b))
 	if f.failOn == action {
 		return &proto.Error{Code: proto.CodeInternal, Message: "action failed", Detail: "useradd: boom"}
+	}
+	if a, ok := args.(proto.Hostname); ok && action == proto.ActHostnameSet {
+		f.hostname = a.Name
 	}
 	switch o := out.(type) {
 	case *proto.ActionResult:
@@ -72,6 +76,8 @@ func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, 
 			o.Versions = []string{"8.3", "8.2"}
 		}
 		o.Default = o.Versions[0]
+	case *proto.Hostname:
+		o.Name = f.hostname
 	case *proto.MailStatusResult:
 		*o = f.mail
 	case *proto.WebmailStatusResult:

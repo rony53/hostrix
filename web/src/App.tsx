@@ -6,6 +6,7 @@ import UserHome from "./pages/UserHome";
 import ServerStatus from "./pages/ServerStatus";
 import PhpVersions from "./pages/PhpVersions";
 import Update from "./pages/Update";
+import ServerNames from "./pages/ServerNames";
 import PhpIni from "./pages/PhpIni";
 import Cron from "./pages/Cron";
 import Backups from "./pages/Backups";
@@ -117,6 +118,7 @@ export default function App() {
         {page === "status" && isAdmin && <ServerStatus />}
         {page === "phpversions" && isAdmin && <PhpVersions />}
         {page === "update" && isAdmin && <Update />}
+        {page === "servernames" && isAdmin && <ServerNames />}
         {page === "php" && <PhpIni me={user} />}
         {page === "cron" && <Cron me={user} />}
         {page === "backups" && <Backups me={user} />}

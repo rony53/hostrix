@@ -200,6 +200,9 @@ func Registry() map[string]Spec {
 		proto.ActPHPCatalog: {phpCatalog, "admin"},
 		proto.ActPHPInstall: {phpInstall, "admin"},
 
+		proto.ActHostnameGet: {hostnameGet, "admin"},
+		proto.ActHostnameSet: {hostnameSet, "admin"},
+
 		proto.ActUpdateCheck: {updateCheck, "admin"},
 		proto.ActUpdateApply: {updateApply, "admin"},
 	}

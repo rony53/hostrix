@@ -31,6 +31,8 @@ var allowed = map[string]bool{
 	"postconf": true, "postfix": true, "doveconf": true, "rspamadm": true,
 	// additional PHP versions
 	"add-apt-repository": true, "update-alternatives": true, "dpkg": true,
+	// server host name
+	"hostnamectl": true,
 	// application logs
 	"journalctl": true,
 }

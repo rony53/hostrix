@@ -22,6 +22,7 @@ export interface FTPAcc { id: number; username: string; home_subdir: string; quo
 export interface Mailbox { id: number; address: string; quota_mb: number; status: string }
 export interface MailDomain { id: number; name: string; enabled: boolean; dns_hosted_here: boolean; records?: { name: string; type: string; content: string }[] }
 export interface MailOverview { available: boolean; domains: MailDomain[]; mailboxes: Mailbox[]; connection: Record<string, string | number>; webmail: { available: boolean; url: string; one_click: boolean } }
+export interface ServerNamesInfo { hostname: string; ns1: string; ns2: string; ip: string; ip6: string; dns_enabled: boolean; warnings: string[] }
 export interface SSHKey { id: number; label: string; fingerprint: string; authorized: boolean }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -71,6 +72,8 @@ export const api4 = {
   cronCreate: (schedule: string, command: string, acc?: number) => request<unknown>("POST", "/cron-jobs" + q({ account_id: acc }), { schedule, command }),
   cronUpdate: (id: number, b: { schedule?: string; command?: string; enabled?: boolean }) => request<unknown>("PATCH", `/cron-jobs/${id}`, b),
   cronDelete: (id: number) => request<void>("DELETE", `/cron-jobs/${id}`),
+  serverNames: () => request<ServerNamesInfo>("GET", "/server/names"),
+  saveServerNames: (b: { hostname: string; ns1: string; ns2: string }) => request<ServerNamesInfo>("PUT", "/server/names", b),
   settings: () => request<{ settings: Record<string, string> }>("GET", "/server/settings"),
   saveSettings: (settings: Record<string, string>) => request<unknown>("PUT", "/server/settings", { settings }),
   dbs: (acc?: number) => request<DBList>("GET", "/databases" + q({ account_id: acc })),
