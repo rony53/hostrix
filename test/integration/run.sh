@@ -87,6 +87,17 @@ run 'P=$(systemctl show -p MainPID --value hostrix-agent); grep -q "^CapEff:.*" 
 echo "== doctor"
 run 'hostrixctl local doctor' || fail "doctor"
 
+echo "== a forced reinstall keeps keys, configuration and certificates"
+run 'echo "# kept by the administrator" >> /etc/hostrix/hostrix.toml'
+KEPT='/etc/hostrix/master.key /etc/hostrix/agent.key /etc/hostrix/hostrix.toml /etc/hostrix/tls/panel.crt /etc/hostrix/tls/panel.key /etc/ssl/private/pure-ftpd.pem'
+BEFORE="$(run "sha256sum $KEPT; stat -c '%a %U:%G %n' $KEPT")"
+OUT="$(run 'systemctl stop hostrix-api hostrix-agent && /dist/hostrix-agent install --bin-dir /dist --force')" || { echo "$OUT"; fail "forced reinstall"; }
+AFTER="$(run "sha256sum $KEPT; stat -c '%a %U:%G %n' $KEPT")"
+[ "$BEFORE" = "$AFTER" ] || { diff <(echo "$BEFORE") <(echo "$AFTER") || true; fail "forced reinstall changed a file it must keep"; }
+echo "$OUT" | grep -q "Password" && fail "forced reinstall printed a new password"
+for i in $(seq 1 30); do run 'hostrixctl local doctor' >/dev/null 2>&1 && break; sleep 1; done
+run 'hostrixctl local doctor' || fail "doctor after forced reinstall"
+
 ENVS="HX_PASS='$PASS'"
 IP="127.0.0.1"
 if [ "$ACME" = "1" ]; then

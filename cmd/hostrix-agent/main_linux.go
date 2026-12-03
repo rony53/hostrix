@@ -257,7 +257,7 @@ func mailInstallCmd(args []string) error {
 func installCmd(args []string) error {
 	fs := flag.NewFlagSet("install", flag.ExitOnError)
 	dry := fs.Bool("dry-run", false, "print what would be done without changing anything")
-	force := fs.Bool("force", false, "overwrite an existing installation's configuration")
+	force := fs.Bool("force", false, "reinstall over an existing installation (keys, hostrix.toml and certificates are kept)")
 	host := fs.String("hostname", "", "public hostname for the panel certificate (default: system hostname)")
 	noDNS := fs.Bool("no-dns", false, "do not enable DNS hosting automatically")
 	mail := fs.Bool("mail", false, "also set up the mail server (Postfix, Dovecot, Rspamd; Ubuntu only)")
