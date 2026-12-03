@@ -55,7 +55,7 @@ func (in *installer) mailInstall(ctx context.Context) error {
 	if err := os.WriteFile(policy, []byte("#!/bin/sh\nexit 101\n"), 0o755); err == nil {
 		defer os.Remove(policy)
 	}
-	args := append([]string{"-o", "Dpkg::Options::=--force-confold", "install", "-y"}, mailPackages...)
+	args := append([]string{"-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Options::=--force-confold", "install", "-y"}, mailPackages...)
 	res, err := in.Run.Run(ctx, execx.Cmd{Bin: "apt-get", Args: args, Timeout: 15 * time.Minute})
 	if err != nil || res.Code != 0 {
 		return fmt.Errorf("mail packages could not be installed: %v %s", err, aptReason(res))

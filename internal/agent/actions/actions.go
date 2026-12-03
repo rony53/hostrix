@@ -57,6 +57,8 @@ type Paths struct {
 	// Self-update
 	PHPStateDir string // /var/lib/hostrix-php (root only, outside the API user's directory): PHP install progress
 
+	MailStateDir string // /var/lib/hostrix-mail-setup (root only): progress of a mail server install
+
 	UpdateURL string // releases page of the project repository
 	UpdateDir string // /var/lib/hostrix/updates (root only)
 	BinDir    string // /usr/local/hostrix/bin
@@ -74,7 +76,7 @@ func DefaultPaths() Paths {
 		SSHKeysDir: "/etc/ssh/hostrix-keys", SFTPRoot: "/srv/hostrix-sftp",
 		CronDir: "/var/lib/hostrix-cron", AppDir: "/var/lib/hostrix-apps", GitDir: "/var/lib/hostrix-git",
 		MailDB: "/var/lib/hostrix-mail/mail.db", DKIMDir: "/var/lib/hostrix-mail/dkim",
-		PHPStateDir: "/var/lib/hostrix-php", UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
+		PHPStateDir: "/var/lib/hostrix-php", MailStateDir: "/var/lib/hostrix-mail-setup", UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
 }
 
 // HelperFunc runs a file-manager request as the tenant uid and returns the helper's stdout.
@@ -183,6 +185,9 @@ func Registry() map[string]Spec {
 		proto.ActGitRemove:  {gitRemove, "user"},
 		proto.ActSSHSync:    {sshSync, "user"},
 		proto.ActMailSync:   {mailSync, "user"},
+		// any signed-in user: the panel only learns whether e-mail became available
+		proto.ActMailStatus:  {mailStatus, "user"},
+		proto.ActMailInstall: {mailInstallStart, "admin"},
 
 		proto.ActPHPCatalog: {phpCatalog, "admin"},
 		proto.ActPHPInstall: {phpInstall, "admin"},

@@ -100,7 +100,7 @@ func TestUnfinishedPHPVersionIsNotOffered(t *testing.T) {
 	if !slices.Contains(offered(), "8.3") {
 		t.Fatalf("offered: %v", offered())
 	}
-	_ = WritePHPState(w.Paths.PHPStateDir, "8.3", "failed", "boom")
+	_ = WriteInstallState(w.Paths.PHPStateDir, "8.3", "failed", "boom")
 	if slices.Contains(offered(), "8.3") {
 		t.Errorf("half-installed version offered: %v", offered())
 	}
