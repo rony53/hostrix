@@ -106,7 +106,9 @@ func serve(log *slog.Logger, args []string) error {
 	} else {
 		return fmt.Errorf("system user 'hostrix' missing: %w", err)
 	}
-	srv := &server.Server{Env: actions.NewEnv(plat, txn.NewJournal(filepath.Join(jdir, "journal.jsonl"))), Registry: actions.Registry(),
+	env := actions.NewEnv(plat, txn.NewJournal(filepath.Join(jdir, "journal.jsonl")))
+	env.Paths.PanelCert, env.Paths.PanelKey = cfg.API.TLSCert, cfg.API.TLSKey
+	srv := &server.Server{Env: env, Registry: actions.Registry(),
 		Key: key[:], Socket: cfg.Agent.Socket, SocketGroup: "hostrix", AllowedUIDs: allowed, Log: log}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

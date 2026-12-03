@@ -100,6 +100,18 @@ You still have to do this outside the panel:
 3. At your server provider, set reverse DNS (PTR) for the IP to the server host name.
 4. Allow port 53 (TCP and UDP) in your firewall.
 
+#### SSL certificate of the server
+
+The same page has **Get Let's Encrypt certificate**. It covers the server host name and, when a mail server is installed, the mail server's name, and is used by the panel, phpMyAdmin, webmail, FTP and mail. Before you press it:
+
+- set a full host name (such as `server.example.com`),
+- point that name (and the mail name) to this server in public DNS,
+- keep port 80 open.
+
+If Let's Encrypt refuses any name, nothing changes and the reason is shown. After the first certificate the panel renews it by itself. Then open the panel as `https://server.example.com:2087`. For `hostrixctl` with an API token, set `HOSTRIX_URL` to that address and drop `--ca-file`.
+
+An address typed without `https://`, such as `server.example.com:2083`, is sent to HTTPS by the panel ports (2083, 2087). phpMyAdmin (2096) and webmail (2095) do the same once the [upgrade command](#upgrade-to-the-latest-version) has rewritten their web server settings.
+
 DNS changes can take up to a day or two to be seen everywhere. If both nameservers are this one server, DNS stops when it stops; add a secondary server for real redundancy.
 
 On a panel installed before this feature, the screen arrives with the normal panel update.

@@ -23,6 +23,7 @@ export interface Mailbox { id: number; address: string; quota_mb: number; status
 export interface MailDomain { id: number; name: string; enabled: boolean; dns_hosted_here: boolean; records?: { name: string; type: string; content: string }[] }
 export interface MailOverview { available: boolean; domains: MailDomain[]; mailboxes: Mailbox[]; connection: Record<string, string | number>; webmail: { available: boolean; url: string; one_click: boolean } }
 export interface ServerNamesInfo { hostname: string; ns1: string; ns2: string; ip: string; ip6: string; dns_enabled: boolean; warnings: string[] }
+export interface ServerCertInfo { hostname: string; mail_host: string; email: string; auto_renew: boolean; error: string; certificate: { names: string[] | null; issuer: string; not_after: string; self_signed: boolean; covers_names: boolean } | null }
 export interface SSHKey { id: number; label: string; fingerprint: string; authorized: boolean }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -74,6 +75,8 @@ export const api4 = {
   cronDelete: (id: number) => request<void>("DELETE", `/cron-jobs/${id}`),
   serverNames: () => request<ServerNamesInfo>("GET", "/server/names"),
   saveServerNames: (b: { hostname: string; ns1: string; ns2: string }) => request<ServerNamesInfo>("PUT", "/server/names", b),
+  serverCert: () => request<ServerCertInfo>("GET", "/server/certificate"),
+  issueServerCert: (email: string) => request<ServerCertInfo>("POST", "/server/certificate", { email }),
   settings: () => request<{ settings: Record<string, string> }>("GET", "/server/settings"),
   saveSettings: (settings: Record<string, string>) => request<unknown>("PUT", "/server/settings", { settings }),
   dbs: (acc?: number) => request<DBList>("GET", "/databases" + q({ account_id: acc })),

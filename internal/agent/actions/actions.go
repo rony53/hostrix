@@ -62,6 +62,11 @@ type Paths struct {
 
 	MailStateDir string // /var/lib/hostrix-mail-setup (root only): progress of a mail server install
 
+	PanelCert  string // certificate of the panel, phpMyAdmin and webmail
+	PanelKey   string
+	FTPCert    string // key and certificate of the FTP server
+	MailTLSDir string // tls.crt and tls.key of Postfix and Dovecot
+
 	UpdateURL string // releases page of the project repository
 	UpdateDir string // /var/lib/hostrix/updates (root only)
 	BinDir    string // /usr/local/hostrix/bin
@@ -80,6 +85,8 @@ func DefaultPaths() Paths {
 		CronDir: "/var/lib/hostrix-cron", AppDir: "/var/lib/hostrix-apps", GitDir: "/var/lib/hostrix-git",
 		MailDB: "/var/lib/hostrix-mail/mail.db", DKIMDir: "/var/lib/hostrix-mail/dkim",
 		WebmailDir: "/var/lib/hostrix-webmail", WebmailUser: "hostrix-webmail",
+		PanelCert: "/etc/hostrix/tls/panel.crt", PanelKey: "/etc/hostrix/tls/panel.key",
+		FTPCert: "/etc/ssl/private/pure-ftpd.pem", MailTLSDir: "/etc/hostrix/mail",
 		PHPStateDir: "/var/lib/hostrix-php", MailStateDir: "/var/lib/hostrix-mail-setup", UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
 }
 
@@ -202,6 +209,9 @@ func Registry() map[string]Spec {
 
 		proto.ActHostnameGet: {hostnameGet, "admin"},
 		proto.ActHostnameSet: {hostnameSet, "admin"},
+
+		proto.ActServerCertInfo:    {serverCertInfo, "admin"},
+		proto.ActServerCertInstall: {serverCertInstall, "admin"},
 
 		proto.ActUpdateCheck: {updateCheck, "admin"},
 		proto.ActUpdateApply: {updateApply, "admin"},
