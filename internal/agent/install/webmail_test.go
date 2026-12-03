@@ -27,11 +27,11 @@ func mailRoot(t *testing.T) (root, dovecot string) {
 		t.Fatal(err)
 	}
 	dovecot = strings.ReplaceAll(dovecotConf("panel.test"), include+"\n", "")
-	put(t, root, "/etc/dovecot/dovecot.conf", dovecot)
+	putIn(t, root, "/etc/dovecot/dovecot.conf", dovecot)
 	return root, dovecot
 }
 
-func put(t *testing.T, root, path, body string) {
+func putIn(t *testing.T, root, path, body string) {
 	t.Helper()
 	p := filepath.Join(root, path)
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -42,7 +42,7 @@ func put(t *testing.T, root, path, body string) {
 	}
 }
 
-func read(t *testing.T, root, path string) string {
+func readIn(t *testing.T, root, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(root, path))
 	if err != nil {
@@ -78,8 +78,8 @@ func TestWebmailConfigKeepsKeyAndDatabaseOnRerun(t *testing.T) {
 	if err := in.webmailConfigure(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	key := read(t, root, "/var/lib/hostrix-webmail/des.key")
-	if len(key) != 24 || !strings.Contains(read(t, root, "/etc/roundcube/config.inc.php"), "'"+key+"'") {
+	key := readIn(t, root, "/var/lib/hostrix-webmail/des.key")
+	if len(key) != 24 || !strings.Contains(readIn(t, root, "/etc/roundcube/config.inc.php"), "'"+key+"'") {
 		t.Fatalf("key %q not in the settings", key)
 	}
 	for path, want := range map[string][2]int{
@@ -94,11 +94,11 @@ func TestWebmailConfigKeepsKeyAndDatabaseOnRerun(t *testing.T) {
 			t.Errorf("owner of %s = %v, want %v", path, got, want)
 		}
 	}
-	put(t, root, "/var/lib/hostrix-webmail/db/roundcube.db", "contacts")
+	putIn(t, root, "/var/lib/hostrix-webmail/db/roundcube.db", "contacts")
 	if err := in.webmailConfigure(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if read(t, root, "/var/lib/hostrix-webmail/des.key") != key || read(t, root, "/var/lib/hostrix-webmail/db/roundcube.db") != "contacts" {
+	if readIn(t, root, "/var/lib/hostrix-webmail/des.key") != key || readIn(t, root, "/var/lib/hostrix-webmail/db/roundcube.db") != "contacts" {
 		t.Error("key or database replaced")
 	}
 	n := 0
@@ -120,14 +120,14 @@ func TestWebmailSettings(t *testing.T) {
 	if err := webInstaller(&aptFake{}, root, nil).webmailConfigure(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	conf := read(t, root, "/etc/roundcube/config.inc.php")
+	conf := readIn(t, root, "/etc/roundcube/config.inc.php")
 	for _, want := range []string{"'localhost:143'", "'tls://localhost:587'", "$config['smtp_user'] = '%u';", "$config['smtp_pass'] = '%p';",
 		"'login_rate_limit'", "'hostrix_sso'", "$config['enable_installer'] = false;"} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("settings lack %s", want)
 		}
 	}
-	pool := read(t, root, "/etc/php/8.3/fpm/pool.d/hostrix-webmail.conf")
+	pool := readIn(t, root, "/etc/php/8.3/fpm/pool.d/hostrix-webmail.conf")
 	for _, want := range []string{"user = hostrix-webmail", "/run/php/hostrix-webmail.sock", "open_basedir", "/var/lib/hostrix-webmail/sessions"} {
 		if !strings.Contains(pool, want) {
 			t.Errorf("pool lacks %s", want)
@@ -136,7 +136,7 @@ func TestWebmailSettings(t *testing.T) {
 	if strings.Contains(pool, "/var/lib/hostrix-mail") {
 		t.Error("webmail PHP must not reach the mail database")
 	}
-	plugin := read(t, root, "/var/lib/roundcube/plugins/hostrix_sso/hostrix_sso.php")
+	plugin := readIn(t, root, "/var/lib/roundcube/plugins/hostrix_sso/hostrix_sso.php")
 	for _, want := range []string{"_hostrix_token", "cross-site", "rename(", "'/var/lib/hostrix-webmail/sso/'", "kill_session"} {
 		if !strings.Contains(plugin, want) {
 			t.Errorf("plugin lacks %s", want)
@@ -149,7 +149,7 @@ func TestWebmailVhostStripsPanelCookiesAndDeniesInternals(t *testing.T) {
 	if err := webInstaller(&aptFake{}, root, nil).webmailConfigure(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	v := read(t, root, "/etc/nginx/hostrix.d/00-webmail.conf")
+	v := readIn(t, root, "/etc/nginx/hostrix.d/00-webmail.conf")
 	for _, want := range []string{
 		"listen 2095 ssl", "ssl_certificate /etc/hostrix/tls/panel.crt;",
 		"root /var/lib/roundcube/public_html;",
@@ -178,11 +178,11 @@ func TestDovecotIncludeAddedOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := read(t, root, "/etc/dovecot/dovecot.conf")
+	got := readIn(t, root, "/etc/dovecot/dovecot.conf")
 	if !strings.HasPrefix(got, old) || strings.Count(got, include) != 1 {
 		t.Errorf("dovecot.conf:\n%s", got)
 	}
-	q := read(t, root, "/etc/dovecot/hostrix-webmail-sql.conf.ext")
+	q := readIn(t, root, "/etc/dovecot/hostrix-webmail-sql.conf.ext")
 	for _, want := range []string{"'127.0.0.1,::1' AS allow_nets", "m.login = 1", "strftime('%%s','now')", "m.address = '%u'"} {
 		if !strings.Contains(q, want) {
 			t.Errorf("query lacks %s:\n%s", want, q)
@@ -193,7 +193,7 @@ func TestDovecotIncludeAddedOnce(t *testing.T) {
 func TestWebmailNeedsHostrixMail(t *testing.T) {
 	for name, prepare := range map[string]func(string){
 		"no mail":           func(string) {},
-		"someone's dovecot": func(root string) { put(t, root, "/etc/dovecot/dovecot.conf", "protocols = imap\n") },
+		"someone's dovecot": func(root string) { putIn(t, root, "/etc/dovecot/dovecot.conf", "protocols = imap\n") },
 	} {
 		root, f := t.TempDir(), &aptFake{}
 		prepare(root)
@@ -253,7 +253,7 @@ func TestWebmailFailureRestoresDovecot(t *testing.T) {
 	if err := webInstaller(f, root, nil).webmailConfigure(context.Background()); err == nil {
 		t.Fatal("no error")
 	}
-	if read(t, root, "/etc/dovecot/dovecot.conf") != old || !gone(root, "/etc/dovecot/hostrix-webmail.conf") ||
+	if readIn(t, root, "/etc/dovecot/dovecot.conf") != old || !gone(root, "/etc/dovecot/hostrix-webmail.conf") ||
 		!gone(root, "/etc/dovecot/hostrix-webmail-sql.conf.ext") || !gone(root, "/etc/nginx/hostrix.d/00-webmail.conf") {
 		t.Error("mail settings not restored")
 	}
@@ -297,11 +297,11 @@ func TestWebmailRepairsAnOlderMailFilter(t *testing.T) {
 	old := "# Managed by Hostrix\nbind_socket = \"x\";\n"
 	for fail, want := range map[string]string{"": rspamdFiles()["worker-proxy.inc"], "rspamadm configtest": old} {
 		root, _ := mailRoot(t)
-		put(t, root, path, old)
+		putIn(t, root, path, old)
 		f := &aptFake{failOn: fail}
 		err := webInstaller(f, root, nil).webmailConfigure(context.Background())
-		if (err != nil) != (fail != "") || read(t, root, path) != want {
-			t.Errorf("fail=%q err=%v file=%q", fail, err, read(t, root, path))
+		if (err != nil) != (fail != "") || readIn(t, root, path) != want {
+			t.Errorf("fail=%q err=%v file=%q", fail, err, readIn(t, root, path))
 		}
 		if fail == "" && !f.ran("systemctl restart rspamd.service") {
 			t.Errorf("calls: %v", f.calls)

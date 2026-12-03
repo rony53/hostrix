@@ -417,15 +417,7 @@ func (in *installer) pureftpd(ctx context.Context) error {
 	if err := os.Symlink("/etc/pure-ftpd/conf/PureDB", filepath.Join(authDir, "50pure")); err != nil && !os.IsExist(err) {
 		return err
 	}
-	host, _ := os.Hostname()
-	if in.Hostname != "" {
-		host = in.Hostname
-	}
-	crt, key, err := certs.SelfSigned([]string{host, "localhost"}, nil, 825*24*time.Hour)
-	if err != nil {
-		return err
-	}
-	if err := in.write("/etc/ssl/private/pure-ftpd.pem", string(key)+string(crt), 0o600, 0, 0); err != nil {
+	if err := in.ftpCertificate(); err != nil {
 		return err
 	}
 	if _, err := os.Stat(in.path("/etc/pure-ftpd/pureftpd.passwd")); os.IsNotExist(err) {
@@ -443,6 +435,23 @@ func (in *installer) pureftpd(ctx context.Context) error {
 		return err
 	}
 	return in.run(ctx, "systemctl", "restart", "pure-ftpd.service")
+}
+
+// ftpCertificate gives Pure-FTPd a self-signed certificate unless it has a usable one.
+func (in *installer) ftpCertificate() error {
+	const pem = "/etc/ssl/private/pure-ftpd.pem"
+	if keep, err := in.keepCertificate(in.path(pem), in.path(pem)); err != nil || keep {
+		return err
+	}
+	host, _ := os.Hostname()
+	if in.Hostname != "" {
+		host = in.Hostname
+	}
+	crt, key, err := certs.SelfSigned([]string{host, "localhost"}, nil, 825*24*time.Hour)
+	if err != nil {
+		return err
+	}
+	return in.write(pem, string(key)+string(crt), 0o600, 0, 0)
 }
 
 // ---- OpenSSH: SFTP chroot + jailed shell ----

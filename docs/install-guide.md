@@ -30,7 +30,7 @@ sudo ./dist/hostrix-agent install --bin-dir ./dist
 1. Checks OS version and root; refuses if `/etc/hostrix/hostrix.toml` exists (use `--force` to reinstall).
 2. Installs `acl`, `quota`, `ca-certificates`.
 3. Creates the `hostrix` system user/group and directories (`/etc/hostrix`, `/var/lib/hostrix`, `/var/log/hostrix`, `/usr/local/hostrix/bin`).
-4. Installs binaries, generates `agent.key` (0440 root:hostrix) and `master.key` (0400 hostrix). **Existing keys are never overwritten** (that would make encrypted data unreadable).
+4. Installs binaries, generates `agent.key` (0440 root:hostrix) and `master.key` (0400 hostrix). **Existing keys are never overwritten, not even with `--force`** (that would make encrypted data unreadable). A reinstall also keeps an existing `hostrix.toml` and usable certificates; delete a file first if you want a new one. Versions up to 1.1.38 did replace them: see [recover-keys.md](recover-keys.md).
 5. Generates a self-signed ECDSA certificate for the panel ports.
 6. Writes `/etc/hostrix/hostrix.toml`, creates and migrates `panel.db` and `audit.db`, creates the `admin` account with a random 20-character password (**printed once**).
 7. Installs and starts `hostrix-agent.service` (root, sandboxed) and `hostrix-api.service` (unprivileged, sandboxed).

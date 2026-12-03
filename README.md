@@ -101,7 +101,7 @@ E-mail is optional and supported on Ubuntu 24.04 only. On an installed panel an 
 ./dist/hostrix-agent install --bin-dir ./dist --force --mail
 ```
 
-(On a new server leave out `--force`.) Then, in the panel, open **E-mail Accounts**, turn e-mail on for a domain and create mailboxes.
+(On a new server leave out `--force`. On an installed server, update the code first with the [upgrade command](#upgrade-to-the-latest-version): `--force` with a `hostrix-agent` from version 1.1.38 or earlier [replaces the secret keys](docs/recover-keys.md).) Then, in the panel, open **E-mail Accounts**, turn e-mail on for a domain and create mailboxes.
 
 Before you rely on it:
 
@@ -171,7 +171,14 @@ systemctl is-active hostrix-agent hostrix-api nginx mariadb pdns pure-ftpd ssh
 
 | Kept | Replaced or lost |
 |---|---|
-| accounts, passwords, domains, databases, website files, saved DNS settings | local edits in `/root/hostrix`, and manual changes to files Hostrix manages (its configuration, service files, nginx and PHP setup) |
+| accounts, passwords, domains, databases, website files, saved DNS settings | local edits in `/root/hostrix` |
+| the secret keys `/etc/hostrix/master.key` and `agent.key`, so two-factor logins, mail signing keys and other encrypted data stay readable | manual changes to the nginx, PHP, MariaDB, PowerDNS, Pure-FTPd, SSH and mail files that Hostrix manages |
+| `/etc/hostrix/hostrix.toml`, including your own changes | the Hostrix service files |
+| the panel and FTP certificates (a self-signed one is renewed when it has under 30 days left or does not cover a new `--hostname`) | internal passwords between Hostrix and PowerDNS or phpMyAdmin (renewed, nothing to do) |
+
+To get a new self-signed panel certificate, delete `/etc/hostrix/tls/panel.crt` and `panel.key` before running the command.
+
+**Versions up to 1.1.38 replaced the keys, `hostrix.toml` and the certificates on `--force`.** The command above downloads the new code first, so it is safe. Never run `--force` with an older copy of `hostrix-agent`. If you already did, see [Recovering from replaced keys](docs/recover-keys.md).
 
 If `/root/hostrix` does not exist (the server was installed from copied programs), download it first, then run the command in step 2:
 
@@ -221,6 +228,7 @@ journalctl -u hostrix-agent -u hostrix-api -n 50 --no-pager
 | "you do not have permission" right after using another account | sign out and sign in again |
 | Let's Encrypt fails | the domain must point to this server and port 80 must be reachable from the internet |
 | Install stopped partway | fix the cause and run the install command again with `--force` |
+| "cannot decrypt" or "message authentication failed" after a reinstall | the master key was replaced: [Recovering from replaced keys](docs/recover-keys.md) |
 
 ## Known issues
 

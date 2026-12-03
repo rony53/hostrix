@@ -47,6 +47,7 @@ type installer struct {
 	host         string
 	webmailReady bool // webmail was configured
 	// replaced by tests, which cannot look up or give files to system users
+	owner  func() (uid, gid int, err error) // the hostrix user and group
 	lookup func(string) ([2]int, error)
 	chown  func(path string, uid, gid int) error
 }
@@ -120,8 +121,14 @@ func (in *installer) preflight(ctx context.Context) error {
 	if os.Geteuid() != 0 && in.Root == "" && !in.DryRun {
 		return fmt.Errorf("must be run as root")
 	}
-	if _, err := os.Stat(in.path(filepath.Join(in.cfg.Paths.EtcDir, "hostrix.toml"))); err == nil && !in.Force {
-		return fmt.Errorf("%s already exists: this server looks installed (use --force to reinstall)", filepath.Join(in.cfg.Paths.EtcDir, "hostrix.toml"))
+	conf := in.confPath()
+	if _, err := os.Stat(in.path(conf)); err == nil {
+		if !in.Force {
+			return fmt.Errorf("%s already exists: this server looks installed (use --force to reinstall)", conf)
+		}
+		if err := in.loadExisting(in.path(conf)); err != nil {
+			return err
+		}
 	}
 	if in.host = in.Hostname; in.host == "" {
 		in.host, _ = os.Hostname()
@@ -285,6 +292,9 @@ func (in *installer) usersAndDirs(ctx context.Context) error {
 }
 
 func (in *installer) hostrixIDs() (uid, gid int, err error) {
+	if in.owner != nil {
+		return in.owner()
+	}
 	u, err := user.Lookup("hostrix")
 	if err != nil {
 		return 0, 0, err
@@ -337,48 +347,53 @@ func copyFile(src, dst string, mode os.FileMode) error {
 	return os.Rename(tmp, dst)
 }
 
-func (in *installer) writeKey(path string, mode os.FileMode, uid, gid int) error {
-	if _, err := os.Stat(path); err == nil && !in.Force {
-		return nil // never rotate an existing key silently: it would invalidate all encrypted data
-	}
-	k, err := crypto.GenerateKey()
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(path, k[:], mode); err != nil {
-		return err
-	}
-	if err := os.Chmod(path, mode); err != nil {
-		return err
-	}
-	return os.Chown(path, uid, gid)
-}
-
 func (in *installer) keys(ctx context.Context) error {
 	uid, gid, err := in.hostrixIDs()
 	if err != nil {
 		return err
 	}
-	if err := in.writeKey(in.path(in.cfg.Agent.KeyFile), 0o440, 0, gid); err != nil { // root rw, hostrix r
+	if err := in.writeKey(in.path(in.cfg.Agent.KeyFile), 0o440, in.rootUID(), gid); err != nil { // root rw, hostrix r
 		return err
 	}
-	return in.writeKey(in.path(in.cfg.Security.MasterKeyFile), 0o400, uid, gid)
+	master := in.path(in.cfg.Security.MasterKeyFile)
+	if ok, err := hasContent(master); err != nil {
+		return err
+	} else if !ok {
+		if used, _ := hasContent(in.path(in.cfg.PanelDB())); used {
+			in.p("      WARNING: this panel has a database but no %s. A new key is created; two-factor secrets,\n      mail signing keys and other values encrypted with the old key stay unreadable unless you restore it.", master)
+		}
+	}
+	return in.writeKey(master, 0o400, uid, gid)
 }
 
+// writeConfig creates hostrix.toml. An existing file belongs to the administrator and is left as
+// it is; only its owner and mode are put back.
 func (in *installer) writeConfig(ctx context.Context) error {
-	b, err := in.cfg.Marshal()
-	if err != nil {
-		return err
-	}
 	_, gid, err := in.hostrixIDs()
 	if err != nil {
 		return err
 	}
-	p := in.path(filepath.Join(in.cfg.Paths.EtcDir, "hostrix.toml"))
-	if err := os.WriteFile(p, b, 0o640); err != nil {
+	p := in.path(in.confPath())
+	keep, err := hasContent(p)
+	if err != nil {
 		return err
 	}
-	return os.Chown(p, 0, gid)
+	if !keep {
+		b, err := in.cfg.Marshal()
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, b, 0o640); err != nil {
+			return err
+		}
+	}
+	if err := os.Chmod(p, 0o640); err != nil {
+		return err
+	}
+	return os.Chown(p, in.rootUID(), gid)
 }
 
 func (in *installer) database(ctx context.Context) error {
