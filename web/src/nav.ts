@@ -3,7 +3,7 @@
 import { User } from "./api";
 import { IconName, Tone } from "./components/Icon";
 
-export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "update" | "status" | "accounts" | "packages" | "domains" | "files" | "databases" | "dns" | "access" | "security";
+export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "update" | "status" | "accounts" | "packages" | "domains" | "files" | "databases" | "dns" | "access" | "mail" | "security";
 
 export type DomainTab = "settings" | "ssl" | "redirects" | "php" | "errors" | "protect";
 // What the Domains page should open on when it is reached from a tile.
@@ -13,7 +13,7 @@ export interface Section { title: string; tiles: Tile[] }
 
 export const pageTitles: Record<Page, string> = {
   dashboard: "Dashboard", apps: "Node.js Apps", git: "Git Deploy", backups: "Backups", cron: "Cron Jobs", php: "PHP INI Settings", update: "Update Hostrix", status: "Server status", accounts: "Accounts", packages: "Packages", domains: "Domains",
-  files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", security: "Password and Security",
+  files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", mail: "E-mail", security: "Password and Security",
 };
 
 // Customers manage one hosting account, so their tiles are grouped by what they do with it.
@@ -23,6 +23,7 @@ const customerSections: Section[] = [
     { label: "Subdomain Management", page: "domains", icon: "server", tone: "purple", add: "subdomain" },
     { label: "DNS Management", page: "dns", icon: "dns", tone: "purple", words: "zone nameserver dnssec mx txt" },
     { label: "SSL/TLS Certificates", page: "domains", icon: "shield", tone: "orange", tab: "ssl", words: "https letsencrypt wildcard" },
+    { label: "E-mail Accounts", page: "mail", icon: "mail", words: "mailbox imap smtp pop3 dkim spf" },
     { label: "FTP Management", page: "access", icon: "upload", tone: "orange", words: "ftps" },
     { label: "Databases", page: "databases", icon: "database", words: "mysql mariadb users export import" },
     { label: "Domain Pointers", page: "domains", icon: "pointer", add: "alias", words: "alias parked" },
@@ -73,6 +74,7 @@ export function sectionsFor(role: User["role"]): Section[] {
   out.push({ title: "Databases, DNS & Access", tiles: [
     { label: "Databases", page: "databases", icon: "database", words: "mysql mariadb phpmyadmin" },
     { label: "DNS Records", page: "dns", icon: "dns", words: "zone nameserver dnssec mx txt" },
+    { label: "E-mail Accounts", page: "mail", icon: "mail", words: "mailbox imap smtp pop3 dkim spf" },
     { label: "FTP Accounts", page: "access", icon: "upload", words: "ftps" },
     { label: "SSH Keys", page: "access", icon: "key", words: "sftp shell" },
   ] });

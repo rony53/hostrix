@@ -29,6 +29,7 @@ type Options struct {
 	Hostname string
 	BinDir   string // where the three binaries are; default: directory of this executable
 	NoDNS    bool   // do not enable DNS hosting automatically
+	Mail     bool   // also set up the mail server (Postfix, Dovecot, Rspamd)
 	Out      io.Writer
 	Run      execx.Runner // injectable for tests
 	Cfg      *config.Config
@@ -38,6 +39,7 @@ type Options struct {
 
 type installer struct {
 	Options
+	mailReady bool // the mail server was configured
 	cfg  config.Config
 	plat platform.Info
 	pw   string // generated admin password (printed once)
@@ -76,6 +78,7 @@ func Run(ctx context.Context, o Options) error {
 		{"generate secret keys", in.keys},
 		{"generate self-signed panel certificate", in.tls},
 		{"configure MariaDB, phpMyAdmin, PowerDNS, FTP and SSH", in.dataServices},
+		{"set up e-mail (only with --mail)", in.mailServer},
 		{"write configuration", in.writeConfig},
 		{"initialise databases and create the admin account", in.database},
 		{"install and start systemd services", in.services},
@@ -398,6 +401,12 @@ func (in *installer) database(ctx context.Context) error {
 			return err
 		}
 		if _, err := st.CreateUser(ctx, store.NewUser{Username: adminName, Email: adminName + "@" + in.host, PasswordHash: hash, Role: "admin"}); err != nil {
+			st.Close()
+			return err
+		}
+	}
+	if in.mailReady { // never switched off here: an upgrade without --mail keeps a working mail server
+		if err := st.SetSetting(ctx, "mail.enabled", "1"); err != nil {
 			st.Close()
 			return err
 		}

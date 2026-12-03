@@ -214,6 +214,14 @@ func (rt *router) routes() {
 	m.HandleFunc("DELETE /api/v1/ssh-keys/{id}", rt.authed(rt.sshDelete, routeOpts{}))
 	m.HandleFunc("PATCH /api/v1/accounts/{id}/shell", rt.authed(rt.shellSet, routeOpts{}))
 
+	// e-mail
+	m.HandleFunc("GET /api/v1/mail", rt.authed(rt.mailOverview, routeOpts{}))
+	m.HandleFunc("POST /api/v1/mail/domains/{id}", rt.authed(rt.mailDomainOn, routeOpts{}))
+	m.HandleFunc("DELETE /api/v1/mail/domains/{id}", rt.authed(rt.mailDomainOff, routeOpts{}))
+	m.HandleFunc("POST /api/v1/mail/mailboxes", rt.authed(rt.mailboxCreate, routeOpts{}))
+	m.HandleFunc("PATCH /api/v1/mail/mailboxes/{id}", rt.authed(rt.mailboxPatch, routeOpts{}))
+	m.HandleFunc("DELETE /api/v1/mail/mailboxes/{id}", rt.authed(rt.mailboxDelete, routeOpts{}))
+
 	// server administration
 	m.HandleFunc("GET /api/v1/server/update", rt.authed(rt.updateCheck, routeOpts{cookieOnly: true}))
 	m.HandleFunc("POST /api/v1/server/update", rt.authed(rt.updateApply, routeOpts{cookieOnly: true}))

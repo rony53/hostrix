@@ -19,6 +19,7 @@ import Files from "./pages/Files";
 import Databases from "./pages/Databases";
 import Dns from "./pages/Dns";
 import Access from "./pages/Access";
+import Mail from "./pages/Mail";
 
 function useTheme() {
   const [dark, setDark] = useState(() => {
@@ -126,6 +127,7 @@ export default function App() {
         {page === "databases" && <Databases me={user} />}
         {page === "dns" && <Dns me={user} />}
         {page === "access" && <Access me={user} />}
+        {page === "mail" && <Mail me={user} />}
         {page === "security" && <Security me={user} onChanged={() => api.me().then((r) => setUser(r.user))} />}
       </main>
     </div>

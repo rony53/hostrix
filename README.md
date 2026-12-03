@@ -23,8 +23,9 @@ Go API + root agent + React UI, SQLite panel database, AGPL-3.0.
 | Backups | websites and databases, on demand or daily/weekly, download and restore (stored on the server, in the account's home) |
 | Scheduled jobs | cron-style schedules, run as sandboxed systemd timers under the account's resource limits |
 | Panel | tiled dashboards for administrators and customers, update from signed GitHub releases |
+| E-mail (new, untested on a real server) | mailboxes on your domains over IMAP, POP3 and SMTP, with DKIM, SPF and DMARC records; install with `--mail` |
 
-Not built yet: e-mail (Phase 5).
+Not built yet: webmail, forwarders, auto-replies, mailing lists and the mail queue screen.
 
 Each website lives in:
 
@@ -89,6 +90,28 @@ fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /
 ```
 
 There is no `curl | bash` installer yet.
+
+## E-mail
+
+E-mail is optional and supported on Ubuntu 24.04 only. Add `--mail` to the install or upgrade command:
+
+```bash
+./dist/hostrix-agent install --bin-dir ./dist --force --mail
+```
+
+(On a new server leave out `--force`.) Then, in the panel, open **E-mail Accounts**, turn e-mail on for a domain and create mailboxes.
+
+Before you rely on it:
+
+- Your provider must allow **port 25**, both incoming and outgoing. Many VPS providers block it until you ask.
+- Set **reverse DNS (PTR)** for the server's IP to the server's hostname, at your provider.
+- Use a server with at least 2 GB RAM.
+- Open the ports: `ufw allow 25,465,587,993,995,143,110/tcp`
+- The mail certificate is self-signed (`/etc/hostrix/mail/`), so mail programs warn once.
+- Websites send mail by signing in to a mailbox over SMTP (port 587). PHP `mail()` and local `sendmail` are refused for hosting accounts.
+- Each mailbox may send 200 messages per hour. The per-package sending limit is not applied yet.
+- Hostrix backups do not include mailboxes yet.
+- An upgrade without `--mail` leaves an existing mail setup as it is.
 
 ## Sign in
 

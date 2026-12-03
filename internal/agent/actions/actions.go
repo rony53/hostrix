@@ -50,6 +50,10 @@ type Paths struct {
 	AppDir  string // /var/lib/hostrix-apps: application environment files
 	GitDir  string // /var/lib/hostrix-git: deploy keys
 
+	// Phase 5
+	MailDB  string // /var/lib/hostrix-mail/mail.db: what postfix and dovecot read
+	DKIMDir string // /var/lib/hostrix-mail/dkim: signing keys read by rspamd
+
 	// Self-update
 	UpdateURL string // releases page of the project repository
 	UpdateDir string // /var/lib/hostrix/updates (root only)
@@ -67,6 +71,7 @@ func DefaultPaths() Paths {
 		FTPPasswd: "/etc/pure-ftpd/pureftpd.passwd", FTPPDB: "/etc/pure-ftpd/pureftpd.pdb",
 		SSHKeysDir: "/etc/ssh/hostrix-keys", SFTPRoot: "/srv/hostrix-sftp",
 		CronDir: "/var/lib/hostrix-cron", AppDir: "/var/lib/hostrix-apps", GitDir: "/var/lib/hostrix-git",
+		MailDB: "/var/lib/hostrix-mail/mail.db", DKIMDir: "/var/lib/hostrix-mail/dkim",
 		UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
 }
 
@@ -172,6 +177,7 @@ func Registry() map[string]Spec {
 		proto.ActGitDeploy:  {gitDeploy, "user"},
 		proto.ActGitRemove:  {gitRemove, "user"},
 		proto.ActSSHSync:    {sshSync, "user"},
+		proto.ActMailSync:   {mailSync, "user"},
 
 		proto.ActUpdateCheck: {updateCheck, "admin"},
 		proto.ActUpdateApply: {updateApply, "admin"},
