@@ -1,0 +1,119 @@
+package install
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/hostrix/hostrix/internal/agent/execx"
+	"github.com/hostrix/hostrix/internal/agent/platform"
+)
+
+// phpFake behaves like apt: installing phpX.Y-fpm creates its configuration with the default pool.
+type phpFake struct {
+	aptFake
+	root string
+}
+
+func (f *phpFake) Run(ctx context.Context, c execx.Cmd) (execx.Result, error) {
+	res, err := f.aptFake.Run(ctx, c)
+	if res.Code == 0 {
+		for _, a := range c.Args {
+			if v, ok := strings.CutSuffix(a, "-fpm"); ok && c.Bin == "apt-get" {
+				dir := filepath.Join(f.root, "etc/php", strings.TrimPrefix(v, "php"), "fpm")
+				_ = os.MkdirAll(filepath.Join(dir, "pool.d"), 0o755)
+				_ = os.WriteFile(filepath.Join(dir, "php-fpm.conf"), nil, 0o644)
+				_ = os.WriteFile(filepath.Join(dir, "pool.d/www.conf"), []byte("[www]"), 0o644)
+			}
+		}
+	}
+	return res, err
+}
+
+func runPHP(t *testing.T, f *phpFake, version string) error {
+	t.Helper()
+	return InstallPHP(context.Background(), PHPOptions{Run: f, Root: f.root, Version: version,
+		Plat: platform.Info{ID: "ubuntu", Family: "debian"}})
+}
+
+func TestInstallPHP(t *testing.T) {
+	f := &phpFake{root: t.TempDir()}
+	if err := runPHP(t, f, "8.4"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"add-apt-repository -y ppa:ondrej/php", "php8.4-fpm", "php8.4-sqlite3", "php8.4-bcmath", "composer", "systemctl enable php8.4-fpm.service", "systemctl restart php8.4-fpm.service"} {
+		if !f.ran(want) {
+			t.Errorf("missing %q: %v", want, f.calls)
+		}
+	}
+	// composer comes from Ubuntu itself, so it must be installed before the repository is added
+	pos := func(s string) int {
+		for i, c := range f.calls {
+			if strings.Contains(c, s) {
+				return i
+			}
+		}
+		return -1
+	}
+	if pos("composer") > pos("add-apt-repository") {
+		t.Errorf("order: %v", f.calls)
+	}
+	pools := filepath.Join(f.root, "etc/php/8.4/fpm/pool.d")
+	if _, err := os.Stat(filepath.Join(pools, "www.conf")); !os.IsNotExist(err) {
+		t.Error("default www pool still active")
+	}
+	if b, err := os.ReadFile(filepath.Join(pools, "00-hostrix-idle.conf")); err != nil || !strings.Contains(string(b), "hostrix-idle-8.4.sock") {
+		t.Errorf("idle pool: %s %v", b, err)
+	}
+}
+
+func TestInstallPHPKeepsRepositoryAndReportsFailure(t *testing.T) {
+	f := &phpFake{root: t.TempDir(), aptFake: aptFake{failOn: "php7.4-fpm"}}
+	list := filepath.Join(f.root, "etc/apt/sources.list.d/ondrej-ubuntu-php-noble.sources")
+	_ = os.MkdirAll(filepath.Dir(list), 0o755)
+	_ = os.WriteFile(list, nil, 0o644)
+	err := runPHP(t, f, "7.4")
+	if err == nil || !strings.Contains(err.Error(), "unmet dependencies") {
+		t.Fatalf("err: %v", err)
+	}
+	if f.ran("add-apt-repository") || f.ran("systemctl enable php7.4") {
+		t.Errorf("calls: %v", f.calls)
+	}
+}
+
+func TestInstallPHPRefusesUnknownVersionsAndOtherSystems(t *testing.T) {
+	f := &phpFake{root: t.TempDir()}
+	for _, v := range []string{"5.6", "8.4 --force", "../8.4", ""} {
+		if err := runPHP(t, f, v); err == nil {
+			t.Errorf("%q accepted", v)
+		}
+	}
+	err := InstallPHP(context.Background(), PHPOptions{Run: f, Root: f.root, Version: "8.4", Plat: platform.Info{ID: "almalinux", Family: "rhel"}})
+	if err == nil || len(f.calls) != 0 {
+		t.Errorf("rhel: %v %v", err, f.calls)
+	}
+}
+
+// running the panel installer again after versions were added: two PHP-FPM masters must not share a socket
+func TestWebStackGivesEveryPHPVersionItsOwnIdleSocket(t *testing.T) {
+	root := t.TempDir()
+	for _, v := range []string{"8.3", "7.4"} {
+		dir := filepath.Join(root, "etc/php", v, "fpm")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.WriteFile(filepath.Join(dir, "php-fpm.conf"), nil, 0o644)
+	}
+	in := &installer{Options: Options{Root: root}, plat: platform.Info{ID: "ubuntu", Family: "debian"}}
+	if err := in.webStack(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"8.3", "7.4"} {
+		b, err := os.ReadFile(filepath.Join(root, "etc/php", v, "fpm/pool.d/00-hostrix-idle.conf"))
+		if err != nil || !strings.Contains(string(b), "hostrix-idle-"+v+".sock") {
+			t.Errorf("%s: %s %v", v, b, err)
+		}
+	}
+}
