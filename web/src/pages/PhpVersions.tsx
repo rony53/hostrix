@@ -62,11 +62,11 @@ export default function PhpVersions() {
                   <tr key={i.version} className="border-t border-slate-200 align-top dark:border-slate-700">
                     <td className="py-2 pr-3 font-mono">{i.version}</td>
                     <td className="py-2 pr-3">
-                      <span className={i.state === "failed" ? "text-red-600 dark:text-red-400" : ready ? "text-green-700 dark:text-green-400" : ""}>{status(i)}</span>
+                      <span className={"whitespace-nowrap " + (i.state === "failed" ? "text-red-600 dark:text-red-400" : ready ? "text-green-700 dark:text-green-400" : "")}>{status(i)}</span>
                       {i.message && <details className="mt-1 max-w-xs text-xs text-slate-500"><summary>Why</summary><pre className="max-h-40 overflow-auto whitespace-pre-wrap">{i.message}</pre></details>}
                     </td>
                     <td className={"py-2 pr-3 " + (ended.includes(i.version) ? "text-amber-600 dark:text-amber-400" : "")}>{support(i.version)}</td>
-                    <td className="py-2 text-right">
+                    <td className="whitespace-nowrap py-2 text-right">
                       {ready ? (cat.default === i.version ? <span className="font-medium">Default</span> : <button className="btn-ghost" onClick={() => makeDefault(i.version)}>Set as default</button>)
                         : cat.supported && !busy(i) ? <button className="btn-ghost" onClick={() => { setChosen(i.version); setError(""); }}>{i.state === "failed" ? "Try again" : "Install"}</button> : null}
                     </td>
@@ -89,7 +89,7 @@ export default function PhpVersions() {
             </label>
           )}
           <div className="flex flex-wrap gap-2">
-            <input type="password" autoComplete="current-password" aria-label="Your password" className="input !w-64" placeholder="Confirm your password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input type="password" autoFocus key={chosen} autoComplete="current-password" aria-label="Your password" className="input !w-64" placeholder="Confirm your password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             <button className="btn" disabled={sending}>{sending ? "Starting…" : "Install"}</button>
             <button type="button" className="btn-ghost" onClick={() => { setChosen(""); setPassword(""); }}>Cancel</button>
           </div>
