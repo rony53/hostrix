@@ -51,11 +51,16 @@ func (in *installer) mailInstall(ctx context.Context) error {
 	if res, err := in.Run.Run(ctx, execx.Cmd{Bin: "debconf-set-selections", Stdin: strings.NewReader(preseed)}); err != nil || res.Code != 0 {
 		return fmt.Errorf("debconf preseed failed: %v %s", err, res.Stderr)
 	}
-	policy := in.path("/usr/sbin/policy-rc.d") // no service may start before it is configured
-	if err := os.WriteFile(policy, []byte("#!/bin/sh\nexit 101\n"), 0o755); err == nil {
-		defer os.Remove(policy)
+	opts := []string{"-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Options::=--force-confold", "install", "-y"}
+	if in.livePanel { // services are held back by InstallMail; and nothing in use may be removed
+		opts = append(opts, "--no-remove")
+	} else {
+		policy := in.path("/usr/sbin/policy-rc.d") // no service may start before it is configured
+		if err := os.WriteFile(policy, []byte("#!/bin/sh\nexit 101\n"), 0o755); err == nil {
+			defer os.Remove(policy)
+		}
 	}
-	args := append([]string{"-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Options::=--force-confold", "install", "-y"}, mailPackages...)
+	args := append(opts, mailPackages...)
 	res, err := in.Run.Run(ctx, execx.Cmd{Bin: "apt-get", Args: args, Timeout: 15 * time.Minute})
 	if err != nil || res.Code != 0 {
 		return fmt.Errorf("mail packages could not be installed: %v %s", err, aptReason(res))
@@ -333,6 +338,9 @@ func (in *installer) mailConfigure(ctx context.Context) error {
 		if err := os.WriteFile(in.path("/etc/redis/redis.conf"), append(redis, add...), 0o640); err != nil {
 			return err
 		}
+	}
+	if err := in.releaseMailUnits(ctx); err != nil { // configured now: they may start
+		return err
 	}
 	if in.Root != "" {
 		return nil

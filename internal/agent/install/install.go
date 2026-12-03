@@ -40,10 +40,11 @@ type Options struct {
 type installer struct {
 	Options
 	mailReady bool // the mail server was configured
-	cfg  config.Config
-	plat platform.Info
-	pw   string // generated admin password (printed once)
-	host string
+	livePanel bool // adding mail to a running panel: other services must be left alone
+	cfg       config.Config
+	plat      platform.Info
+	pw        string // generated admin password (printed once)
+	host      string
 }
 
 func (o *Options) p(format string, a ...any) { fmt.Fprintf(o.Out, format+"\n", a...) }

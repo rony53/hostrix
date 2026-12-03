@@ -3,9 +3,7 @@ package actions
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/hostrix/hostrix/internal/mailspec"
 	"github.com/hostrix/hostrix/internal/proto"
@@ -43,13 +41,13 @@ func mailInstallStart(ctx context.Context, e *Env, raw json.RawMessage) (any, er
 		return nil, perr(proto.CodeConflict, "the mail server is already being installed")
 	case "done":
 		return nil, perr(proto.CodeConflict, "the mail server is already installed")
-	case "": // never tried here: do not take over a mail setup somebody else made
-		b, err := os.ReadFile(filepath.Join(e.Paths.Root, "etc/postfix/main.cf"))
-		if err == nil && !strings.HasPrefix(string(b), "# Managed by Hostrix") {
-			return nil, perr(proto.CodeConflict, "Postfix is already set up on this server and was not set up by Hostrix; it is left alone")
-		}
-		if err != nil && !os.IsNotExist(err) {
+	case "": // never tried here: do not take over what somebody else set up
+		name, err := foreignMailSetup(e.Paths.Root)
+		if err != nil {
 			return nil, err
+		}
+		if name != "" {
+			return nil, perr(proto.CodeConflict, "%s is already in use on this server and was not set up by Hostrix; it is left alone", name)
 		}
 	}
 	if err := WriteInstallState(e.Paths.MailStateDir, mailRecord, "queued", ""); err != nil {

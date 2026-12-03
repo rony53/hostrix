@@ -26,3 +26,8 @@ it is not an install button.
 
 ## Not done by the button
 Port 25 at the provider, reverse DNS, an A record for the host name, firewall ports.
+
+## Added after review
+- The install is refused if Postfix, Dovecot, Redis or another mail program is already in use.
+- Mail units are held back with a systemd condition instead of a server-wide `policy-rc.d`.
+- apt runs with `--no-remove`.

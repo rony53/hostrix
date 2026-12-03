@@ -97,3 +97,27 @@ func TestMailStateIsOutsideTheAPIUsersDirectory(t *testing.T) {
 		t.Errorf("state dir: %q", d)
 	}
 }
+
+// installing mail rewrites Redis and Dovecot and replaces any other mail program: refuse instead
+func TestMailInstallRefusesSoftwareAlreadyInUse(t *testing.T) {
+	for file, body := range map[string]string{
+		"etc/redis/redis.conf":     "port 6379\n",
+		"etc/dovecot/dovecot.conf": "protocols = imap\n",
+		"usr/sbin/sendmail":        "another mail program",
+	} {
+		w := mailSetupEnv(t)
+		p := filepath.Join(w.Paths.Root, file)
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		_ = os.WriteFile(p, []byte(body), 0o644)
+		if installMail(w, t, "mail.example.com") == nil {
+			t.Errorf("%s: accepted", file)
+		}
+	}
+	w := mailSetupEnv(t)
+	p := filepath.Join(w.Paths.Root, "etc/redis/redis.conf")
+	_ = os.MkdirAll(filepath.Dir(p), 0o755)
+	_ = os.WriteFile(p, []byte("port 6379\n# Managed by Hostrix: no TCP port\nport 0\n"), 0o644)
+	if err := installMail(w, t, "mail.example.com"); err != nil {
+		t.Errorf("our own redis refused: %v", err)
+	}
+}

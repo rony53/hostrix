@@ -54,7 +54,7 @@ export function MailInstallForm({ status, onStarted, onCancel }: { status: MailS
       {status.state === "failed" && (
         <details className="text-sm text-red-600 dark:text-red-400"><summary>The last attempt failed. Why</summary><pre className="max-h-40 overflow-auto whitespace-pre-wrap text-xs">{status.message}</pre></details>
       )}
-      <p className="text-sm text-slate-500">Installs Postfix, Dovecot and Rspamd. Your provider must allow port 25; set reverse DNS and an A record for the host name, and open ports 25, 465, 587, 993 and 995. The certificate is self-signed, so mail programs warn once.</p>
+      <p className="text-sm text-slate-500">Installs Postfix, Dovecot, Rspamd and Redis; other services may restart briefly. Your provider must allow port 25; set reverse DNS and an A record for the host name, and open ports 25, 465, 587, 993 and 995. The certificate is self-signed, so mail programs warn once.</p>
       <div className="flex flex-wrap gap-2">
         <input className="input !w-64" aria-label="Mail host name" placeholder="mail.yourdomain.com" value={host} onChange={(e) => setHost(e.target.value)} autoFocus required />
         <input type="password" autoComplete="current-password" aria-label="Your password" className="input !w-64" placeholder="Confirm your password" value={password} onChange={(e) => setPassword(e.target.value)} required />

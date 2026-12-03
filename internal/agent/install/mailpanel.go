@@ -31,22 +31,25 @@ func InstallMail(ctx context.Context, o MailOptions) error {
 	if o.Out == nil {
 		o.Out = io.Discard
 	}
-	in := &installer{Options: Options{Run: o.Run, Root: o.Root, Out: o.Out}, plat: o.Plat, host: o.Host}
+	in := &installer{Options: Options{Run: o.Run, Root: o.Root, Out: o.Out}, plat: o.Plat, host: o.Host, livePanel: true}
+	// before any package work, including finishing an interrupted one
+	if err := in.holdMailUnits(ctx); err != nil {
+		return err
+	}
 	// a run that was killed in the middle of apt leaves dpkg unfinished, and apt refuses to go on
 	if res, err := o.Run.Run(ctx, execx.Cmd{Bin: "dpkg", Args: []string{"--force-confold", "--configure", "-a"}, Timeout: 15 * time.Minute}); err != nil || res.Code != 0 {
 		fmt.Fprintf(o.Out, "WARNING: could not finish earlier package work: %v %s\n", err, res.Stderr)
 	}
 	res, err := o.Run.Run(ctx, execx.Cmd{Bin: "apt-get", Args: []string{"-o", "DPkg::Lock::Timeout=600", "update"}, Timeout: 15 * time.Minute})
 	if err != nil || res.Code != 0 {
+		in.stopMail(ctx)
 		return fmt.Errorf("apt-get update failed: %v %s", err, aptReason(res))
 	}
 	if err = in.mailInstall(ctx); err == nil {
 		err = in.mailConfigure(ctx)
 	}
 	if err != nil {
-		// the packages enable their services; none of them may run half configured
-		_, _ = o.Run.Run(context.WithoutCancel(ctx), execx.Cmd{Bin: "systemctl",
-			Args: []string{"disable", "--now", "postfix.service", "dovecot.service", "rspamd.service"}, Timeout: time.Minute})
+		in.stopMail(ctx) // the packages enable their services; none of them may run half configured
 		return err
 	}
 	return nil
