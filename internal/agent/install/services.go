@@ -45,7 +45,21 @@ func (in *installer) write(path string, content string, mode os.FileMode, uid, g
 	if err := os.Chmod(p, mode); err != nil {
 		return err
 	}
-	return os.Chown(p, uid, gid)
+	return in.own(p, uid, gid)
+}
+
+func (in *installer) own(path string, uid, gid int) error {
+	if in.chown != nil {
+		return in.chown(path, uid, gid)
+	}
+	return os.Chown(path, uid, gid)
+}
+
+func (in *installer) lookupIDs(name string) ([2]int, error) {
+	if in.lookup != nil {
+		return in.lookup(name)
+	}
+	return lookupUser(name)
 }
 
 func (in *installer) ensureSystemUser(ctx context.Context, name string) error {
@@ -494,7 +508,7 @@ func (in *installer) sshd(ctx context.Context) error {
 		return nil
 	}
 	unit, _ := in.plat.Unit("ssh")
-	_ = os.MkdirAll("/run/sshd", 0o755) // privilege-separation dir; sshd -t refuses to run without it while sshd is stopped
+	_ = os.MkdirAll("/run/sshd", 0o755)               // privilege-separation dir; sshd -t refuses to run without it while sshd is stopped
 	if err := in.run(ctx, "sshd", "-t"); err != nil { // never leave a config sshd refuses
 		if prev != nil {
 			_ = os.WriteFile(conf, prev, 0o644)

@@ -21,7 +21,7 @@ export interface CronJob { id: number; schedule: string; command: string; enable
 export interface FTPAcc { id: number; username: string; home_subdir: string; quota_mb: number; status: string }
 export interface Mailbox { id: number; address: string; quota_mb: number; status: string }
 export interface MailDomain { id: number; name: string; enabled: boolean; dns_hosted_here: boolean; records?: { name: string; type: string; content: string }[] }
-export interface MailOverview { available: boolean; domains: MailDomain[]; mailboxes: Mailbox[]; connection: Record<string, string | number> }
+export interface MailOverview { available: boolean; domains: MailDomain[]; mailboxes: Mailbox[]; connection: Record<string, string | number>; webmail: { available: boolean; url: string; one_click: boolean } }
 export interface SSHKey { id: number; label: string; fingerprint: string; authorized: boolean }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -50,6 +50,7 @@ export const api4 = {
   mailboxCreate: (b: { domain_id: number; local_part: string; password: string; quota_mb: number }) => request<unknown>("POST", "/mail/mailboxes", b),
   mailboxPatch: (id: number, b: { password?: string; quota_mb?: number; status?: string }) => request<unknown>("PATCH", `/mail/mailboxes/${id}`, b),
   mailboxDelete: (id: number) => request<void>("DELETE", `/mail/mailboxes/${id}`),
+  mailboxWebmail: (id: number) => request<{ url: string; token: string; expires_in: number }>("POST", `/mail/mailboxes/${id}/webmail`),
   gitList: (acc?: number) => request<{ deployments: GitDeploy[] }>("GET", "/git" + q({ account_id: acc })),
   gitCreate: (b: { repo: string; branch: string; dir: string }, acc?: number) => request<{ deployment: GitDeploy }>("POST", "/git" + q({ account_id: acc }), b),
   gitGet: (id: number) => request<GitDetail>("GET", `/git/${id}`),

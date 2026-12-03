@@ -221,10 +221,13 @@ func (rt *router) routes() {
 	m.HandleFunc("POST /api/v1/mail/mailboxes", rt.authed(rt.mailboxCreate, routeOpts{}))
 	m.HandleFunc("PATCH /api/v1/mail/mailboxes/{id}", rt.authed(rt.mailboxPatch, routeOpts{}))
 	m.HandleFunc("DELETE /api/v1/mail/mailboxes/{id}", rt.authed(rt.mailboxDelete, routeOpts{}))
+	m.HandleFunc("POST /api/v1/mail/mailboxes/{id}/webmail", rt.authed(rt.mailboxWebmail, routeOpts{cookieOnly: true}))
 
 	// server administration
 	m.HandleFunc("GET /api/v1/server/mail", rt.authed(rt.serverMail, routeOpts{cookieOnly: true}))
 	m.HandleFunc("POST /api/v1/server/mail/install", rt.authed(rt.serverMailInstall, routeOpts{cookieOnly: true}))
+	m.HandleFunc("GET /api/v1/server/webmail", rt.authed(rt.serverWebmail, routeOpts{cookieOnly: true}))
+	m.HandleFunc("POST /api/v1/server/webmail/install", rt.authed(rt.serverWebmailInstall, routeOpts{cookieOnly: true}))
 	m.HandleFunc("GET /api/v1/server/php", rt.authed(rt.serverPHP, routeOpts{cookieOnly: true}))
 	m.HandleFunc("POST /api/v1/server/php/install", rt.authed(rt.serverPHPInstall, routeOpts{cookieOnly: true}))
 	m.HandleFunc("PUT /api/v1/server/php/default", rt.authed(rt.serverPHPDefault, routeOpts{cookieOnly: true}))

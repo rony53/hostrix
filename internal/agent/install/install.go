@@ -39,13 +39,17 @@ type Options struct {
 
 type installer struct {
 	Options
-	mailReady bool // the mail server was configured
-	livePanel bool // adding mail to a running panel: other services must be left alone
-	cfg       config.Config
-	plat      platform.Info
-	pw        string // generated admin password (printed once)
-	host      string
-	owner     func() (uid, gid int, err error) // the hostrix user and group; tests replace it
+	mailReady    bool // the mail server was configured
+	livePanel    bool // adding mail to a running panel: other services must be left alone
+	cfg          config.Config
+	plat         platform.Info
+	pw           string // generated admin password (printed once)
+	host         string
+	webmailReady bool // webmail was configured
+	// replaced by tests, which cannot look up or give files to system users
+	owner  func() (uid, gid int, err error) // the hostrix user and group
+	lookup func(string) ([2]int, error)
+	chown  func(path string, uid, gid int) error
 }
 
 func (o *Options) p(format string, a ...any) { fmt.Fprintf(o.Out, format+"\n", a...) }
@@ -81,6 +85,7 @@ func Run(ctx context.Context, o Options) error {
 		{"generate self-signed panel certificate", in.tls},
 		{"configure MariaDB, phpMyAdmin, PowerDNS, FTP and SSH", in.dataServices},
 		{"set up e-mail (only with --mail)", in.mailServer},
+		{"set up webmail (comes with e-mail)", in.webmailStep},
 		{"write configuration", in.writeConfig},
 		{"initialise databases and create the admin account", in.database},
 		{"install and start systemd services", in.services},
@@ -433,6 +438,12 @@ func (in *installer) database(ctx context.Context) error {
 	}
 	if in.mailReady { // never switched off here: an upgrade without --mail keeps a working mail server
 		if err := st.SetSetting(ctx, "mail.enabled", "1"); err != nil {
+			st.Close()
+			return err
+		}
+	}
+	if in.webmailReady {
+		if err := st.SetSetting(ctx, "webmail.enabled", "1"); err != nil {
 			st.Close()
 			return err
 		}

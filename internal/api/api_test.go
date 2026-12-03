@@ -31,6 +31,7 @@ type fakeAgent struct {
 	fsFn          func(a proto.FSArgs) (*proto.FSResponse, error)
 	phpInstalled  []string // nil = 8.3 and 8.2; the newest is the agent's default
 	mail          proto.MailStatusResult
+	webmail       proto.WebmailStatusResult
 }
 
 func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, out any) error {
@@ -73,6 +74,10 @@ func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, 
 		o.Default = o.Versions[0]
 	case *proto.MailStatusResult:
 		*o = f.mail
+	case *proto.WebmailStatusResult:
+		*o = f.webmail
+	case *proto.WebmailLoginResult:
+		o.Token, o.ExpiresIn = "wm_"+strings.Repeat("y", 40), 60
 	case *proto.PHPCatalogResult:
 		o.Supported, o.Items = true, []proto.PHPItem{{Version: "8.5"}}
 	case *proto.FSResponse:
@@ -119,6 +124,7 @@ type env struct {
 	admin http.Handler
 	user  http.Handler
 	key   crypto.Key
+	audit *store.Store
 }
 
 var fastHash = auth.Params{Memory: 8, Time: 1, Threads: 1, KeyLen: 32, SaltLen: 16}
@@ -144,7 +150,7 @@ func newEnv(t *testing.T) *env {
 	key, _ := crypto.GenerateKey()
 	ag := &fakeAgent{}
 	s := New(Deps{Store: st, Audit: al, Agent: ag, Key: key, Cfg: config.Default(), Hash: fastHash})
-	return &env{t: t, s: s, st: st, agent: ag, admin: s.Handler(KindAdmin), user: s.Handler(KindUser), key: key}
+	return &env{t: t, s: s, st: st, agent: ag, admin: s.Handler(KindAdmin), user: s.Handler(KindUser), key: key, audit: as}
 }
 
 func (e *env) mkUser(name, role string, parent *int64, pkg *int64, hosting bool) *store.User {

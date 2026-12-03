@@ -213,6 +213,7 @@ func (rt *router) mailOverview(w http.ResponseWriter, r *http.Request, p *princi
 		views = append(views, v)
 	}
 	writeJSON(w, 200, map[string]any{"available": s.mailEnabled(ctx), "domains": views, "mailboxes": boxes,
+		"webmail":    s.webmailView(r, p, o),
 		"connection": map[string]any{"host": hostOnly(r), "imap_port": 993, "pop3_port": 995, "smtp_port": 587, "smtps_port": 465}})
 }
 

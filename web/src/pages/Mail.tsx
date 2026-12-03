@@ -2,7 +2,8 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { User } from "../api";
 import { api4, MailOverview } from "../api4";
 import { AccountSelect, useAccountPicker } from "../components/AccountPicker";
-import { MailInstallForm, useMailServer } from "../components/MailSetup";
+import { MailInstallForm, useMailServer, useWebmailServer, WebmailInstallForm } from "../components/MailSetup";
+import { openWebmail } from "../webmail";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
 
@@ -22,6 +23,8 @@ export default function Mail({ me }: { me: User }) {
   const missing = data !== null && !data.available;
   const server = useMailServer(me.role === "admin" && missing, load);
   const [installing, setInstalling] = useState(false); // the form is open
+  const webmail = useWebmailServer(me.role === "admin" && data?.available === true, load);
+  const [addingWebmail, setAddingWebmail] = useState(false);
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setError(""); setNote("");
     try { await fn(); if (ok) setNote(ok); load(); return true; } catch (e) { setError(errMsg(e)); return false; }
@@ -55,6 +58,15 @@ export default function Mail({ me }: { me: User }) {
         <section className="card space-y-3">
           <h2 className="text-lg font-semibold">Mailboxes</h2>
           <p className="text-sm text-slate-500">Sign in with the full address. Incoming: {String(data.connection.host)}, IMAP {data.connection.imap_port} or POP3 {data.connection.pop3_port} (SSL/TLS). Outgoing: SMTP {data.connection.smtp_port} (STARTTLS) or {data.connection.smtps_port} (SSL/TLS). The certificate is self-signed, so mail programs warn once.</p>
+          {data.webmail.available && <p className="text-sm text-slate-500">Webmail: <a className="underline" href={data.webmail.url} target="_blank" rel="noreferrer">{data.webmail.url}</a> (sign in with the full address and the mailbox password). The first time, the browser may warn about the certificate; accept it{data.webmail.one_click && " and click Open webmail again"}.</p>}
+          {webmail.status && !webmail.status.installed && (
+            <div className="space-y-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2"><span>{data.webmail.available ? "Webmail setup did not finish." : "Webmail is not installed."}</span>
+                {!addingWebmail && !webmail.working && webmail.status.state !== "failed" && <button className="btn" onClick={() => setAddingWebmail(true)}>Install webmail</button>}</div>
+              {(addingWebmail || webmail.working || webmail.status.state === "failed") && (
+                <WebmailInstallForm status={webmail.status} onStarted={() => { setAddingWebmail(false); webmail.reload(); }} onCancel={addingWebmail ? () => setAddingWebmail(false) : undefined} />
+              )}
+            </div>)}
           {enabled.length === 0 ? <p className="text-sm">Turn on e-mail for a domain below first.</p> : (
             <form className="grid gap-2 sm:grid-cols-5" onSubmit={create}>
               <input aria-label="Mailbox name" className="input" value={f.local_part} onChange={(e) => setF({ ...f, local_part: e.target.value })} placeholder="info" required />
@@ -67,6 +79,7 @@ export default function Mail({ me }: { me: User }) {
             <tbody>{data.mailboxes.map((b) => (
               <tr key={b.id} className="border-t border-slate-200 dark:border-slate-700"><td className="py-1 font-mono">{b.address}</td><td>{b.quota_mb ? `${b.quota_mb} MB` : "no limit"}</td><td>{b.status}</td>
                 <td className="space-x-1 text-right">
+                  {data.webmail.one_click && b.status === "active" && <button className="btn-ghost" onClick={() => run(() => openWebmail(b.id))}>Open webmail</button>}
                   <button className="btn-ghost" onClick={() => { const p = window.prompt("New password (12+ characters)"); if (p) run(() => api4.mailboxPatch(b.id, { password: p }), "Password changed."); }}>password</button>
                   <button className="btn-ghost" onClick={() => { const v = window.prompt("Size limit in MB (0 = no limit)", String(b.quota_mb)); if (v !== null && v.trim() !== "") run(() => api4.mailboxPatch(b.id, { quota_mb: Number(v) }), "Size limit changed."); }}>size</button>
                   <button className="btn-ghost" onClick={() => run(() => api4.mailboxPatch(b.id, { status: b.status === "active" ? "suspended" : "active" }))}>{b.status === "active" ? "disable" : "enable"}</button>

@@ -39,7 +39,9 @@ CREATE TABLE IF NOT EXISTS domains (
 CREATE TABLE IF NOT EXISTS mailboxes (
 	address TEXT PRIMARY KEY, domain TEXT NOT NULL, owner_uid INTEGER NOT NULL,
 	uid INTEGER NOT NULL, gid INTEGER NOT NULL, home TEXT NOT NULL,
-	password TEXT NOT NULL, quota_rule TEXT NOT NULL, login INTEGER NOT NULL);`
+	password TEXT NOT NULL, quota_rule TEXT NOT NULL, login INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS webmail_logins (
+	address TEXT PRIMARY KEY, password TEXT NOT NULL, expires INTEGER NOT NULL);`
 
 func dkimFile(domain, selector string) string { return domain + "." + selector + ".key" }
 
@@ -129,6 +131,45 @@ func InitMailDB(path string) error {
 	return db.Close()
 }
 
+// ownedLogins maps each mailbox of an account to what its sign-in depends on.
+func ownedLogins(ctx context.Context, tx *sql.Tx, uid int64) (map[string]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT address, login || password FROM mailboxes WHERE owner_uid=?`, uid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var a, v string
+		if err := rows.Scan(&a, &v); err != nil {
+			return nil, err
+		}
+		out[a] = v
+	}
+	return out, rows.Err()
+}
+
+// endWebmailLogins drops the temporary webmail passwords of mailboxes that were added, removed,
+// suspended or given a new password.
+func endWebmailLogins(ctx context.Context, tx *sql.Tx, before, after map[string]string) error {
+	changed := map[string]bool{}
+	for a, v := range before {
+		changed[a] = after[a] != v
+	}
+	for a, v := range after {
+		changed[a] = before[a] != v
+	}
+	for a, c := range changed {
+		if !c {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM webmail_logins WHERE address=?`, a); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ownedDKIM returns the key files of the domains an account currently has.
 func ownedDKIM(ctx context.Context, tx *sql.Tx, uid int64) ([]string, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT name,selector FROM domains WHERE owner_uid=?`, uid)
@@ -186,6 +227,10 @@ func mailSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	before, err := ownedLogins(ctx, tx, a.Owner.UID)
+	if err != nil {
+		return nil, err
+	}
 	for _, q := range []string{`DELETE FROM mailboxes WHERE owner_uid=?`, `DELETE FROM domains WHERE owner_uid=?`} {
 		if _, err := tx.ExecContext(ctx, q, a.Owner.UID); err != nil {
 			return nil, err
@@ -221,6 +266,14 @@ func mailSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 				return nil, err
 			}
 		}
+	}
+
+	after, err := ownedLogins(ctx, tx, a.Owner.UID)
+	if err != nil {
+		return nil, err
+	}
+	if err := endWebmailLogins(ctx, tx, before, after); err != nil {
+		return nil, err
 	}
 
 	files := &txn.Tx{}
@@ -308,6 +361,13 @@ func (e *Env) removeAccountMail(ctx context.Context, uid int64) []string {
 	defer func() { _ = tx.Rollback() }()
 	keys, err := ownedDKIM(ctx, tx, uid)
 	if err != nil {
+		return []string{"mail: " + err.Error()}
+	}
+	boxes, err := ownedLogins(ctx, tx, uid)
+	if err != nil {
+		return []string{"mail: " + err.Error()}
+	}
+	if err := endWebmailLogins(ctx, tx, boxes, nil); err != nil {
 		return []string{"mail: " + err.Error()}
 	}
 	for _, q := range []string{`DELETE FROM mailboxes WHERE owner_uid=?`, `DELETE FROM domains WHERE owner_uid=?`} {
