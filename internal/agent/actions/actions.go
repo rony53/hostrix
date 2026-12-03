@@ -193,6 +193,9 @@ func Registry() map[string]Spec {
 		proto.ActMailStatus:   {mailStatus, "user"},
 		proto.ActMailInstall:  {mailInstallStart, "admin"},
 		proto.ActWebmailLogin: {webmailLogin, "user"},
+		// like mail.status: users only learn whether webmail became available
+		proto.ActWebmailStatus:  {webmailStatus, "user"},
+		proto.ActWebmailInstall: {webmailInstallStart, "admin"},
 
 		proto.ActPHPCatalog: {phpCatalog, "admin"},
 		proto.ActPHPInstall: {phpInstall, "admin"},

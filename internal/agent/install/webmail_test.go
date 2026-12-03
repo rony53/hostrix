@@ -277,3 +277,8 @@ func TestWebmailRejectedConfigIsRemoved(t *testing.T) {
 		}
 	}
 }
+
+func readFile(root, path string) (string, error) {
+	b, err := os.ReadFile(filepath.Join(root, path))
+	return string(b), err
+}

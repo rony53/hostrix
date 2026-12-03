@@ -47,6 +47,34 @@ Pin: release o=Ubuntu
 Pin-Priority: 990
 `
 
+// webmailStep is part of "install": webmail comes with e-mail, and "install --force" brings an
+// existing webmail up to date. A failure never stops the installation of the panel or e-mail.
+func (in *installer) webmailStep(ctx context.Context) error {
+	wanted := in.Mail && in.mailReady
+	_, err := os.Stat(in.path(webmailVhost))
+	if !wanted && !(in.Force && err == nil) {
+		return nil
+	}
+	if !mailspec.PanelInstallSupported(in.plat.ID, in.plat.VersionID) {
+		in.p("      webmail is supported on Ubuntu 24.04 only; it was not set up.")
+		return nil
+	}
+	err = nil
+	if wanted {
+		err = in.webmailPackages(ctx)
+	}
+	if err == nil {
+		err = in.webmailConfigure(ctx)
+	}
+	state, message := "done", ""
+	if err != nil {
+		state, message = "failed", err.Error()
+		in.p("      WARNING: webmail was not set up; e-mail works without it. Try again on the E-mail page.\n%v", err)
+	}
+	in.webmailReady = err == nil
+	return actions.WriteInstallState(in.path(actions.DefaultPaths().MailStateDir), actions.WebmailRecord, state, message)
+}
+
 // InstallWebmail adds webmail to a server whose mail server Hostrix set up. Mail keeps working
 // when it fails, and it can be run again.
 func InstallWebmail(ctx context.Context, o MailOptions) error {

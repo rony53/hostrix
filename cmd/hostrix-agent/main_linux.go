@@ -57,6 +57,8 @@ func main() {
 		err = phpInstallCmd(args)
 	case "mail-install": // started by the agent through systemd-run; never run by hand
 		err = mailInstallCmd(args)
+	case "webmail-install": // started by the agent through systemd-run; never run by hand
+		err = webmailInstallCmd(args)
 	case "version":
 		fmt.Println(version.String())
 	default:
@@ -251,7 +253,48 @@ func mailInstallCmd(args []string) error {
 		_ = actions.WriteInstallState(dir, actions.MailRecord, "failed", msg)
 		return err
 	}
-	return actions.WriteInstallState(dir, actions.MailRecord, "done", "")
+	if err := actions.WriteInstallState(dir, actions.MailRecord, "done", ""); err != nil {
+		return err
+	}
+	// webmail follows in its own unit, which waits for this one's lock; e-mail works without it
+	if err := actions.QueueWebmail(ctx, execx.OS{}, actions.DefaultPaths()); err != nil {
+		fmt.Fprintln(os.Stderr, "webmail was not started:", err)
+	}
+	return nil
+}
+
+func webmailInstallCmd(args []string) error {
+	fs := flag.NewFlagSet("webmail-install", flag.ExitOnError)
+	_ = fs.Parse(args)
+	if os.Geteuid() != 0 {
+		return fmt.Errorf("webmail-install is started by the agent only")
+	}
+	plat, err := platform.Detect()
+	if err != nil {
+		return err
+	}
+	unlock, err := lockInstalls()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	dir := actions.DefaultPaths().MailStateDir
+	if err := actions.WriteInstallState(dir, actions.WebmailRecord, "installing", ""); err != nil {
+		return err
+	}
+	sig, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	ctx, cancel := context.WithTimeout(sig, time.Hour)
+	defer cancel()
+	if err := install.InstallWebmail(ctx, install.MailOptions{Run: execx.OS{}, Plat: plat, Out: os.Stdout}); err != nil {
+		msg := err.Error()
+		if len(msg) > 1500 {
+			msg = "…" + msg[len(msg)-1500:]
+		}
+		_ = actions.WriteInstallState(dir, actions.WebmailRecord, "failed", msg)
+		return err
+	}
+	return actions.WriteInstallState(dir, actions.WebmailRecord, "done", "")
 }
 
 func installCmd(args []string) error {

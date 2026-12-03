@@ -1,7 +1,17 @@
 package proto
 
 // Roundcube webmail (Ubuntu 24.04).
-const ActWebmailLogin = "webmail.login"
+const (
+	ActWebmailLogin   = "webmail.login"
+	ActWebmailStatus  = "webmail.status"
+	ActWebmailInstall = "webmail.install"
+)
+
+type WebmailStatusResult struct {
+	Supported bool   `json:"supported"`
+	State     string `json:"state"` // "" | queued | installing | failed | done
+	Message   string `json:"message,omitempty"`
+}
 
 type WebmailLoginArgs struct {
 	Owner   Owner  `json:"owner"`
