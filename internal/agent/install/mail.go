@@ -204,6 +204,9 @@ protocol imap {
 plugin {
   quota = maildir:User quota
 }
+
+# webmail adds its own settings here
+!include_try /etc/dovecot/hostrix-webmail.conf
 `, host, mailTLSDir, mailGroup)
 }
 

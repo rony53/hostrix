@@ -45,6 +45,9 @@ type installer struct {
 	plat      platform.Info
 	pw        string // generated admin password (printed once)
 	host      string
+	// replaced by tests, which cannot look up or give files to system users
+	lookup func(string) ([2]int, error)
+	chown  func(path string, uid, gid int) error
 }
 
 func (o *Options) p(format string, a ...any) { fmt.Fprintf(o.Out, format+"\n", a...) }
