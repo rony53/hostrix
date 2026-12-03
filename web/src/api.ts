@@ -38,7 +38,7 @@ export interface FSEntry { name: string; type: "file" | "dir" | "link" | "other"
 export interface TrashItem { id: string; original: string; deleted: number; size: number; type: string }
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) { super(message); }
+  constructor(public status: number, public code: string, message: string, public adminPort?: string) { super(message); }
 }
 
 let csrf = "";
@@ -53,7 +53,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   const data = text ? JSON.parse(text) : {};
-  if (!res.ok) throw new ApiError(res.status, data.code ?? "error", data.detail || data.title || res.statusText);
+  if (!res.ok) throw new ApiError(res.status, data.code ?? "error", data.detail || data.title || res.statusText, data.admin_port);
   return data as T;
 }
 

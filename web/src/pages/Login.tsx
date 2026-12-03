@@ -39,16 +39,18 @@ export default function Login({ onLogin }: { onLogin: (u: User, csrf: string) =>
   const [caps, setCaps] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [adminUrl, setAdminUrl] = useState("");
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setAdminUrl("");
     try {
       const r = await api.login(username, password, needTotp ? totp : undefined);
       onLogin(r.user, r.csrf_token);
     } catch (err) {
       if (err instanceof ApiError && err.code === "totp_required") setNeedTotp(true);
       else setError(err instanceof Error ? err.message : "Sign-in failed");
+      if (err instanceof ApiError && err.adminPort) setAdminUrl(`https://${window.location.hostname}:${err.adminPort}/`);
     } finally { setBusy(false); }
   }
   const watchCaps = (e: KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState?.("CapsLock") ?? false);
@@ -93,7 +95,7 @@ export default function Login({ onLogin }: { onLogin: (u: User, csrf: string) =>
               <input id="t" className={`${field} font-mono tracking-widest`} inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e) => setTotp(e.target.value)} required autoFocus />
             </div>
           )}
-          {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">{error}</p>}
+          {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">{error}{adminUrl && <a className="mt-1.5 block font-semibold underline" href={adminUrl}>Open the administrator panel</a>}</p>}
           <button className="w-full rounded-lg bg-sky-700 px-4 py-3 text-base font-semibold text-white transition-colors hover:bg-sky-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-600/30 disabled:opacity-60" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
           </button>

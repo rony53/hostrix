@@ -1,6 +1,8 @@
 package api
 
 import (
+	"encoding/json"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -76,7 +78,7 @@ func (rt *router) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if rt.kind == KindUser && u.Role != "user" {
-		writeProblem(w, 403, "wrong_port", "Forbidden", "administrators and resellers must use the admin port", nil)
+		s.writeWrongPort(w)
 		return
 	}
 	if u.TOTPEnabled {
@@ -371,4 +373,14 @@ func jsonArray(v []string) string {
 	}
 	b.WriteByte(']')
 	return b.String()
+}
+
+// writeWrongPort answers a correct password on the wrong port, saying which port to use.
+func (s *Server) writeWrongPort(w http.ResponseWriter) {
+	_, port, _ := net.SplitHostPort(s.Cfg.API.AdminListen)
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusForbidden)
+	_ = json.NewEncoder(w).Encode(problem{Type: "urn:hostrix:error:wrong_port", Title: "Forbidden", Status: http.StatusForbidden,
+		Code: "wrong_port", Detail: "administrators and resellers must use the admin port", AdminPort: port})
 }
