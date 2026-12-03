@@ -120,6 +120,9 @@ func TestWebStackGivesEveryPHPVersionItsOwnIdleSocket(t *testing.T) {
 
 // one phpMyAdmin socket, so exactly one PHP-FPM version may own it, and it stays where it was
 func TestPhpMyAdminPoolLivesInOneVersion(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("installer files are owned by root")
+	}
 	root := t.TempDir()
 	in := &installer{Options: Options{Root: root}, plat: platform.Info{ID: "ubuntu", Family: "debian"}}
 	pool := func(v string) string { return filepath.Join(root, "etc/php", v, "fpm/pool.d/hostrix-pma.conf") }
