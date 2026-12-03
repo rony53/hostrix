@@ -40,6 +40,7 @@ type Server struct {
 	loginIP   *auth.Limiter
 	loginUser *auth.Limiter
 	php       phpCache
+	certMu    sync.Mutex // one request for the server's own certificate at a time
 	busy      sync.Map // accounts with a backup or restore in progress
 
 	deployMu  sync.Mutex
@@ -75,11 +76,11 @@ func (s *Server) Handler(kind string) http.Handler {
 
 // ListenAndServe runs both panel ports until ctx is cancelled.
 func (s *Server) ListenAndServe(ctx context.Context) error {
-	cert, err := tls.LoadX509KeyPair(s.Cfg.API.TLSCert, s.Cfg.API.TLSKey)
+	cert, err := certReloader(s.Cfg.API.TLSCert, s.Cfg.API.TLSKey)
 	if err != nil {
 		return err
 	}
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}
+	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: cert}
 	mk := func(addr, kind string) *http.Server {
 		return &http.Server{Addr: addr, Handler: s.Handler(kind), TLSConfig: tlsCfg,
 			ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second,

@@ -319,6 +319,7 @@ var systemActor = proto.Actor{UserID: 0, Username: "system", Role: "admin"}
 
 // RenewDue renews every auto-renewing Let's Encrypt certificate expiring within 30 days.
 func (s *Server) RenewDue(ctx context.Context) {
+	s.renewServerCert(ctx, &principal{User: &store.User{ID: 0, Username: systemActor.Username, Role: "admin", Status: "active"}})
 	cutoff := store.Format(time.Now().Add(30 * 24 * time.Hour))
 	due, err := s.Store.ListRenewable(ctx, cutoff)
 	if err != nil {

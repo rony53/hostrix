@@ -27,8 +27,8 @@ type serverNamesBody struct {
 	NS2      string `json:"ns2"`
 }
 
-// serverNamesAllowed admits an administrator who is signed in as themselves.
-func (rt *router) serverNamesAllowed(w http.ResponseWriter, r *http.Request, p *principal) bool {
+// serverAdmin admits an administrator who is signed in as themselves.
+func (rt *router) serverAdmin(w http.ResponseWriter, r *http.Request, p *principal) bool {
 	if !rt.can(w, r, p, auth.ServerManage, nil) {
 		return false
 	}
@@ -57,7 +57,7 @@ func (rt *router) writeServerNames(w http.ResponseWriter, r *http.Request, host 
 }
 
 func (rt *router) serverNamesGet(w http.ResponseWriter, r *http.Request, p *principal) {
-	if !rt.serverNamesAllowed(w, r, p) {
+	if !rt.serverAdmin(w, r, p) {
 		return
 	}
 	host, err := rt.systemHostname(r.Context(), p)
@@ -77,7 +77,7 @@ func nameserver(v string) (string, error) {
 }
 
 func (rt *router) serverNamesPut(w http.ResponseWriter, r *http.Request, p *principal) {
-	if !rt.serverNamesAllowed(w, r, p) {
+	if !rt.serverAdmin(w, r, p) {
 		return
 	}
 	s, ctx := rt.s, r.Context()

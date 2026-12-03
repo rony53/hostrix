@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -33,6 +34,8 @@ type fakeAgent struct {
 	mail          proto.MailStatusResult
 	webmail       proto.WebmailStatusResult
 	hostname      string // returned by server.hostname.get
+	mailHost      string // returned by server.cert.info
+	panelCert     string // where server.cert.install puts the certificate
 }
 
 func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, out any) error {
@@ -42,6 +45,9 @@ func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, 
 	f.calls = append(f.calls, action+" "+string(b))
 	if f.failOn == action {
 		return &proto.Error{Code: proto.CodeInternal, Message: "action failed", Detail: "useradd: boom"}
+	}
+	if a, ok := args.(proto.ServerCertArgs); ok && f.panelCert != "" {
+		_ = os.WriteFile(f.panelCert, []byte(a.CertPEM), 0o600)
 	}
 	if a, ok := args.(proto.Hostname); ok && action == proto.ActHostnameSet {
 		f.hostname = a.Name
@@ -76,6 +82,8 @@ func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, 
 			o.Versions = []string{"8.3", "8.2"}
 		}
 		o.Default = o.Versions[0]
+	case *proto.ServerCertInfo:
+		o.MailHost = f.mailHost
 	case *proto.Hostname:
 		o.Name = f.hostname
 	case *proto.MailStatusResult:
