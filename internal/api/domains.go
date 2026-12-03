@@ -116,12 +116,15 @@ func (s *Server) poolChildren(ctx context.Context, o *store.User) int {
 	return 5
 }
 
-type specOpts struct{ dropPools []string }
+type specOpts struct {
+	dropPools   []string
+	previewPage bool // first apply of a new domain
+}
 
 // webSpec assembles the complete desired state of d's vhost from the database.
 func (s *Server) webSpec(ctx context.Context, d *store.Domain, o *store.User, opts specOpts) (*proto.DomainSpec, error) {
 	spec := &proto.DomainSpec{Owner: owner(o), Name: d.Name, DocRoot: d.DocRoot, WWWMode: d.WWWMode,
-		IncludeWWW: d.Type == "primary" || d.Type == "addon", Suspended: o.Status != "active", DropPools: opts.dropPools}
+		IncludeWWW: d.Type == "primary" || d.Type == "addon", Suspended: o.Status != "active", DropPools: opts.dropPools, PreviewPage: opts.previewPage}
 	if spec.WWWMode == "" {
 		spec.WWWMode = "none"
 	}
@@ -438,7 +441,7 @@ func (rt *router) domainCreate(w http.ResponseWriter, r *http.Request, p *princi
 		s.fail(w, r, err, false)
 		return
 	}
-	if err := s.syncDomain(ctx, p, created, o, specOpts{}); err != nil {
+	if err := s.syncDomain(ctx, p, created, o, specOpts{previewPage: created.Type != "alias"}); err != nil {
 		_ = s.Store.DeleteDomain(ctx, created.ID)
 		if parent != nil && created.Type == "alias" {
 			_ = s.syncDomain(ctx, p, parent, o, specOpts{}) // restore the parent's previous state
