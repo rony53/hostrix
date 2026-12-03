@@ -450,10 +450,22 @@ func (rt *router) settingsPut(w http.ResponseWriter, r *http.Request, p *princip
 			return
 		}
 	}
+	// the values every zone is built from: when one changes, the zones are published again
+	republish := false
+	for _, k := range []string{"dns.ns1", "dns.ns2", "dns.ip", "dns.ip6"} {
+		v, sent := req.Settings[k]
+		republish = republish || (sent && v != rt.s.Store.GetSetting(r.Context(), k, ""))
+	}
 	for k, v := range req.Settings {
 		if err := rt.s.Store.SetSetting(r.Context(), k, v); err != nil {
 			rt.s.fail(w, r, err, false)
 			return
+		}
+	}
+	if republish && rt.s.dnsEnabled(r.Context()) {
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(150 * time.Second))
+		for _, warning := range rt.s.publishServerNames(r.Context(), p) {
+			rt.s.Log.Warn("DNS settings saved", "detail", warning)
 		}
 	}
 	rt.s.auditLog(r, p, "server.settings", "settings", "", "success", map[string]any{"keys": len(req.Settings)})

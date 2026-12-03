@@ -145,6 +145,7 @@ func (s *Server) createZoneFor(ctx context.Context, p *principal, d *store.Domai
 			return err
 		}
 	}
+	s.addNewZoneNames(ctx, z, c)
 	return s.syncZone(ctx, p, z, o)
 }
 
@@ -558,32 +559,7 @@ func (s *Server) applyCluster(ctx context.Context, p *principal) []string {
 	if err := s.Agent.Call(ctx, proto.ActDNSCluster, p.actor(), proto.DNSClusterArgs{Secondaries: ips}, nil); err != nil {
 		return []string{"cluster configuration failed: " + err.Error()}
 	}
-	var warnings []string
-	rows, err := s.Store.DB.QueryContext(ctx, `SELECT z.id FROM dns_zones z`)
-	if err != nil {
-		return []string{err.Error()}
-	}
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		_ = rows.Scan(&id)
-		ids = append(ids, id)
-	}
-	rows.Close()
-	for _, id := range ids {
-		z, err := s.Store.GetZone(ctx, id)
-		if err != nil {
-			continue
-		}
-		o, err := s.Store.GetUser(ctx, z.UserID)
-		if err != nil || o.UID == nil {
-			continue
-		}
-		if err := s.syncZone(ctx, p, z, o); err != nil {
-			warnings = append(warnings, z.Name+": "+err.Error())
-		}
-	}
-	return warnings
+	return s.resyncZones(ctx, p)
 }
 
 func (rt *router) clusterAdd(w http.ResponseWriter, r *http.Request, p *principal) {

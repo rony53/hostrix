@@ -304,6 +304,24 @@ func (s *Store) ListZones(ctx context.Context, userID int64) ([]*DNSZone, error)
 	return out, rows.Err()
 }
 
+// ListAllZones returns the zones of every account.
+func (s *Store) ListAllZones(ctx context.Context) ([]*DNSZone, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+zoneCols+` FROM dns_zones z JOIN domains d ON d.id=z.domain_id ORDER BY z.name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*DNSZone
+	for rows.Next() {
+		z, err := scanZone(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, z)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) DeleteZone(ctx context.Context, id int64) error {
 	return s.deleteRow(ctx, `DELETE FROM dns_zones WHERE id=?`, id)
 }
