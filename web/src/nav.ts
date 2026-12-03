@@ -3,7 +3,7 @@
 import { User } from "./api";
 import { IconName, Tone } from "./components/Icon";
 
-export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "phpversions" | "update" | "status" | "accounts" | "packages" | "domains" | "files" | "databases" | "dns" | "access" | "mail" | "security";
+export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "phpversions" | "servernames" | "update" | "status" | "accounts" | "packages" | "domains" | "files" | "databases" | "dns" | "access" | "mail" | "security";
 
 export type DomainTab = "settings" | "ssl" | "redirects" | "php" | "errors" | "protect";
 // What the Domains page should open on when it is reached from a tile.
@@ -12,7 +12,7 @@ export interface Tile { label: string; page: Page; icon: IconName; tone?: Tone; 
 export interface Section { title: string; tiles: Tile[] }
 
 export const pageTitles: Record<Page, string> = {
-  dashboard: "Dashboard", apps: "Node.js Apps", git: "Git Deploy", backups: "Backups", cron: "Cron Jobs", php: "PHP INI Settings", phpversions: "PHP Versions", update: "Update Hostrix", status: "Server status", accounts: "Accounts", packages: "Packages", domains: "Domains",
+  dashboard: "Dashboard", apps: "Node.js Apps", git: "Git Deploy", backups: "Backups", cron: "Cron Jobs", php: "PHP INI Settings", phpversions: "PHP Versions", servernames: "Server Name and Nameservers", update: "Update Hostrix", status: "Server status", accounts: "Accounts", packages: "Packages", domains: "Domains",
   files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", mail: "E-mail", security: "Password and Security",
 };
 
@@ -83,6 +83,7 @@ export function sectionsFor(role: User["role"]): Section[] {
     { label: "System Services", page: "status", icon: "server", words: "restart nginx mariadb" },
     { label: "PHP Versions", page: "phpversions", icon: "php", tone: "purple", words: "install version 7.4 8.4 composer laravel" },
     { label: "Server PHP Settings", page: "php", icon: "php", tone: "purple", words: "ini upload memory limit" },
+    { label: "Server Name & Nameservers", page: "servernames", icon: "dns", words: "hostname ns1 ns2 nameserver dns" },
     { label: "Update Hostrix", page: "update", icon: "upload", tone: "green", words: "upgrade version release github" },
   ] });
   out.push({ title: "My Security", tiles: [

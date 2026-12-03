@@ -83,7 +83,26 @@ source. NodeSource's `nodejs` already includes `npm`: do not also install Ubuntu
 The installer prints the `admin` password **once**. Save it.
 
 DNS hosting is enabled automatically with the server's IPv4 address and placeholder nameservers (`ns1.<hostname>`),
-so every domain you add gets a DNS zone. Replace the placeholders under **DNS Records → DNS server settings**, or install with `--no-dns` to leave it off.
+so every domain you add gets a DNS zone. Replace the placeholders under **Server Manager → Server Name & Nameservers**, or install with `--no-dns` to leave it off.
+
+### Server name and nameservers
+
+On **Server Manager → Server Name & Nameservers** an administrator sets the server host name, `ns1` and `ns2`. **Save**:
+
+- changes the system host name (certificates and mail settings are not changed),
+- publishes every DNS zone again with the new nameservers,
+- adds address records for the three names when their domain is hosted on this panel. Records you made yourself are left alone and listed as a warning.
+
+You still have to do this outside the panel:
+
+1. At your domain registrar, register `ns1` and `ns2` (glue records, or "child nameservers") with the server's IP address.
+2. At the registrar of each domain, set its nameservers to `ns1` and `ns2`.
+3. At your server provider, set reverse DNS (PTR) for the IP to the server host name.
+4. Allow port 53 (TCP and UDP) in your firewall.
+
+DNS changes can take up to a day or two to be seen everywhere. If both nameservers are this one server, DNS stops when it stops; add a secondary server for real redundancy.
+
+On a panel installed before this feature, the screen arrives with the normal panel update.
 
 If the build is `Killed`, the server ran out of memory:
 
