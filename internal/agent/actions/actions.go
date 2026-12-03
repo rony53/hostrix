@@ -81,6 +81,7 @@ type Env struct {
 	Locks   *txn.Locks
 	Journal *txn.Journal
 	Chown   func(path string, uid, gid int) error
+	FChown  func(f *os.File, uid, gid int) error // chown by handle, for files in tenant-writable folders
 	Helper  HelperFunc
 	SQL     SQLClient
 	HTTP    HTTPDoer // PowerDNS API client (fake in tests)
@@ -94,7 +95,7 @@ type Env struct {
 
 // NewEnv builds a production Env.
 func NewEnv(plat platform.Info, journal *txn.Journal) *Env {
-	return &Env{Run: execx.OS{}, Paths: DefaultPaths(), Plat: plat, Locks: &txn.Locks{}, Journal: journal, Chown: os.Chown,
+	return &Env{Run: execx.OS{}, Paths: DefaultPaths(), Plat: plat, Locks: &txn.Locks{}, Journal: journal, Chown: os.Chown, FChown: (*os.File).Chown,
 		SQL: &mdb.Client{}, HTTP: &http.Client{Timeout: 30 * time.Second},
 		Signers: selfupdate.Signers(), Download: &http.Client{Timeout: 100 * time.Second,
 			CheckRedirect: func(r *http.Request, via []*http.Request) error {

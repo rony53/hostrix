@@ -33,7 +33,8 @@ func start(t *testing.T, allowSelf bool) (sock string, key []byte, journal strin
 	key = []byte("0123456789abcdef0123456789abcdef")
 	env := &actions.Env{Run: okRunner{"active\n"}, Paths: actions.Paths{HomeBase: dir, SystemdDir: dir},
 		Plat: platform.Info{ID: "ubuntu", Family: "debian"}, Locks: &txn.Locks{}, Journal: txn.NewJournal(journal),
-		Chown: func(string, int, int) error { return nil }}
+		Chown:  func(string, int, int) error { return nil },
+		FChown: func(*os.File, int, int) error { return nil }}
 	allowed := map[uint32]bool{}
 	if allowSelf {
 		allowed[uint32(os.Getuid())] = true

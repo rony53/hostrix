@@ -91,7 +91,8 @@ func testEnv(t *testing.T) (*Env, *fakeRunner) {
 	_ = os.MkdirAll(sd, 0o755)
 	f := newFake(home)
 	return &Env{Run: f, Paths: Paths{HomeBase: home, SystemdDir: sd}, Plat: platform.Info{ID: "ubuntu", Family: "debian"},
-		Locks: &txn.Locks{}, Chown: func(string, int, int) error { return nil }}, f
+		Locks: &txn.Locks{}, Chown: func(string, int, int) error { return nil },
+		FChown: func(*os.File, int, int) error { return nil }}, f
 }
 
 func raw(t *testing.T, v any) json.RawMessage {

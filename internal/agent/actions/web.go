@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -214,6 +215,11 @@ func domainApply(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 	if !insideHome(home, docroot) {
 		return nil, fmt.Errorf("%w: docroot must stay inside the home directory", validate.ErrInvalid)
 	}
+	if created && s.PreviewPage {
+		if err := e.writePreview(home, &s); err != nil {
+			return nil, fmt.Errorf("preview page: %w", err)
+		}
+	}
 	if !s.Suspended {
 		if err := e.grantWebAccess(ctx, s.Owner, s.DocRoot, created); err != nil {
 			return nil, err
@@ -328,6 +334,41 @@ func domainApply(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 		}
 	}
 	return proto.ActionResult{}, nil
+}
+
+// writePreview puts the placeholder page into a new document root. The path is resolved inside the
+// home (the tenant owns it and could swap in a symlink) and an existing file is never touched.
+func (e *Env) writePreview(home string, s *proto.DomainSpec) (err error) {
+	page, err := web.RenderPreview(s.Name)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	name := path.Join(s.DocRoot, "index.html")
+	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() {
+		err = errors.Join(err, f.Close())
+		if err != nil {
+			_ = root.Remove(name) // no half-written page
+		}
+	}()
+	if _, err := f.WriteString(page); err != nil {
+		return err
+	}
+	if err := f.Chmod(0o644); err != nil { // the agent's umask would leave 0600
+		return err
+	}
+	return e.FChown(f, int(s.Owner.UID), int(s.Owner.GID))
 }
 
 // insideHome reports whether p, after resolving every symlink, lies inside home (also resolved).
