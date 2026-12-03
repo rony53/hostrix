@@ -33,6 +33,8 @@ Each website lives in:
 /home/<username>/domains/<domain>/public_html
 ```
 
+A new primary, addon or subdomain starts with a preview page (`index.html`) in that folder. Upload your own files to replace it.
+
 ## Requirements
 
 - Ubuntu 24.04, x86_64, **fresh install** (Hostrix reconfigures Nginx, PHP, MariaDB, DNS, FTP and SSH)

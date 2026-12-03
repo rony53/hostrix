@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -476,5 +477,91 @@ func TestFSExecConcurrencyLimit(t *testing.T) {
 		if err := <-done; err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+func TestDomainApplyWritesPreviewPage(t *testing.T) {
+	w := newWebEnv(t)
+	w.addAccount("alice", 10000)
+	s := spec("example.com", 10000, "alice")
+	s.PreviewPage = true
+	if _, err := w.apply(t, admin, s); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(w.home("alice"), "public_html/index.html")
+	if !strings.Contains(read(t, p), "Mahbub Hasan") {
+		t.Error("preview page content missing")
+	}
+	if st, _ := os.Stat(p); st.Mode().Perm() != 0o644 {
+		t.Errorf("mode %v", st.Mode().Perm())
+	}
+	_ = os.WriteFile(p, []byte("mine"), 0o644)
+	if _, err := w.apply(t, admin, s); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, p) != "mine" {
+		t.Error("re-apply overwrote the user's file")
+	}
+}
+
+func TestDomainApplyNoPreviewPage(t *testing.T) {
+	w := newWebEnv(t)
+	w.addAccount("alice", 10000)
+	// flag off, new folder
+	if _, err := w.apply(t, admin, spec("example.com", 10000, "alice")); err != nil {
+		t.Fatal(err)
+	}
+	// flag on, folder already there
+	_ = os.MkdirAll(filepath.Join(w.home("alice"), "old"), 0o755)
+	s := spec("other.com", 10000, "alice")
+	s.DocRoot, s.PreviewPage = "old", true
+	if _, err := w.apply(t, admin, s); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"public_html", "old"} {
+		if _, err := os.Stat(filepath.Join(w.home("alice"), d, "index.html")); !os.IsNotExist(err) {
+			t.Errorf("%s: unexpected index.html (%v)", d, err)
+		}
+	}
+}
+
+// the agent runs with UMask=0077
+func TestDomainApplyPreviewPageModeIgnoresUmask(t *testing.T) {
+	old := syscall.Umask(0o077)
+	defer syscall.Umask(old)
+	w := newWebEnv(t)
+	w.addAccount("alice", 10000)
+	s := spec("example.com", 10000, "alice")
+	s.PreviewPage = true
+	var chowned []int
+	w.FChown = func(_ *os.File, uid, gid int) error { chowned = []int{uid, gid}; return nil }
+	if _, err := w.apply(t, admin, s); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(filepath.Join(w.home("alice"), "public_html/index.html"))
+	if err != nil || st.Mode().Perm() != 0o644 {
+		t.Fatalf("stat: %v %v", st, err)
+	}
+	if len(chowned) != 2 || chowned[0] != 10000 || chowned[1] != 10000 {
+		t.Errorf("owner: %v", chowned)
+	}
+}
+
+// a full disk quota must not stop the domain from being added
+func TestDomainApplyPreviewPageFailureIsAWarning(t *testing.T) {
+	w := newWebEnv(t)
+	w.addAccount("alice", 10000)
+	w.FChown = func(*os.File, int, int) error { return syscall.EDQUOT }
+	s := spec("example.com", 10000, "alice")
+	s.PreviewPage = true
+	res, err := w.apply(t, admin, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := res.(proto.ActionResult); !ok || len(r.Warnings) != 1 {
+		t.Errorf("result: %+v", res)
+	}
+	if _, err := os.Stat(filepath.Join(w.home("alice"), "public_html/index.html")); !os.IsNotExist(err) {
+		t.Errorf("partial page left behind: %v", err)
 	}
 }

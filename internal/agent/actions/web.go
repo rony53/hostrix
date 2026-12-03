@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -204,15 +205,18 @@ func domainApply(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 	created := false
 	if _, err := os.Stat(docroot); os.IsNotExist(err) {
 		created = true
-		if err := os.MkdirAll(docroot, 0o755); err != nil {
+		if err := e.mkdirOwned(home, s.DocRoot, 0o755, int(s.Owner.UID), int(s.Owner.GID), false); err != nil {
 			return nil, err
-		}
-		for p := docroot; p != home && strings.HasPrefix(p, home+"/"); p = filepath.Dir(p) {
-			_ = e.Chown(p, int(s.Owner.UID), int(s.Owner.GID))
 		}
 	}
 	if !insideHome(home, docroot) {
 		return nil, fmt.Errorf("%w: docroot must stay inside the home directory", validate.ErrInvalid)
+	}
+	var warnings []string
+	if created && s.PreviewPage {
+		if err := e.writePreview(home, &s); err != nil { // cosmetic: never a reason to refuse the domain
+			warnings = append(warnings, "preview page could not be written: "+err.Error())
+		}
 	}
 	if !s.Suspended {
 		if err := e.grantWebAccess(ctx, s.Owner, s.DocRoot, created); err != nil {
@@ -327,7 +331,42 @@ func domainApply(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 			_ = os.Remove(wenv.HtpasswdPath(s.Name, i))
 		}
 	}
-	return proto.ActionResult{}, nil
+	return proto.ActionResult{Warnings: warnings}, nil
+}
+
+// writePreview puts the placeholder page into a new document root. The path is resolved inside the
+// home (the tenant owns it and could swap in a symlink) and an existing file is never touched.
+func (e *Env) writePreview(home string, s *proto.DomainSpec) (err error) {
+	page, err := web.RenderPreview(s.Name)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	name := path.Join(s.DocRoot, "index.html")
+	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() {
+		err = errors.Join(err, f.Close())
+		if err != nil {
+			_ = root.Remove(name) // no half-written page
+		}
+	}()
+	if _, err := f.WriteString(page); err != nil {
+		return err
+	}
+	if err := f.Chmod(0o644); err != nil { // the agent's umask would leave 0600
+		return err
+	}
+	return e.FChown(f, int(s.Owner.UID), int(s.Owner.GID))
 }
 
 // insideHome reports whether p, after resolving every symlink, lies inside home (also resolved).

@@ -567,3 +567,36 @@ func TestPHPVersionsEndpoint(t *testing.T) {
 		t.Error("editable settings missing")
 	}
 }
+
+func TestDomainCreateAsksForPreviewPage(t *testing.T) {
+	w := newWebFix(t)
+	r := w.createDomain(map[string]any{"name": "example.com", "type": "primary"}, w.sc, "")
+	if r.Code != 201 {
+		t.Fatalf("create: %d %s", r.Code, r.Body.String())
+	}
+	if !w.agent.specs[0].PreviewPage {
+		t.Error("new domain did not ask for a preview page")
+	}
+	n := len(w.agent.specs)
+	id := domID(r)
+	if r := w.req(w.admin, "PATCH", "/api/v1/domains/"+idStr(id), map[string]any{"docroot": "elsewhere"}, w.sc, nil); r.Code != 200 {
+		t.Fatalf("patch: %d", r.Code)
+	}
+	if r := w.createDomain(map[string]any{"name": "alias.com", "type": "alias", "parent_id": id}, w.sc, ""); r.Code != 201 {
+		t.Fatalf("alias: %d %s", r.Code, r.Body.String())
+	}
+	for _, s := range w.agent.specs[n:] {
+		if s.PreviewPage {
+			t.Errorf("unexpected preview page request: %+v", s)
+		}
+	}
+}
+
+func TestDomainCreateReportsPreviewWarning(t *testing.T) {
+	w := newWebFix(t)
+	w.agent.applyWarnings = []string{"preview page could not be written"}
+	r := w.createDomain(map[string]any{"name": "example.com", "type": "primary"}, w.sc, "")
+	if r.Code != 201 || !strings.Contains(r.Body.String(), "preview page could not be written") {
+		t.Errorf("create: %d %s", r.Code, r.Body.String())
+	}
+}

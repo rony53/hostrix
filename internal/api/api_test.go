@@ -22,12 +22,13 @@ import (
 )
 
 type fakeAgent struct {
-	mu     sync.Mutex
-	calls  []string
-	failOn string
-	specs  []proto.DomainSpec  // every domain.apply, in order
-	zones  []proto.DNSZoneSpec // every dns.zone.apply
-	fsFn   func(a proto.FSArgs) (*proto.FSResponse, error)
+	mu            sync.Mutex
+	calls         []string
+	failOn        string
+	applyWarnings []string            // returned by domain.apply
+	specs         []proto.DomainSpec  // every domain.apply, in order
+	zones         []proto.DNSZoneSpec // every dns.zone.apply
+	fsFn          func(a proto.FSArgs) (*proto.FSResponse, error)
 }
 
 func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, out any) error {
@@ -39,6 +40,10 @@ func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, 
 		return &proto.Error{Code: proto.CodeInternal, Message: "action failed", Detail: "useradd: boom"}
 	}
 	switch o := out.(type) {
+	case *proto.ActionResult:
+		if action == proto.ActDomainApply {
+			o.Warnings = f.applyWarnings
+		}
 	case *proto.ServiceStatusResult:
 		o.Services = []proto.ServiceState{{Name: "nginx", Unit: "nginx.service", Active: "active"}}
 	case *proto.DBStatsResult:

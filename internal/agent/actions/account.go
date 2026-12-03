@@ -142,11 +142,7 @@ func accountCreate(ctx context.Context, e *Env, raw json.RawMessage) (any, error
 		return fail(err)
 	}
 	for _, d := range accountDirs {
-		p := filepath.Join(home, d)
-		if err := os.MkdirAll(p, 0o700); err != nil {
-			return fail(err)
-		}
-		if err := e.Chown(p, int(a.UID), int(a.GID)); err != nil {
+		if err := e.mkdirOwned(home, d, 0o700, int(a.UID), int(a.GID), true); err != nil {
 			return fail(err)
 		}
 	}
