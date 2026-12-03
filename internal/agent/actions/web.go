@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"regexp"
 	"sort"
 	"strconv"
@@ -607,7 +608,11 @@ func certRemove(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 }
 
 func phpVersions(ctx context.Context, e *Env, _ json.RawMessage) (any, error) {
-	vs := e.Plat.PHPVersions(e.Paths.Root)
+	// a version the panel is still installing (or failed to set up) is not ready for domains
+	vs := slices.DeleteFunc(e.Plat.PHPVersions(e.Paths.Root), func(v string) bool {
+		_, err := os.Stat(phpStatePath(e.Paths.PHPStateDir, v))
+		return err == nil
+	})
 	res := proto.PHPVersionsResult{Versions: vs}
 	if len(vs) > 0 {
 		res.Default = vs[0]

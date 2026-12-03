@@ -117,3 +117,23 @@ func TestWebStackGivesEveryPHPVersionItsOwnIdleSocket(t *testing.T) {
 		}
 	}
 }
+
+// one phpMyAdmin socket, so exactly one PHP-FPM version may own it, and it stays where it was
+func TestPhpMyAdminPoolLivesInOneVersion(t *testing.T) {
+	root := t.TempDir()
+	in := &installer{Options: Options{Root: root}, plat: platform.Info{ID: "ubuntu", Family: "debian"}}
+	pool := func(v string) string { return filepath.Join(root, "etc/php", v, "fpm/pool.d/hostrix-pma.conf") }
+	for _, v := range []string{"8.5", "8.3"} {
+		_ = os.MkdirAll(filepath.Dir(pool(v)), 0o755)
+	}
+	_ = os.WriteFile(pool("8.3"), []byte("old"), 0o644)
+	if err := in.pmaPools([]string{"8.5", "8.3"}, "www-data"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(pool("8.5")); !os.IsNotExist(err) {
+		t.Error("pool added to a second version")
+	}
+	if b, _ := os.ReadFile(pool("8.3")); !strings.Contains(string(b), "[hostrix-pma]") {
+		t.Errorf("pool not refreshed: %s", b)
+	}
+}

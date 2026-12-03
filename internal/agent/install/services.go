@@ -249,10 +249,8 @@ $cfg['ShowPhpInfo'] = false;
 		return fmt.Errorf("no PHP-FPM found for phpMyAdmin")
 	}
 	web := in.plat.WebUser
-	for _, v := range vers {
-		if err := in.write(filepath.Join(in.plat.PHPPoolDir(v), "hostrix-pma.conf"), fmt.Sprintf(pmaPool, web), 0o644, 0, 0); err != nil {
-			return err
-		}
+	if err := in.pmaPools(vers, web); err != nil {
+		return err
 	}
 	if err := in.write("/etc/nginx/hostrix.d/00-phpmyadmin.conf",
 		fmt.Sprintf(pmaVhost, pmaPort, in.cfg.API.TLSCert, in.cfg.API.TLSKey), 0o644, 0, 0); err != nil {
@@ -270,6 +268,28 @@ $cfg['ShowPhpInfo'] = false;
 		return err
 	}
 	return in.run(ctx, "systemctl", "reload-or-restart", "nginx.service")
+}
+
+// pmaPools puts the phpMyAdmin pool into exactly one PHP version (it has one socket): the one that
+// has it already, otherwise the newest.
+func (in *installer) pmaPools(vers []string, webUser string) error {
+	file := func(v string) string { return filepath.Join(in.plat.PHPPoolDir(v), "hostrix-pma.conf") }
+	keep := vers[0]
+	for _, v := range vers {
+		if _, err := os.Stat(in.path(file(v))); err == nil {
+			keep = v
+			break
+		}
+	}
+	for _, v := range vers {
+		if v == keep {
+			continue
+		}
+		if err := os.Remove(in.path(file(v))); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return in.write(file(keep), fmt.Sprintf(pmaPool, webUser), 0o644, 0, 0)
 }
 
 // ---- PowerDNS ----

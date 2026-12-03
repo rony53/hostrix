@@ -29,6 +29,7 @@ type fakeAgent struct {
 	specs         []proto.DomainSpec  // every domain.apply, in order
 	zones         []proto.DNSZoneSpec // every dns.zone.apply
 	fsFn          func(a proto.FSArgs) (*proto.FSResponse, error)
+	phpInstalled  []string // nil = 8.3 and 8.2; the newest is the agent's default
 }
 
 func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, out any) error {
@@ -64,7 +65,13 @@ func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, 
 			o.DS = []string{"12345 13 2 ABCDEF"}
 		}
 	case *proto.PHPVersionsResult:
-		o.Versions, o.Default = []string{"8.3", "8.2"}, "8.3"
+		o.Versions = f.phpInstalled
+		if o.Versions == nil {
+			o.Versions = []string{"8.3", "8.2"}
+		}
+		o.Default = o.Versions[0]
+	case *proto.PHPCatalogResult:
+		o.Supported, o.Items = true, []proto.PHPItem{{Version: "8.5"}}
 	case *proto.FSResponse:
 		if a, ok := args.(proto.FSArgs); ok && f.fsFn != nil {
 			resp, err := f.fsFn(a)

@@ -85,14 +85,18 @@ type phpCache struct {
 func (s *Server) phpVersions(ctx context.Context, p *principal) (proto.PHPVersionsResult, error) {
 	s.php.mu.Lock()
 	defer s.php.mu.Unlock()
-	if time.Since(s.php.at) < 30*time.Second {
-		return s.php.vals, nil
+	if time.Since(s.php.at) >= 30*time.Second {
+		var res proto.PHPVersionsResult
+		if err := s.Agent.Call(ctx, proto.ActPHPVersions, p.actor(), struct{}{}, &res); err != nil {
+			return res, err
+		}
+		s.php.at, s.php.vals = time.Now(), res
 	}
-	var res proto.PHPVersionsResult
-	if err := s.Agent.Call(ctx, proto.ActPHPVersions, p.actor(), struct{}{}, &res); err != nil {
-		return res, err
+	res := s.php.vals
+	// the administrator's choice wins while that version is installed
+	if d := s.Store.GetSetting(ctx, settingPHPDefault, ""); contains(res.Versions, d) {
+		res.Default = d
 	}
-	s.php.at, s.php.vals = time.Now(), res
 	return res, nil
 }
 

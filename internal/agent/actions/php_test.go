@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/hostrix/hostrix/internal/agent/execx"
@@ -83,4 +84,23 @@ func (s stoppedUnits) Run(ctx context.Context, c execx.Cmd) (execx.Result, error
 		return execx.Result{Code: 3, Stdout: "inactive\n"}, nil
 	}
 	return s.f.Run(ctx, c)
+}
+
+// a version is offered to domains only once its installation has finished
+func TestUnfinishedPHPVersionIsNotOffered(t *testing.T) {
+	w := phpEnv(t)
+	offered := func() []string {
+		out, err := phpVersions(context.Background(), w.Env, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.(proto.PHPVersionsResult).Versions
+	}
+	if !slices.Contains(offered(), "8.3") {
+		t.Fatalf("offered: %v", offered())
+	}
+	_ = WritePHPState(w.Paths.PHPStateDir, "8.3", "failed", "boom")
+	if slices.Contains(offered(), "8.3") {
+		t.Errorf("half-installed version offered: %v", offered())
+	}
 }

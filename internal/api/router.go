@@ -223,6 +223,9 @@ func (rt *router) routes() {
 	m.HandleFunc("DELETE /api/v1/mail/mailboxes/{id}", rt.authed(rt.mailboxDelete, routeOpts{}))
 
 	// server administration
+	m.HandleFunc("GET /api/v1/server/php", rt.authed(rt.serverPHP, routeOpts{cookieOnly: true}))
+	m.HandleFunc("POST /api/v1/server/php/install", rt.authed(rt.serverPHPInstall, routeOpts{cookieOnly: true}))
+	m.HandleFunc("PUT /api/v1/server/php/default", rt.authed(rt.serverPHPDefault, routeOpts{cookieOnly: true}))
 	m.HandleFunc("GET /api/v1/server/update", rt.authed(rt.updateCheck, routeOpts{cookieOnly: true}))
 	m.HandleFunc("POST /api/v1/server/update", rt.authed(rt.updateApply, routeOpts{cookieOnly: true}))
 	m.HandleFunc("GET /api/v1/server/settings", rt.authed(rt.settingsGet, routeOpts{}))
