@@ -55,7 +55,7 @@ type Paths struct {
 	DKIMDir string // /var/lib/hostrix-mail/dkim: signing keys read by rspamd
 
 	// Self-update
-	PHPStateDir string // /var/lib/hostrix/php: progress of PHP version installs
+	PHPStateDir string // /var/lib/hostrix-php (root only, outside the API user's directory): PHP install progress
 
 	UpdateURL string // releases page of the project repository
 	UpdateDir string // /var/lib/hostrix/updates (root only)
@@ -74,7 +74,7 @@ func DefaultPaths() Paths {
 		SSHKeysDir: "/etc/ssh/hostrix-keys", SFTPRoot: "/srv/hostrix-sftp",
 		CronDir: "/var/lib/hostrix-cron", AppDir: "/var/lib/hostrix-apps", GitDir: "/var/lib/hostrix-git",
 		MailDB: "/var/lib/hostrix-mail/mail.db", DKIMDir: "/var/lib/hostrix-mail/dkim",
-		PHPStateDir: "/var/lib/hostrix/php", UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
+		PHPStateDir: "/var/lib/hostrix-php", UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
 }
 
 // HelperFunc runs a file-manager request as the tenant uid and returns the helper's stdout.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -138,5 +139,75 @@ func TestPhpMyAdminPoolLivesInOneVersion(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(pool("8.3")); !strings.Contains(string(b), "[hostrix-pma]") {
 		t.Errorf("pool not refreshed: %s", b)
+	}
+}
+
+func (f *phpFake) pos(s string) int {
+	for i, c := range f.calls {
+		if strings.Contains(c, s) {
+			return i
+		}
+	}
+	return -1
+}
+
+// an installation killed in the middle of apt leaves dpkg unfinished; retrying must repair that
+func TestInstallPHPFinishesInterruptedPackagesFirst(t *testing.T) {
+	f := &phpFake{root: t.TempDir()}
+	if err := runPHP(t, f, "8.4"); err != nil {
+		t.Fatal(err)
+	}
+	if p := f.pos("dpkg --force-confold --configure -a"); p < 0 || p > f.pos("apt-get") {
+		t.Errorf("calls: %v", f.calls)
+	}
+}
+
+// with the extra repository present, "apt-get install php-fpm" must keep meaning Ubuntu's PHP
+func TestInstallPHPPinsTheUnversionedPackages(t *testing.T) {
+	f := &phpFake{root: t.TempDir()}
+	if err := runPHP(t, f, "8.4"); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(f.root, "etc/apt/preferences.d/hostrix-ondrej-php"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := strings.Fields(strings.SplitN(string(b[strings.Index(string(b), "Package:")+len("Package:"):]), "\n", 2)[0])
+	for _, want := range []string{"php", "php-fpm", "php-cli", "php-mysql", "php-bcmath", "php-sqlite3"} {
+		if !slices.Contains(names, want) {
+			t.Errorf("%s not pinned: %v", want, names)
+		}
+	}
+	if slices.Contains(names, "php-common") { // the added versions need the repository's one
+		t.Error("php-common must stay installable from the repository")
+	}
+	if !strings.Contains(string(b), "o=LP-PPA-ondrej-php") || !strings.Contains(string(b), "Pin-Priority: -1") {
+		t.Errorf("pin: %s", b)
+	}
+}
+
+// a version whose setup failed must not keep running with the stock web-server-user pool
+func TestFailedPHPSetupStopsTheNewService(t *testing.T) {
+	f := &phpFake{root: t.TempDir(), aptFake: aptFake{failOn: "php-fpm8.4 -t"}}
+	if err := runPHP(t, f, "8.4"); err == nil {
+		t.Fatal("no error")
+	}
+	if !f.ran("systemctl disable --now php8.4-fpm.service") {
+		t.Errorf("calls: %v", f.calls)
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "etc/php/8.4/fpm/pool.d/www.conf")); !os.IsNotExist(err) {
+		t.Error("stock pool left active")
+	}
+}
+
+func TestInstallPHPKeepsAManuallyInstalledComposer(t *testing.T) {
+	f := &phpFake{root: t.TempDir()}
+	_ = os.MkdirAll(filepath.Join(f.root, "usr/local/bin"), 0o755)
+	_ = os.WriteFile(filepath.Join(f.root, "usr/local/bin/composer"), nil, 0o755)
+	if err := runPHP(t, f, "8.4"); err != nil {
+		t.Fatal(err)
+	}
+	if f.ran("composer") {
+		t.Errorf("calls: %v", f.calls)
 	}
 }

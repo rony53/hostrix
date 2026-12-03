@@ -26,3 +26,9 @@ Other distributions than Ubuntu on this page; uninstalling versions; PHP 8.4 by 
 
 ## Left to the builder
 Status storage, layout of the page.
+
+## Added after review
+
+- Progress records live in `/var/lib/hostrix-php` (root only). `/var/lib/hostrix` belongs to the API user.
+- `/etc/apt/preferences.d/hostrix-ondrej-php` keeps the unversioned `php*` packages on the distribution's builds.
+- Each install first runs `dpkg --configure -a`; a failed setup stops and disables the new service.

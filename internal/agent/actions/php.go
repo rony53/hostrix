@@ -59,14 +59,15 @@ func (e *Env) phpItem(ctx context.Context, version string, installed []string) p
 		res, err := e.Run.Run(ctx, execx.Cmd{Bin: "systemctl", Args: []string{"is-active", phpUnit(version) + ".service"}})
 		active := err == nil && (res.Code == 0 || strings.TrimSpace(res.Stdout) == "activating")
 		if !active && time.Since(s.Time) > 10*time.Second {
+			// it may have finished between reading the record and asking about the unit
+			if _, err := os.Stat(phpStatePath(e.Paths.PHPStateDir, version)); os.IsNotExist(err) {
+				return proto.PHPItem{Version: version, Installed: item.Installed}
+			}
 			item.State, item.Message = "failed", "the installer stopped before finishing; try again"
-		} else {
-			item.Installed = false // packages appear before the setup is finished
 		}
 	}
-	if s.State == "failed" {
-		item.Installed = false
-	}
+	// packages appear before the setup is finished: while there is a record, it is not installed
+	item.Installed = false
 	return item
 }
 

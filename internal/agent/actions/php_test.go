@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/hostrix/hostrix/internal/agent/execx"
@@ -102,5 +103,26 @@ func TestUnfinishedPHPVersionIsNotOffered(t *testing.T) {
 	_ = WritePHPState(w.Paths.PHPStateDir, "8.3", "failed", "boom")
 	if slices.Contains(offered(), "8.3") {
 		t.Errorf("half-installed version offered: %v", offered())
+	}
+}
+
+// /var/lib/hostrix belongs to the API user, who could swap anything below it for a link
+func TestPHPStateIsOutsideTheAPIUsersDirectory(t *testing.T) {
+	if d := DefaultPaths().PHPStateDir; strings.HasPrefix(d, "/var/lib/hostrix/") || d == "" {
+		t.Errorf("state dir: %q", d)
+	}
+}
+
+// killed after apt had unpacked the packages: still a failure, and it can be tried again
+func TestKilledInstallWithPackagesPresentCanBeRetried(t *testing.T) {
+	w := phpEnv(t)
+	_ = os.MkdirAll(w.Paths.PHPStateDir, 0o700)
+	_ = os.WriteFile(filepath.Join(w.Paths.PHPStateDir, "8.3.json"), []byte(`{"state":"installing","time":"2020-01-01T00:00:00Z"}`), 0o600)
+	w.Run = stoppedUnits{w.f}
+	if i := catalog(t, w)["8.3"]; i.State != "failed" || i.Installed {
+		t.Fatalf("item: %+v", i)
+	}
+	if _, err := phpInstall(context.Background(), w.Env, raw(t, proto.PHPInstallArgs{Version: "8.3"})); err != nil {
+		t.Errorf("retry refused: %v", err)
 	}
 }

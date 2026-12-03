@@ -30,7 +30,7 @@ var allowed = map[string]bool{
 	// mail server setup
 	"postconf": true, "postfix": true, "doveconf": true, "rspamadm": true,
 	// additional PHP versions
-	"add-apt-repository": true, "update-alternatives": true,
+	"add-apt-repository": true, "update-alternatives": true, "dpkg": true,
 	// application logs
 	"journalctl": true,
 }
