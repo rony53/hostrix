@@ -3,5 +3,5 @@ package templates
 
 import "embed"
 
-//go:embed nginx/*.tmpl nginx/*.conf php-fpm/*.tmpl
+//go:embed nginx/*.tmpl nginx/*.conf php-fpm/*.tmpl web/*.tmpl
 var FS embed.FS
