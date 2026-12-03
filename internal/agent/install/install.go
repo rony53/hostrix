@@ -50,6 +50,8 @@ type installer struct {
 	owner  func() (uid, gid int, err error) // the hostrix user and group
 	lookup func(string) ([2]int, error)
 	chown  func(path string, uid, gid int) error
+	// how often and how long to wait for a busy package manager; zero means the defaults
+	lockPoll, lockWait time.Duration
 }
 
 func (o *Options) p(format string, a ...any) { fmt.Fprintf(o.Out, format+"\n", a...) }
@@ -143,25 +145,26 @@ func (in *installer) packages(ctx context.Context) error {
 		bin = "apt-get"
 		args = append(args, "php-fpm", "php-cli", "php-mysql", "php-curl", "php-mbstring", "php-xml", "php-zip", "php-gd", "php-intl", "pdns-backend-sqlite3")
 		// Fresh images often ship without package lists.
-		if res, err := in.Run.Run(ctx, execx.Cmd{Bin: bin, Args: []string{"update"}, Timeout: 5 * time.Minute}); err != nil || res.Code != 0 {
+		if res, err := in.runUnlocked(ctx, execx.Cmd{Bin: bin, Args: []string{"update"}, Timeout: 5 * time.Minute}, ""); err != nil || res.Code != 0 {
 			return fmt.Errorf("apt-get update failed: %v %s", err, res.Stderr)
 		}
 		args = append([]string{"-o", "Dpkg::Options::=--force-confold"}, args...)
+		preseed := "phpmyadmin phpmyadmin/dbconfig-install boolean false\nphpmyadmin phpmyadmin/reconfigure-webserver multiselect none\n"
+		if res, err := in.runUnlocked(ctx, execx.Cmd{Bin: "debconf-set-selections"}, preseed); err != nil || res.Code != 0 {
+			return fmt.Errorf("debconf preseed failed: %v %s", err, res.Stderr)
+		}
 		// Packages must not start services with their default (unsafe or conflicting) configuration:
 		// we configure each service first and start it explicitly. policy-rc.d (exit 101) forbids starts.
+		// Written only after any waiting above, so other package runs are not affected meanwhile.
 		policy := in.path("/usr/sbin/policy-rc.d")
 		if err := os.WriteFile(policy, []byte("#!/bin/sh\nexit 101\n"), 0o755); err == nil {
 			defer os.Remove(policy)
-		}
-		preseed := "phpmyadmin phpmyadmin/dbconfig-install boolean false\nphpmyadmin phpmyadmin/reconfigure-webserver multiselect none\n"
-		if res, err := in.Run.Run(ctx, execx.Cmd{Bin: "debconf-set-selections", Stdin: strings.NewReader(preseed)}); err != nil || res.Code != 0 {
-			return fmt.Errorf("debconf preseed failed: %v %s", err, res.Stderr)
 		}
 	} else {
 		bin = "dnf"
 		args = append(args, "php-fpm", "php-cli", "php-mysqlnd", "php-mbstring", "php-xml", "php-gd", "php-intl", "php-opcache", "pdns-backend-sqlite")
 	}
-	res, err := in.Run.Run(ctx, execx.Cmd{Bin: bin, Args: args, Timeout: 15 * time.Minute})
+	res, err := in.runUnlocked(ctx, execx.Cmd{Bin: bin, Args: args, Timeout: 15 * time.Minute}, "")
 	if err != nil {
 		return err
 	}
@@ -169,7 +172,7 @@ func (in *installer) packages(ctx context.Context) error {
 		return fmt.Errorf("%s failed (exit %d): %s", bin, res.Code, aptReason(res))
 	}
 	if in.plat.Family == "debian" { // phpMyAdmin: no Apache/lighttpd pulled in through "recommends"
-		res, err := in.Run.Run(ctx, execx.Cmd{Bin: bin, Args: []string{"-o", "Dpkg::Options::=--force-confold", "install", "-y", "--no-install-recommends", "phpmyadmin"}, Timeout: 10 * time.Minute})
+		res, err := in.runUnlocked(ctx, execx.Cmd{Bin: bin, Args: []string{"-o", "Dpkg::Options::=--force-confold", "install", "-y", "--no-install-recommends", "phpmyadmin"}, Timeout: 10 * time.Minute}, "")
 		if err != nil || res.Code != 0 {
 			return fmt.Errorf("phpmyadmin install failed: %v %s", err, aptReason(res))
 		}
@@ -204,7 +207,7 @@ func (in *installer) optionalPackages(ctx context.Context, bin string) {
 		if bin == "apt-get" {
 			args = append([]string{"-o", "Dpkg::Options::=--force-confold"}, args...)
 		}
-		res, err := in.Run.Run(ctx, execx.Cmd{Bin: bin, Args: append(args, pkgs...), Timeout: 10 * time.Minute})
+		res, err := in.runUnlocked(ctx, execx.Cmd{Bin: bin, Args: append(args, pkgs...), Timeout: 10 * time.Minute}, "")
 		if err == nil && res.Code == 0 {
 			return
 		}
