@@ -464,6 +464,7 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_certificate %[2]s;
     ssl_certificate_key %[3]s;
+    error_page 497 =307 https://$http_host$request_uri; # plain http:// on this port
     root /var/lib/roundcube/public_html;
     index index.php;
     client_max_body_size 30m;

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -91,7 +92,12 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	for _, srv := range servers {
 		go func(srv *http.Server) {
 			s.Log.Info("panel listening", "addr", srv.Addr)
-			errc <- srv.ListenAndServeTLS("", "")
+			ln, err := net.Listen("tcp", srv.Addr)
+			if err != nil {
+				errc <- err
+				return
+			}
+			errc <- srv.ServeTLS(redirectPlainHTTP(ln), "", "")
 		}(srv)
 	}
 	select {
