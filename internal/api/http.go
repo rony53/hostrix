@@ -121,6 +121,8 @@ type problem struct {
 	Code   string     `json:"code"`
 	Detail string     `json:"detail,omitempty"`
 	Errors []fieldErr `json:"errors,omitempty"`
+	// AdminPort is set when an administrator signs in on the customer port.
+	AdminPort string `json:"admin_port,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
