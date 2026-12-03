@@ -247,6 +247,11 @@ rates {
 `,
 		"worker-proxy.inc": `# Managed by Hostrix
 bind_socket = "/var/spool/postfix/rspamd/proxy.sock mode=0660 owner=` + rspamdUser + ` group=postfix";
+# the proxy scans messages itself: the separate scanning worker is switched off
+upstream "local" {
+  default = yes;
+  self_scan = yes;
+}
 `,
 		"worker-normal.inc":     "# Managed by Hostrix\nenabled = false;\n",
 		"worker-controller.inc": "# Managed by Hostrix\nenabled = false;\n",

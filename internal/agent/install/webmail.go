@@ -221,6 +221,9 @@ func (in *installer) webmailConfigure(ctx context.Context) error {
 	if err := in.webmailPool(ctx, user, dir); err != nil {
 		return err
 	}
+	if err := in.repairMailFilter(ctx); err != nil {
+		return fmt.Errorf("rspamd: %w", err)
+	}
 	if err := in.webmailDovecot(ctx); err != nil {
 		return fmt.Errorf("dovecot: %w", err)
 	}
@@ -324,6 +327,39 @@ func (in *installer) webmailPool(ctx context.Context, user, dir string) error {
 	if err := in.run(ctx, "systemctl", "reload-or-restart", unit); err != nil {
 		restore()
 		_ = in.run(context.WithoutCancel(ctx), "systemctl", "reload-or-restart", unit)
+		return err
+	}
+	return nil
+}
+
+// repairMailFilter corrects the filter settings of mail servers set up by earlier versions, whose
+// proxy handed every message to a worker that is switched off.
+func (in *installer) repairMailFilter(ctx context.Context) error {
+	const path = "/etc/rspamd/local.d/worker-proxy.inc"
+	b, err := os.ReadFile(in.path(path))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !strings.HasPrefix(string(b), "# Managed by Hostrix") || strings.Contains(string(b), "self_scan") {
+		return nil
+	}
+	restore, err := in.keepFiles(path)
+	if err != nil {
+		return err
+	}
+	if err := in.write(path, rspamdFiles()["worker-proxy.inc"], 0o644, 0, 0); err != nil {
+		return err
+	}
+	if err := in.run(ctx, "rspamadm", "configtest"); err != nil {
+		restore()
+		return err
+	}
+	if err := in.run(ctx, "systemctl", "restart", "rspamd.service"); err != nil {
+		restore()
+		_ = in.run(context.WithoutCancel(ctx), "systemctl", "restart", "rspamd.service")
 		return err
 	}
 	return nil

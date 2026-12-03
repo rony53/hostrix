@@ -282,3 +282,29 @@ func readFile(root, path string) (string, error) {
 	b, err := os.ReadFile(filepath.Join(root, path))
 	return string(b), err
 }
+
+// the scanning worker is switched off, so the proxy has to scan itself; otherwise every message,
+// in or out, is turned away with "try again later"
+func TestMailFilterScansInTheProxy(t *testing.T) {
+	if files := rspamdFiles(); !strings.Contains(files["worker-proxy.inc"], "self_scan = yes;") || !strings.Contains(files["worker-normal.inc"], "enabled = false;") {
+		t.Errorf("worker-proxy.inc:\n%s", files["worker-proxy.inc"])
+	}
+}
+
+// a mail server set up by an earlier version has the broken filter settings
+func TestWebmailRepairsAnOlderMailFilter(t *testing.T) {
+	const path = "/etc/rspamd/local.d/worker-proxy.inc"
+	old := "# Managed by Hostrix\nbind_socket = \"x\";\n"
+	for fail, want := range map[string]string{"": rspamdFiles()["worker-proxy.inc"], "rspamadm configtest": old} {
+		root, _ := mailRoot(t)
+		put(t, root, path, old)
+		f := &aptFake{failOn: fail}
+		err := webInstaller(f, root, nil).webmailConfigure(context.Background())
+		if (err != nil) != (fail != "") || read(t, root, path) != want {
+			t.Errorf("fail=%q err=%v file=%q", fail, err, read(t, root, path))
+		}
+		if fail == "" && !f.ran("systemctl restart rspamd.service") {
+			t.Errorf("calls: %v", f.calls)
+		}
+	}
+}
