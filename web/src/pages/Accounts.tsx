@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, Pkg, User } from "../api";
 import ManageAccount from "../components/ManageAccount";
+import { access } from "../apiAccess";
 import { Page } from "../nav";
 
 export default function Accounts({ me, go }: { me: User; go: (p: Page) => void }) {
@@ -28,6 +29,17 @@ export default function Accounts({ me, go }: { me: User; go: (p: Page) => void }
     if (confirmMsg && !window.confirm(confirmMsg)) return;
     setError(""); setNote("");
     try { await fn(); load(); } catch (err) { setError(err instanceof Error ? err.message : "failed"); }
+  }
+
+  // the tab is opened before the request, or the browser would block it as a pop-up
+  async function signInAs(id: number) {
+    const tab = window.open("about:blank", "_blank");
+    setError(""); setNote("");
+    try {
+      const r = await access.loginUrl(id);
+      if (!tab) { setNote(`Open this link within 2 minutes: ${r.url}`); return; }
+      tab.opener = null; tab.location.href = r.url;
+    } catch (err) { tab?.close(); setError(err instanceof Error ? err.message : "failed"); }
   }
 
   const selected = accounts.find((a) => a.id === managing);
@@ -70,6 +82,7 @@ export default function Accounts({ me, go }: { me: User; go: (p: Page) => void }
                 <td className="p-3 text-right space-x-1 whitespace-nowrap">
                   {canManage && a.id !== me.id && (<>
                     <button className="btn" onClick={() => setManaging(a.id)}>Manage</button>
+                    {a.role === "user" && a.status === "active" && <button className="btn-ghost" onClick={() => signInAs(a.id)}>Log in</button>}
                     {a.status === "active"
                       ? <button className="btn-ghost" onClick={() => act(() => api.suspend(a.id, "suspended from panel"), `Suspend ${a.username}? Their processes are killed and logins blocked.`)}>Suspend</button>
                       : <button className="btn-ghost" onClick={() => act(() => api.unsuspend(a.id))}>Unsuspend</button>}

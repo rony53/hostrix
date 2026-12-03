@@ -33,6 +33,7 @@ type fakeAgent struct {
 	phpInstalled  []string // nil = 8.3 and 8.2; the newest is the agent's default
 	mail          proto.MailStatusResult
 	webmail       proto.WebmailStatusResult
+	usageFn       func(a proto.UsageArgs) proto.UsageResult
 	hostname      string // returned by server.hostname.get
 	mailHost      string // returned by server.cert.info
 	panelCert     string // where server.cert.install puts the certificate
@@ -57,6 +58,10 @@ func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, 
 	case *proto.ActionResult:
 		if action == proto.ActDomainApply {
 			o.Warnings = f.applyWarnings
+		}
+	case *proto.UsageResult:
+		if a, ok := args.(proto.UsageArgs); ok && f.usageFn != nil {
+			*o = f.usageFn(a)
 		}
 	case *proto.ServiceStatusResult:
 		o.Services = []proto.ServiceState{{Name: "nginx", Unit: "nginx.service", Active: "active"}}

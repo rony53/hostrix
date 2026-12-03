@@ -52,6 +52,7 @@ Go API + root agent + React UI, SQLite panel database.
 | ⏰ **Scheduled jobs** | cron-style schedules, run as sandboxed systemd timers under the account's resource limits |
 | 🖥️ **Panel** | tiled dashboards for administrators and customers, update from signed GitHub releases |
 | ✉️ **E-mail** (new, untested on a real server) | mailboxes on your domains over IMAP, POP3 and SMTP, with DKIM, SPF and DMARC records, and Roundcube webmail with one-click sign-in from the panel; install with `--mail` |
+| 🔌 **API and MCP** (new) | API tokens, one-time customer login links for billing systems, disk and bandwidth use per account, and an MCP server so a user's AI assistant can manage the hosting; the API documentation is built into the panel; see [API and MCP](docs/api.md) |
 
 Not built yet: forwarders, auto-replies, mailing lists and the mail queue screen.
 
@@ -406,6 +407,7 @@ On Windows, `test/dev/devpanel.sh` starts a throw-away panel in Docker for the U
 | [Test plan](docs/test-plan.md) | layers, security cases, gaps |
 | [Folder structure](docs/folder-structure.md) | repository and runtime layout |
 | [DB schema](docs/db-schema.md) · [migrations](db/migrations) | |
+| [API and MCP](docs/api.md) | tokens, login links, usage, connecting an AI assistant |
 | [API design](docs/api-design.md) | |
 | [Security model](docs/security-model.md) | risks and mitigations |
 

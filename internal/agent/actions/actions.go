@@ -169,6 +169,7 @@ func Registry() map[string]Spec {
 		proto.ActPHPVersions:      {phpVersions, "user"},
 		proto.ActFixPerms:         {fixPerms, "user"},
 		proto.ActFS:               {fsExec, "user"},
+		proto.ActUsageCollect:     {usageCollect, "user"},
 
 		proto.ActDBCreate:    {dbCreate, "user"},
 		proto.ActDBDrop:      {dbDrop, "user"},

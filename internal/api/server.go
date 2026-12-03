@@ -44,6 +44,8 @@ type Server struct {
 	certMu    sync.Mutex // one request for the server's own certificate at a time
 	busy      sync.Map   // accounts with a backup or restore in progress
 
+	usageLocks sync.Map // account id -> *sync.Mutex: one usage measurement at a time
+
 	deployMu  sync.Mutex
 	deploying map[int64]bool // running Git deployments; true = run once more afterwards
 	bg        sync.WaitGroup // deployments started by webhooks

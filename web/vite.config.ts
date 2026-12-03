@@ -5,5 +5,5 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   build: { outDir: "dist", emptyOutDir: true, sourcemap: false },
-  server: { proxy: { "/api": { target: "https://127.0.0.1:2087", secure: false } } },
+  server: { fs: { allow: [".", "../docs"] }, proxy: { "/api": { target: "https://127.0.0.1:2087", secure: false } } },
 });

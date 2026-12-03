@@ -45,7 +45,7 @@ let csrf = "";
 export const setCsrf = (t: string) => { csrf = t; };
 export const getCsrf = () => csrf;
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET") headers["X-CSRF-Token"] = csrf;

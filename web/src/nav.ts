@@ -3,7 +3,7 @@
 import { User } from "./api";
 import { IconName, Tone } from "./components/Icon";
 
-export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "phpversions" | "servernames" | "update" | "status" | "accounts" | "packages" | "domains" | "files" | "databases" | "dns" | "access" | "mail" | "security";
+export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "phpversions" | "servernames" | "update" | "status" | "accounts" | "packages" | "domains" | "files" | "databases" | "dns" | "access" | "mail" | "security" | "api" | "apidocs" | "usage";
 
 export type DomainTab = "settings" | "ssl" | "redirects" | "php" | "errors" | "protect";
 // What the Domains page should open on when it is reached from a tile.
@@ -13,7 +13,7 @@ export interface Section { title: string; tiles: Tile[] }
 
 export const pageTitles: Record<Page, string> = {
   dashboard: "Dashboard", apps: "Node.js Apps", git: "Git Deploy", backups: "Backups", cron: "Cron Jobs", php: "PHP INI Settings", phpversions: "PHP Versions", servernames: "Server Name and Nameservers", update: "Update Hostrix", status: "Server status", accounts: "Accounts", packages: "Packages", domains: "Domains",
-  files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", mail: "E-mail", security: "Password and Security",
+  files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", mail: "E-mail", security: "Password and Security", api: "API and MCP", apidocs: "API Documentation", usage: "Disk and Bandwidth Use",
 };
 
 // Customers manage one hosting account, so their tiles are grouped by what they do with it.
@@ -24,6 +24,7 @@ const customerSections: Section[] = [
     { label: "DNS Management", page: "dns", icon: "dns", tone: "purple", words: "zone nameserver dnssec mx txt" },
     { label: "SSL/TLS Certificates", page: "domains", icon: "shield", tone: "orange", tab: "ssl", words: "https letsencrypt wildcard" },
     { label: "E-mail Accounts", page: "mail", icon: "mail", words: "mailbox imap smtp pop3 dkim spf" },
+    { label: "Disk & Bandwidth", page: "usage", icon: "chart", tone: "green", words: "usage quota traffic space" },
     { label: "FTP Management", page: "access", icon: "upload", tone: "orange", words: "ftps" },
     { label: "Databases", page: "databases", icon: "database", words: "mysql mariadb users export import" },
     { label: "Domain Pointers", page: "domains", icon: "pointer", add: "alias", words: "alias parked" },
@@ -32,6 +33,8 @@ const customerSections: Section[] = [
     { label: "PHP INI Settings", page: "php", icon: "php", words: "version memory limit upload size php.ini" },
   ] },
   { title: "Advanced Features", tiles: [
+    { label: "API & MCP", page: "api", icon: "key", tone: "purple", words: "token ai assistant claude automation" },
+    { label: "API Documentation", page: "apidocs", icon: "folder", tone: "purple", words: "api docs reference rest curl mcp help" },
     { label: "Node.js Apps", page: "apps", icon: "server", tone: "green", words: "javascript application npm" },
     { label: "Git Deploy", page: "git", icon: "upload", tone: "green", words: "repository github gitlab push webhook" },
     { label: "Backups", page: "backups", icon: "box", tone: "green", words: "restore download archive" },
@@ -60,6 +63,7 @@ export function sectionsFor(role: User["role"]): Section[] {
     { label: "Add New Account", page: "accounts", icon: "userPlus", words: "create user reseller admin" },
     { label: "All Accounts", page: "accounts", icon: "users", words: "users suspend delete" },
     { label: "Hosting Packages", page: "packages", icon: "box", words: "plans limits quota" },
+    { label: "Disk & Bandwidth", page: "usage", icon: "chart", words: "usage quota traffic space" },
   ] });
   out.push({ title: "Websites & Files", tiles: [
     { label: "Domains", page: "domains", icon: "globe", words: "subdomain alias redirect" },
@@ -88,6 +92,8 @@ export function sectionsFor(role: User["role"]): Section[] {
   ] });
   out.push({ title: "My Security", tiles: [
     { label: "Password & Two-Factor", page: "security", icon: "shield", words: "2fa totp change password" },
+    { label: "API & MCP", page: "api", icon: "key", words: "token ai assistant claude billing login url" },
+    { label: "API Documentation", page: "apidocs", icon: "folder", words: "api docs reference rest curl mcp help" },
   ] });
   return out;
 }

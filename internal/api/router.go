@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,7 +53,9 @@ type router struct {
 type authedFn func(w http.ResponseWriter, r *http.Request, p *principal)
 
 type routeOpts struct {
-	cookieOnly bool // API tokens refused (credential/2FA/token management)
+	cookieOnly bool   // API tokens refused (credential/2FA/token management)
+	ownerOnly  bool   // refused while somebody else is signed in as the account
+	scope      string // API tokens need exactly this scope instead of read/write
 }
 
 func (rt *router) routes() {
@@ -62,15 +65,16 @@ func (rt *router) routes() {
 
 	// auth
 	m.HandleFunc("POST /api/v1/auth/login", rt.login)
+	m.HandleFunc("POST /api/v1/auth/login-link", rt.loginLinkUse)
 	m.HandleFunc("POST /api/v1/auth/logout", rt.authed(rt.logout, routeOpts{cookieOnly: true}))
 	m.HandleFunc("GET /api/v1/auth/me", rt.authed(rt.me, routeOpts{}))
 	m.HandleFunc("POST /api/v1/auth/password", rt.authed(rt.changePassword, routeOpts{cookieOnly: true}))
-	m.HandleFunc("POST /api/v1/auth/totp/enroll", rt.authed(rt.totpEnroll, routeOpts{cookieOnly: true}))
-	m.HandleFunc("POST /api/v1/auth/totp/verify", rt.authed(rt.totpVerify, routeOpts{cookieOnly: true}))
-	m.HandleFunc("POST /api/v1/auth/totp/disable", rt.authed(rt.totpDisable, routeOpts{cookieOnly: true}))
+	m.HandleFunc("POST /api/v1/auth/totp/enroll", rt.authed(rt.totpEnroll, routeOpts{cookieOnly: true, ownerOnly: true}))
+	m.HandleFunc("POST /api/v1/auth/totp/verify", rt.authed(rt.totpVerify, routeOpts{cookieOnly: true, ownerOnly: true}))
+	m.HandleFunc("POST /api/v1/auth/totp/disable", rt.authed(rt.totpDisable, routeOpts{cookieOnly: true, ownerOnly: true}))
 	m.HandleFunc("GET /api/v1/auth/tokens", rt.authed(rt.tokenList, routeOpts{cookieOnly: true}))
-	m.HandleFunc("POST /api/v1/auth/tokens", rt.authed(rt.tokenCreate, routeOpts{cookieOnly: true}))
-	m.HandleFunc("DELETE /api/v1/auth/tokens/{id}", rt.authed(rt.tokenDelete, routeOpts{cookieOnly: true}))
+	m.HandleFunc("POST /api/v1/auth/tokens", rt.authed(rt.tokenCreate, routeOpts{cookieOnly: true, ownerOnly: true}))
+	m.HandleFunc("DELETE /api/v1/auth/tokens/{id}", rt.authed(rt.tokenDelete, routeOpts{cookieOnly: true, ownerOnly: true}))
 
 	// accounts
 	m.HandleFunc("GET /api/v1/accounts", rt.authed(rt.accountList, routeOpts{}))
@@ -79,8 +83,13 @@ func (rt *router) routes() {
 	m.HandleFunc("PATCH /api/v1/accounts/{id}", rt.authed(rt.accountPatch, routeOpts{}))
 	m.HandleFunc("DELETE /api/v1/accounts/{id}", rt.authed(rt.accountDelete, routeOpts{}))
 	m.HandleFunc("POST /api/v1/accounts/{id}/password", rt.authed(rt.accountPassword, routeOpts{cookieOnly: true}))
+	m.HandleFunc("POST /api/v1/accounts/{id}/login-url", rt.authed(rt.loginURLCreate, routeOpts{scope: scopeLogin, ownerOnly: true}))
 	m.HandleFunc("POST /api/v1/accounts/{id}/suspend", rt.authed(rt.accountSuspend, routeOpts{}))
 	m.HandleFunc("POST /api/v1/accounts/{id}/unsuspend", rt.authed(rt.accountUnsuspend, routeOpts{}))
+
+	m.HandleFunc("GET /api/v1/usage", rt.authed(rt.usageList, routeOpts{}))
+	m.HandleFunc("GET /api/v1/accounts/{id}/usage", rt.authed(rt.usageGet, routeOpts{}))
+	m.HandleFunc("POST /api/v1/accounts/{id}/usage/refresh", rt.authed(rt.usageRefresh, routeOpts{}))
 
 	// packages
 	m.HandleFunc("GET /api/v1/packages", rt.authed(rt.packageList, routeOpts{}))
@@ -243,6 +252,9 @@ func (rt *router) routes() {
 	m.HandleFunc("GET /api/v1/server/services", rt.authed(rt.serviceList, routeOpts{}))
 	m.HandleFunc("POST /api/v1/server/services/{name}/{op}", rt.authed(rt.serviceControl, routeOpts{}))
 
+	// MCP for AI assistants: the same API, reached with the user's token
+	m.HandleFunc("/mcp", rt.mcp)
+
 	// unknown API paths: JSON 404 (not the SPA)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, 404, "not_found", "Not found", "", nil)
@@ -270,7 +282,11 @@ func (rt *router) authed(fn authedFn, o routeOpts) http.HandlerFunc {
 				writeProblem(w, 403, "token_not_allowed", "Forbidden", "this endpoint requires an interactive session", nil)
 				return
 			}
-			if !tokenAllows(p.Token.Scopes, mutating) {
+			allowed := tokenAllows(p.Token.Scopes, mutating)
+			if o.scope != "" {
+				allowed = hasScope(p.Token.Scopes, o.scope)
+			}
+			if !allowed {
 				writeProblem(w, 403, "insufficient_scope", "Forbidden", "token scope does not permit this request", nil)
 				return
 			}
@@ -284,6 +300,10 @@ func (rt *router) authed(fn authedFn, o routeOpts) http.HandlerFunc {
 				return
 			}
 		}
+		if o.ownerOnly && p.Session != nil && p.Session.ImpersonatorID != nil {
+			writeProblem(w, 403, "impersonation", "Forbidden", "not allowed while impersonating", nil)
+			return
+		}
 		fn(w, r, p)
 		_ = s
 	}
@@ -296,6 +316,11 @@ func sameOrigin(r *http.Request) bool {
 	}
 	u, err := url.Parse(o)
 	return err == nil && u.Host == r.Host
+}
+
+func hasScope(scopesJSON, want string) bool {
+	var scopes []string
+	return json.Unmarshal([]byte(scopesJSON), &scopes) == nil && slices.Contains(scopes, want)
 }
 
 func tokenAllows(scopesJSON string, mutating bool) bool {
