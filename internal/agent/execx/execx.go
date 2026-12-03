@@ -27,6 +27,8 @@ var allowed = map[string]bool{
 	"sshd": true,
 	// self-update: verify release signatures, start the updater outside the agent's sandbox
 	"ssh-keygen": true, "systemd-run": true,
+	// mail server setup
+	"postconf": true, "postfix": true, "doveconf": true, "rspamadm": true,
 	// application logs
 	"journalctl": true,
 }

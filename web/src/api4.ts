@@ -19,6 +19,9 @@ export interface Backup { id: number; kind: string; scope: string; dir: string; 
 export interface BackupSchedule { frequency: string; keep: number; files: boolean; databases: boolean }
 export interface CronJob { id: number; schedule: string; command: string; enabled: boolean }
 export interface FTPAcc { id: number; username: string; home_subdir: string; quota_mb: number; status: string }
+export interface Mailbox { id: number; address: string; quota_mb: number; status: string }
+export interface MailDomain { id: number; name: string; enabled: boolean; dns_hosted_here: boolean; records?: { name: string; type: string; content: string }[] }
+export interface MailOverview { available: boolean; domains: MailDomain[]; mailboxes: Mailbox[]; connection: Record<string, string | number> }
 export interface SSHKey { id: number; label: string; fingerprint: string; authorized: boolean }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -41,6 +44,12 @@ function q(params: Record<string, string | number | undefined>): string {
 }
 
 export const api4 = {
+  mail: (acc?: number) => request<MailOverview>("GET", "/mail" + q({ account_id: acc })),
+  mailDomainOn: (id: number) => request<{ warnings: string[] }>("POST", `/mail/domains/${id}`),
+  mailDomainOff: (id: number) => request<void>("DELETE", `/mail/domains/${id}`),
+  mailboxCreate: (b: { domain_id: number; local_part: string; password: string; quota_mb: number }) => request<unknown>("POST", "/mail/mailboxes", b),
+  mailboxPatch: (id: number, b: { password?: string; quota_mb?: number; status?: string }) => request<unknown>("PATCH", `/mail/mailboxes/${id}`, b),
+  mailboxDelete: (id: number) => request<void>("DELETE", `/mail/mailboxes/${id}`),
   gitList: (acc?: number) => request<{ deployments: GitDeploy[] }>("GET", "/git" + q({ account_id: acc })),
   gitCreate: (b: { repo: string; branch: string; dir: string }, acc?: number) => request<{ deployment: GitDeploy }>("POST", "/git" + q({ account_id: acc }), b),
   gitGet: (id: number) => request<GitDetail>("GET", `/git/${id}`),

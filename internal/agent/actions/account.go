@@ -316,6 +316,7 @@ func accountDelete(ctx context.Context, e *Env, raw json.RawMessage) (any, error
 	if p == nil { // already deleted; still clean up any leftover web/ftp/ssh config (idempotent)
 		warnings = append(warnings, e.removeAccountWeb(ctx, a.UID)...)
 		warnings = append(warnings, e.removeAccountFTP(ctx, a.UID)...)
+		warnings = append(warnings, e.removeAccountMail(ctx, a.UID)...)
 		warnings = append(warnings, e.removeAccountSSH(ctx, a.Username)...)
 		warnings = append(warnings, e.removeAccountCron(ctx, a.UID)...)
 		warnings = append(warnings, e.removeAccountApps(ctx, a.UID)...)
@@ -330,6 +331,7 @@ func accountDelete(ctx context.Context, e *Env, raw json.RawMessage) (any, error
 		}
 		warnings = append(warnings, e.removeAccountWeb(ctx, a.UID)...)
 		warnings = append(warnings, e.removeAccountFTP(ctx, a.UID)...)
+		warnings = append(warnings, e.removeAccountMail(ctx, a.UID)...)
 		warnings = append(warnings, e.removeAccountSSH(ctx, a.Username)...)
 		warnings = append(warnings, e.removeAccountCron(ctx, a.UID)...)
 		warnings = append(warnings, e.removeAccountApps(ctx, a.UID)...)

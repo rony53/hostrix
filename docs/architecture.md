@@ -287,6 +287,18 @@ deletes go to a per-account trash; archives/extraction skip links/devices, strip
 | Addon-domain ownership | still **not verified** | needs a delegation check through the public resolver path (Phase 7) |
 | Suspension of DB logins | not done | FTP/SSH/web are revoked; locking MariaDB accounts is planned with the Phase 6 job runner |
 
+## 11e. Phase 5, step 1 (mailboxes)
+
+`mail.sync` replaces an account's mail domains and mailboxes in `/var/lib/hostrix-mail/mail.db` (rollback journal, group `postfix`), which Postfix and Dovecot read, and writes the DKIM keys Rspamd signs with. Dovecot delivers over LMTP as the owning account into `/home/<acct>/mail/<domain>/<box>/Maildir`.
+
+| Decision | Why |
+|---|---|
+| Opt-in (`install --mail`), Ubuntu 24.04 only | memory use; Dovecot 2.4 on Debian 13 needs a different configuration |
+| Rspamd and Redis listen on Unix sockets; the Rspamd HTTP workers are off | tenants share the machine and must not be able to ask for a DKIM signature |
+| No `permit_mynetworks`; `authorized_submit_users = root` | a tenant could otherwise send as another tenant |
+| Bcrypt (`BLF-CRYPT`) mailbox passwords | same format as FTP, built into Dovecot |
+| E-mail only on primary and addon domains | they own a DNS zone |
+
 ## 12. Phase map
 
 | Phase | Scope |

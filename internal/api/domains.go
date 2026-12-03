@@ -639,6 +639,10 @@ func (rt *router) domainDelete(w http.ResponseWriter, r *http.Request, p *princi
 	if d == nil {
 		return
 	}
+	if s.mailBlocksDelete(ctx, d) {
+		writeProblem(w, 409, "conflict", "Conflict", "turn off e-mail for this domain first", nil)
+		return
+	}
 	// domains whose vhost disappears: d itself plus its subdomains (aliases live inside a parent's vhost)
 	doomed := []*store.Domain{}
 	if d.Type != "alias" {

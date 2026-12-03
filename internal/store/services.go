@@ -630,7 +630,7 @@ func (s *Store) SetShellAccess(ctx context.Context, userID int64, mode string) e
 
 func (s *Store) CountRows(ctx context.Context, table string, userID int64) (int, error) {
 	switch table {
-	case "db_databases", "db_users", "ftp_accounts", "ssh_keys":
+	case "db_databases", "db_users", "ftp_accounts", "ssh_keys", "mailboxes":
 	default:
 		return 0, errors.New("unsupported table")
 	}
