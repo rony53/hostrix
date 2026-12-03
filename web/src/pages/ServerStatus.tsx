@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, fmtBytes, fmtUptime, Service, Stats } from "../api";
+import { MailInstallForm, mailStateLabel, useMailServer } from "../components/MailSetup";
 
 function Meter({ label, value, max, text }: { label: string; value: number; max: number; text: string }) {
   return (
@@ -26,6 +27,10 @@ export default function ServerStatus() {
 
   const loadServices = () => api.services().then((r) => setServices(r.services)).catch((e) => setError(String(e.message)));
   useEffect(() => { loadServices(); const t = setInterval(loadServices, 15000); return () => clearInterval(t); }, []);
+
+  const mail = useMailServer(true, loadServices);
+  const [mailForm, setMailForm] = useState(false);
+  const mailMissing = mail.status && !mail.status.installed ? mail.status : null;
 
   async function op(name: string, action: string) {
     setBusy(name + action); setError("");
@@ -69,6 +74,18 @@ export default function ServerStatus() {
                   </tr>
                 );
               })}
+              {mailMissing && (
+                <>
+                  <tr className="border-t border-slate-200 dark:border-slate-700">
+                    <td className="p-3 font-medium">postfix, dovecot, rspamd</td>
+                    <td className="p-3"><span className={mailMissing.state === "failed" ? "text-red-600 dark:text-red-400" : "text-slate-500"}>{mailStateLabel(mailMissing)}</span></td>
+                    <td className="p-3 text-right">{!mail.working && !mailForm && <button className="btn" onClick={() => setMailForm(true)}>Install mail server</button>}</td>
+                  </tr>
+                  {(mailForm || mail.working) && (
+                    <tr><td className="p-3" colSpan={3}><MailInstallForm status={mailMissing} onStarted={() => { setMailForm(false); mail.reload(); }} onCancel={mailForm ? () => setMailForm(false) : undefined} /></td></tr>
+                  )}
+                </>
+              )}
               {services.length === 0 && <tr><td className="p-3 text-slate-500" colSpan={3}>No data yet.</td></tr>}
             </tbody>
           </table>

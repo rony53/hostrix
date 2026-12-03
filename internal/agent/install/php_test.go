@@ -142,7 +142,7 @@ func TestPhpMyAdminPoolLivesInOneVersion(t *testing.T) {
 	}
 }
 
-func (f *phpFake) pos(s string) int {
+func (f *aptFake) pos(s string) int {
 	for i, c := range f.calls {
 		if strings.Contains(c, s) {
 			return i

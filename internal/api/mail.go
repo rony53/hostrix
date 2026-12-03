@@ -191,6 +191,9 @@ func (rt *router) mailOverview(w http.ResponseWriter, r *http.Request, p *princi
 		s.fail(w, r, err, false)
 		return
 	}
+	if !s.mailEnabled(ctx) { // an install from the panel may have finished since; a failure here only delays it
+		_, _ = s.mailInstallStatus(ctx, p)
+	}
 	ip := s.Store.GetSetting(ctx, "dns.ip", "")
 	if ip == "" {
 		ip = "SERVER_IP"
