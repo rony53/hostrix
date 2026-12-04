@@ -32,7 +32,7 @@ RBAC + ownership: `can(actor, action, resource)` is a single policy function (`i
 | Area | Endpoints (excerpt) | Min role |
 |---|---|---|
 | Auth | `POST /auth/login`, `/auth/logout`, `/auth/totp/{enroll,verify}`, `/auth/password`, `GET /auth/me`, `/auth/tokens` CRUD | any |
-| Usage | `GET /usage`, `GET /accounts/{id}/usage`, `POST /accounts/{id}/usage/refresh` (`?month=YYYY-MM`) | user |
+| Usage | `GET /usage`, `GET /usage/live`, `GET /accounts/{id}/usage`, `POST /accounts/{id}/usage/refresh` (`?month=YYYY-MM`) | user |
 | Accounts | `GET/POST /accounts`, `GET/PATCH/DELETE /accounts/{id}`, `POST /accounts/{id}/{suspend,unsuspend}` | reseller |
 | Packages | `/packages` CRUD | reseller |
 | New hosting account | `POST /accounts` needs `domain`, created as the primary domain | reseller |

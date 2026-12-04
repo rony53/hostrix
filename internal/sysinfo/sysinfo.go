@@ -162,25 +162,45 @@ type Sampler struct {
 	mu   sync.RWMutex
 	cur  Stats
 	last cpuTimes
+	// processes of the last sample and what they add up to per user id
+	procs map[int]proc
+	users map[int]UserUsage
 	root string
 }
 
-func NewSampler() *Sampler { return &Sampler{root: "/proc"} }
+func NewSampler() *Sampler { return NewSamplerAt("/proc") }
 
-func (s *Sampler) sample() {
+// NewSamplerAt reads from another proc tree (tests).
+func NewSamplerAt(procRoot string) *Sampler { return &Sampler{root: procRoot} }
+
+// User returns what the processes of a system user took in the last sample.
+func (s *Sampler) User(uid int) UserUsage {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.users[uid]
+}
+
+// Sample takes one measurement now.
+func (s *Sampler) Sample() {
 	st, c := collect(s.root)
+	procs := readProcs(s.root)
 	st.SampledAt = time.Now().UTC().Format(time.RFC3339)
 	s.mu.Lock()
 	if s.last.total != 0 {
 		st.CPUPercent = cpuPercent(s.last, c)
 	}
+	var ticks uint64
+	if c.total > s.last.total {
+		ticks = c.total - s.last.total
+	}
+	s.users, s.procs = byUser(s.procs, procs, ticks, st.NumCPU), procs
 	s.last, s.cur = c, st
 	s.mu.Unlock()
 }
 
 // Run samples every interval until ctx is done.
 func (s *Sampler) Run(ctx context.Context, every time.Duration) {
-	s.sample()
+	s.Sample()
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
@@ -188,7 +208,7 @@ func (s *Sampler) Run(ctx context.Context, every time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			s.sample()
+			s.Sample()
 		}
 	}
 }

@@ -8,7 +8,15 @@ export interface Usage {
   bandwidth: { month: string; bytes: number; limit_mb: number; days?: { day: string; bytes: number }[] };
 }
 
+export interface LiveUsage {
+  account_id: number; username: string;
+  cpu_percent: number; cpu_limit_percent: number; // 100 = one core; limit 0 = unlimited
+  memory_bytes: number; memory_limit_mb: number;
+  processes: number; process_limit: number;
+}
+
 export const access = {
+  usageLive: () => request<{ sampled_at: string; accounts: LiveUsage[] }>("GET", "/usage/live"),
   tokens: () => request<{ tokens: ApiToken[] }>("GET", "/auth/tokens"),
   createToken: (name: string, scopes: string[], expires_in_days: number) => request<{ id: number; token: string }>("POST", "/auth/tokens", { name, scopes, expires_in_days }),
   deleteToken: (id: number) => request<void>("DELETE", `/auth/tokens/${id}`),

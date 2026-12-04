@@ -88,6 +88,7 @@ func (rt *router) routes() {
 	m.HandleFunc("POST /api/v1/accounts/{id}/unsuspend", rt.authed(rt.accountUnsuspend, routeOpts{}))
 
 	m.HandleFunc("GET /api/v1/usage", rt.authed(rt.usageList, routeOpts{}))
+	m.HandleFunc("GET /api/v1/usage/live", rt.authed(rt.usageLive, routeOpts{}))
 	m.HandleFunc("GET /api/v1/accounts/{id}/usage", rt.authed(rt.usageGet, routeOpts{}))
 	m.HandleFunc("POST /api/v1/accounts/{id}/usage/refresh", rt.authed(rt.usageRefresh, routeOpts{}))
 

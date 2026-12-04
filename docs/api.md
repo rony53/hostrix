@@ -95,6 +95,7 @@ Redirect the customer's browser to `url`. It needs a token with the `login` scop
 
 ```sh
 curl -H "$AUTH" "$HX/usage?month=2026-12"             # every account you manage
+curl -H "$AUTH" $HX/usage/live                        # CPU, memory and processes right now
 curl -H "$AUTH" "$HX/accounts/5/usage?month=2026-12"  # one account, with traffic per day
 curl -H "$AUTH" -X POST $HX/accounts/5/usage/refresh  # measure now
 ```
@@ -122,7 +123,7 @@ Administrators and resellers add `?account_id=<id>` to act on a customer.
 | Packages | `GET/POST /packages`, `GET/PUT/DELETE /packages/{id}` |
 | Reseller packages (administrators) | `GET/POST /reseller-packages`, `PUT/DELETE /reseller-packages/{id}` |
 | Reseller limits | `GET /accounts/{id}/reseller` (limits and allocation; the reseller itself or an administrator) |
-| Usage | `GET /usage`, `GET /accounts/{id}/usage`, `POST /accounts/{id}/usage/refresh` |
+| Usage | `GET /usage`, `GET /usage/live`, `GET /accounts/{id}/usage`, `POST /accounts/{id}/usage/refresh` |
 | Domains | `GET/POST /domains`, `GET/PATCH/DELETE /domains/{id}`; below a domain: `/redirects`, `/php`, `/error-pages`, `/protected-dirs`, `/certificate` (`/issue`, `/upload`, `/self-signed`) |
 | DNS | `GET /dns/zones`, `GET/POST /dns/zones/{id}/records`, `PUT/DELETE /dns/zones/{id}/records/{rid}`, `POST /dns/zones/{id}/dnssec` |
 | Databases | `GET/POST /databases`, `DELETE /databases/{id}`, `POST /db-users`, `PUT /db-users/{id}/grants` |
