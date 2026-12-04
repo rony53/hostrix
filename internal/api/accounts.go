@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -63,6 +65,7 @@ type createAccountReq struct {
 	Password  string `json:"password"`
 	Role      string `json:"role"`
 	PackageID *int64 `json:"package_id"`
+	Domain    string `json:"domain"`    // required for role user: becomes the primary domain
 	ParentID  *int64 `json:"parent_id"` // admin only: assign to a reseller
 	// for role reseller: the limits the new reseller gets; left out or 0 = unlimited
 	ResellerPackageID *int64 `json:"reseller_package_id"`
@@ -134,6 +137,25 @@ func (rt *router) accountCreate(w http.ResponseWriter, r *http.Request, p *princ
 			return
 		}
 	}
+	// the domain is checked before anything is made
+	var site *store.Domain
+	switch {
+	case hosting && req.Domain == "":
+		s.fail(w, r, fmt.Errorf("%w: domain is required for hosting accounts", validate.ErrInvalid), false)
+		return
+	case !hosting && req.Domain != "":
+		s.fail(w, r, fmt.Errorf("%w: only hosting accounts have a domain", validate.ErrInvalid), false)
+		return
+	case hosting:
+		var err error
+		if site, err = s.primaryDomain(ctx, p, req.Domain); errors.Is(err, store.ErrConflict) {
+			writeProblem(w, 409, "domain_taken", "Conflict", "this domain is already in use on the server", nil)
+			return
+		} else if err != nil {
+			s.fail(w, r, err, p.User.Role == "admin")
+			return
+		}
+	}
 	if err := rt.checkResellerQuota(ctx, parent, pkg); err != nil {
 		s.auditLog(r, p, "account.create", "user", req.Username, "denied", map[string]any{"reason": "quota"})
 		rt.failQuota(w, r, err)
@@ -172,8 +194,60 @@ func (rt *router) accountCreate(w http.ResponseWriter, r *http.Request, p *princ
 		}
 		warnings = res.Warnings
 	}
+	out := map[string]any{"account": u}
+	if site != nil {
+		site.UserID = u.ID
+		d, more, err := s.addDomain(ctx, p, *site, u, nil)
+		if err != nil {
+			s.undoAccount(ctx, p, u)
+			s.auditLog(r, p, "account.create", "user", u.Username, "error", map[string]any{"error": err.Error(), "domain": site.Name})
+			s.fail(w, r, err, p.User.Role == "admin")
+			return
+		}
+		warnings = append(warnings, more...)
+		out["domain"] = s.viewOf(ctx, d)
+		s.auditLog(r, p, "domain.create", "domain", d.Name, "success", map[string]any{"type": d.Type})
+	}
+	out["warnings"] = warnings
 	s.auditLog(r, p, "account.create", "user", idStr(u.ID), "success", map[string]any{"username": u.Username, "role": u.Role})
-	writeJSON(w, 201, map[string]any{"account": u, "warnings": warnings})
+	writeJSON(w, 201, out)
+}
+
+// primaryDomain prepares the first domain of a new hosting account (the owner is filled in later).
+// It returns store.ErrConflict when the name is in use.
+func (s *Server) primaryDomain(ctx context.Context, p *principal, raw string) (*store.Domain, error) {
+	name, err := validate.Domain(raw)
+	if err != nil {
+		return nil, err
+	}
+	switch _, err := s.Store.GetDomainByName(ctx, name); {
+	case err == nil:
+		return nil, store.ErrConflict
+	case !errors.Is(err, store.ErrNotFound):
+		return nil, err
+	}
+	versions, err := s.phpVersions(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	d := &store.Domain{Name: name, Type: "primary", WWWMode: "none", DocRoot: "domains/" + name + "/public_html"}
+	if versions.Default != "" {
+		d.PHPVersion = &versions.Default
+	}
+	return d, nil
+}
+
+// undoAccount removes a hosting account whose creation could not be completed. It runs even when
+// the request was cancelled; what cannot be removed stays listed, so it can be deleted by hand.
+func (s *Server) undoAccount(ctx context.Context, p *principal, u *store.User) {
+	ctx = context.WithoutCancel(ctx)
+	if err := s.Agent.Call(ctx, proto.ActAccountDelete, p.actor(), proto.AccountDeleteArgs{Username: u.Username, UID: *u.UID}, nil); err != nil {
+		s.Log.Warn("account: removing an incomplete account failed", "account", u.Username, "err", err)
+		return
+	}
+	if err := s.Store.DeleteUser(ctx, u.ID); err != nil {
+		s.Log.Warn("account: removing an incomplete account failed", "account", u.Username, "err", err)
+	}
 }
 
 func (rt *router) accountPatch(w http.ResponseWriter, r *http.Request, p *principal) {

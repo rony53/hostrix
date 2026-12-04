@@ -104,7 +104,7 @@ _, pk = admin.call("POST", "/api/v1/packages", {"name": "IT", "disk_mb": 512, "m
                                                 "max_domains": 2, "max_subdomains": 3, "max_aliases": 2, "php_max_children": 6}, 201)
 pid = pk["package"]["id"]
 
-_, acc = admin.call("POST", "/api/v1/accounts", {"username": "itest", "email": "it@example.com", "password": "longenoughpassword", "package_id": pid}, 201)
+_, acc = admin.call("POST", "/api/v1/accounts", {"username": "itest", "email": "it@example.com", "password": "longenoughpassword", "package_id": pid, "domain": "example.test"}, 201)
 aid = acc["account"]["id"]
 check(acc["account"]["uid"] == 10000, "first hosting account gets uid 10000")
 pw = pwd.getpwnam("itest")
@@ -113,15 +113,15 @@ check(oct(os.stat("/home/itest").st_mode & 0o777) == "0o700", "home is 0700")
 conf = open("/etc/systemd/system/user-10000.slice.d/50-hostrix.conf").read()
 check("MemoryMax=256M" in conf and "CPUQuota=50%" in conf, "cgroup drop-in rendered from package")
 
-_, acc2 = admin.call("POST", "/api/v1/accounts", {"username": "other", "email": "o@example.com", "password": "longenoughpassword", "package_id": pid}, 201)
+_, acc2 = admin.call("POST", "/api/v1/accounts", {"username": "other", "email": "o@example.com", "password": "longenoughpassword", "package_id": pid, "domain": "other.test"}, 201)
 check(acc2["account"]["uid"] == 10001, "second account gets uid 10001")
 with open("/home/other/domains/secret.txt", "w") as f:
     f.write("OTHER TENANT SECRET")
 os.chown("/home/other/domains/secret.txt", 10001, 10001)
 
-admin.call("POST", "/api/v1/accounts", {"username": "itest", "email": "x@example.com", "password": "longenoughpassword", "package_id": pid}, 409)
-admin.call("POST", "/api/v1/accounts", {"username": "root", "email": "x@example.com", "password": "longenoughpassword", "package_id": pid}, 422)
-admin.call("POST", "/api/v1/accounts", {"username": "a;id", "email": "x@example.com", "password": "longenoughpassword", "package_id": pid}, 422)
+admin.call("POST", "/api/v1/accounts", {"username": "itest", "email": "x@example.com", "password": "longenoughpassword", "package_id": pid, "domain": "dup.test"}, 409)
+admin.call("POST", "/api/v1/accounts", {"username": "root", "email": "x@example.com", "password": "longenoughpassword", "package_id": pid, "domain": "root.test"}, 422)
+admin.call("POST", "/api/v1/accounts", {"username": "a;id", "email": "x@example.com", "password": "longenoughpassword", "package_id": pid, "domain": "bad.test"}, 422)
 
 user = Client(2083)
 user.login("itest", "longenoughpassword")
@@ -135,8 +135,7 @@ _, vers = user.call("GET", "/api/v1/php/versions", None, 200)
 check(len(vers["versions"]) >= 1, f"PHP versions detected: {vers['versions']}")
 php = vers["default"]
 
-_, d = user.call("POST", "/api/v1/domains", {"name": "example.test", "type": "primary"}, 201)
-dom = d["domain"]
+dom = acc["domain"]  # made together with the account
 did = dom["id"]
 check(dom["status"] == "active" and dom["certificate"]["type"] == "selfsigned", "domain created, active, with a self-signed certificate")
 check(os.path.exists("/etc/nginx/hostrix.d/example.test.conf"), "vhost file written")
@@ -148,7 +147,7 @@ check((os.stat("/home/itest").st_mode & 0o007) == 0 and sh("bash", "-c", "getfac
 # cross-tenant isolation at the API
 user2.call("GET", f"/api/v1/domains/{did}", None, 404)
 user2.call("DELETE", f"/api/v1/domains/{did}", None, 404)
-user2.call("POST", "/api/v1/domains", {"name": "example.test", "type": "primary"}, 409)
+user2.call("POST", "/api/v1/domains", {"name": "example.test", "type": "addon"}, 409)
 
 # static content through the file manager (runs as uid 10000 in the helper)
 upload(user, "domains/example.test/public_html/index.html", b"<h1>hello from itest</h1>\n")

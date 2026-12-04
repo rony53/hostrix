@@ -130,7 +130,7 @@ func TestMCPCallsGoThroughTheAPI(t *testing.T) {
 		t.Errorf("own usage without naming an account: %s", text)
 	}
 	if text, bad := w.call(admin, "create_account", map[string]any{"username": "newbie", "email": "n@example.com",
-		"password": "S3cure-passw0rd!", "package_id": w.pkg.ID}); bad {
+		"password": "S3cure-passw0rd!", "package_id": w.pkg.ID, "domain": "newbie.example.com"}); bad {
 		t.Errorf("create_account: %s", text)
 	}
 	if text, bad := w.call(admin, "create_login_url", map[string]any{"account_id": w.alice.ID}); bad || !strings.Contains(text, "https://example.com:2083/login-link#") {

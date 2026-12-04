@@ -445,10 +445,22 @@ func (rt *router) domainCreate(w http.ResponseWriter, r *http.Request, p *princi
 		}
 	}
 
+	created, warnings, err := s.addDomain(ctx, p, d, o, parent)
+	if err != nil {
+		s.auditLog(r, p, "domain.create", "domain", name, "error", map[string]any{"error": err.Error()})
+		s.fail(w, r, err, p.User.Role == "admin")
+		return
+	}
+	s.auditLog(r, p, "domain.create", "domain", name, "success", map[string]any{"type": req.Type})
+	writeJSON(w, 201, map[string]any{"domain": s.viewOf(ctx, created), "warnings": warnings})
+}
+
+// addDomain stores a validated domain and sets up its web server, certificate and DNS. When the web
+// server cannot be configured nothing is left behind; later steps only produce warnings.
+func (s *Server) addDomain(ctx context.Context, p *principal, d store.Domain, o *store.User, parent *store.Domain) (*store.Domain, []string, error) {
 	created, err := s.Store.CreateDomain(ctx, d)
 	if err != nil {
-		s.fail(w, r, err, false)
-		return
+		return nil, nil, err
 	}
 	var warnings []string
 	if err := s.syncDomain(ctx, p, created, o, specOpts{previewPage: created.Type != "alias", warnings: &warnings}); err != nil {
@@ -456,9 +468,7 @@ func (rt *router) domainCreate(w http.ResponseWriter, r *http.Request, p *princi
 		if parent != nil && created.Type == "alias" {
 			_ = s.syncDomain(ctx, p, parent, o, specOpts{}) // restore the parent's previous state
 		}
-		s.auditLog(r, p, "domain.create", "domain", name, "error", map[string]any{"error": err.Error()})
-		s.fail(w, r, err, p.User.Role == "admin")
-		return
+		return nil, nil, err
 	}
 	if created.Type != "alias" { // HTTPS from the first minute: self-signed until a real certificate is issued
 		if err := s.installSelfSigned(ctx, p, created, o); err != nil {
@@ -473,9 +483,8 @@ func (rt *router) domainCreate(w http.ResponseWriter, r *http.Request, p *princi
 	} else if err := s.createZoneFor(ctx, p, created, o); err != nil {
 		warnings = append(warnings, "DNS zone could not be created: "+err.Error())
 	}
-	created, _ = s.Store.GetDomain(ctx, created.ID)
-	s.auditLog(r, p, "domain.create", "domain", name, "success", map[string]any{"type": req.Type})
-	writeJSON(w, 201, map[string]any{"domain": s.viewOf(ctx, created), "warnings": warnings})
+	created, err = s.Store.GetDomain(ctx, created.ID)
+	return created, warnings, err
 }
 
 func contains(l []string, v string) bool {

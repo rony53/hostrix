@@ -103,11 +103,11 @@ admin = Browser("https://127.0.0.1:2087")
 admin.login("admin", os.environ["HX_PASS"])
 pk = admin.api("POST", "/api/v1/packages", {"name": "W", "disk_mb": 512, "memory_mb": 256, "cpu_percent": 50, "max_processes": 150,
                                             "max_domains": 2, "max_subdomains": 2, "max_aliases": 2, "php_max_children": 4}, 201)
-admin.api("POST", "/api/v1/accounts", {"username": "wmuser", "email": "w@example.com", "password": "longenoughpassword",
-                                       "package_id": pk["package"]["id"]}, 201)
+acc = admin.api("POST", "/api/v1/accounts", {"username": "wmuser", "email": "w@example.com", "password": "longenoughpassword",
+                                       "package_id": pk["package"]["id"], "domain": "example.test"}, 201)
 user = Browser("https://127.0.0.1:2083")
 user.login("wmuser", "longenoughpassword")
-dom = user.api("POST", "/api/v1/domains", {"name": "example.test", "type": "primary"}, 201)["domain"]["id"]
+dom = acc["domain"]["id"]  # made together with the account
 user.api("POST", f"/api/v1/mail/domains/{dom}", None, 201)
 box = user.api("POST", "/api/v1/mail/mailboxes", {"domain_id": dom, "local_part": "info", "password": BOXPASS, "quota_mb": 100}, 201)["mailbox"]["id"]
 view = user.api("GET", "/api/v1/mail")["webmail"]
