@@ -58,9 +58,13 @@ func (s *Store) DeleteSession(ctx context.Context, idHash string) error {
 	})
 }
 
-// DeleteUserSessions revokes every session of a user (password change, suspension, deletion).
+// DeleteUserSessions revokes every session of a user (password change, suspension, deletion),
+// and the unused sign-in links to the account or made by it: they can be long-lived.
 func (s *Store) DeleteUserSessions(ctx context.Context, userID int64) error {
 	return s.Write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM login_links WHERE user_id=? OR created_by=?`, userID, userID); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=?`, userID)
 		return err
 	})

@@ -16,7 +16,7 @@ Base path `/api/v1`. How to use it, with examples and the MCP server: [api.md](a
 |---|---|
 | UI | `__Host-hx_session` cookie (HttpOnly, Secure, SameSite=Strict), server-side session, **CSRF** double-submit header `X-CSRF-Token` required on every non-GET. |
 | API/CLI/MCP | `Authorization: Bearer hx_<256-bit>`; scopes `read`, `write`, `login` (providers: `POST /accounts/{id}/login-url` only), optional expiry. Of `/auth/*` tokens may call only `/auth/me`. The owner can copy a token again from the panel (`POST /auth/tokens/{id}/reveal`, signed-in session only). |
-| Login link | `POST /accounts/{id}/login-url` (providers for customers; a customer for themselves, session only) returns a single-use link (2 min) to the customer port; its secret is in the URL fragment and is exchanged with `POST /auth/login-link` for a 30-minute impersonated session. `DELETE` on the same path withdraws the caller's unused links. |
+| Login link | `POST /accounts/{id}/login-url` (providers for customers; a customer for themselves, session only) returns a single-use link (2 min; a signed-in user may choose up to a year or no expiry) to the customer port; its secret is in the URL fragment and is exchanged with `POST /auth/login-link` for a 30-minute impersonated session. `DELETE` on the same path withdraws the caller's unused links. |
 | 2FA | TOTP (RFC 6238) + 10 single-use recovery codes; admins can require it per role. |
 | Ports | 2087 serves `/admin/*` and `/reseller/*` + user routes for those roles; 2083 serves user routes only. Role is enforced server-side regardless of port. |
 
