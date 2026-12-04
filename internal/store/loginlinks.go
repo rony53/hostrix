@@ -26,6 +26,20 @@ func (s *Store) CreateLoginLink(ctx context.Context, l LoginLink) error {
 	})
 }
 
+// DeleteLoginLinks removes the unused links somebody made for an account and says how many of
+// them still worked.
+func (s *Store) DeleteLoginLinks(ctx context.Context, userID, createdBy int64) (n int64, err error) {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `DELETE FROM login_links WHERE user_id=? AND created_by=? AND expires_at >= ?`, userID, createdBy, Now())
+		if err != nil {
+			return err
+		}
+		n, err = res.RowsAffected()
+		return err
+	})
+	return n, err
+}
+
 // TakeLoginLink removes the link and returns it, so it can be used once only.
 func (s *Store) TakeLoginLink(ctx context.Context, tokenHash string) (*LoginLink, error) {
 	l := LoginLink{TokenHash: tokenHash}

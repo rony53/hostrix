@@ -85,13 +85,15 @@ type APIToken struct {
 	LastUsedAt *string `json:"last_used_at"`
 	CreatedAt  string  `json:"created_at"`
 	TokenHash  string  `json:"-"`
+	TokenEnc   []byte  `json:"-"`        // the token, encrypted by the caller; set on creation only
+	CanCopy    bool    `json:"can_copy"` // false for tokens made before copies were kept
 }
 
 func (s *Store) CreateAPIToken(ctx context.Context, t APIToken) (int64, error) {
 	var id int64
 	err := s.Write(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `INSERT INTO api_tokens(user_id,name,token_hash,token_prefix,scopes,expires_at) VALUES (?,?,?,?,?,?)`,
-			t.UserID, t.Name, t.TokenHash, t.Prefix, t.Scopes, t.ExpiresAt)
+		res, err := tx.ExecContext(ctx, `INSERT INTO api_tokens(user_id,name,token_hash,token_prefix,scopes,expires_at,token_enc) VALUES (?,?,?,?,?,?,?)`,
+			t.UserID, t.Name, t.TokenHash, t.Prefix, t.Scopes, t.ExpiresAt, t.TokenEnc)
 		if err != nil {
 			return err
 		}
@@ -119,7 +121,8 @@ func (s *Store) TouchAPIToken(ctx context.Context, id int64) {
 }
 
 func (s *Store) ListAPITokens(ctx context.Context, userID int64) ([]*APIToken, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id,user_id,name,token_prefix,scopes,expires_at,last_used_at,created_at FROM api_tokens WHERE user_id=? ORDER BY id`, userID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id,user_id,name,token_prefix,scopes,expires_at,last_used_at,created_at,token_enc IS NOT NULL
+		FROM api_tokens WHERE user_id=? ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -127,12 +130,21 @@ func (s *Store) ListAPITokens(ctx context.Context, userID int64) ([]*APIToken, e
 	var out []*APIToken
 	for rows.Next() {
 		var t APIToken
-		if err := rows.Scan(&t.ID, &t.UserID, &t.Name, &t.Prefix, &t.Scopes, &t.ExpiresAt, &t.LastUsedAt, &t.CreatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.UserID, &t.Name, &t.Prefix, &t.Scopes, &t.ExpiresAt, &t.LastUsedAt, &t.CreatedAt, &t.CanCopy); err != nil {
 			return nil, err
 		}
 		out = append(out, &t)
 	}
 	return out, rows.Err()
+}
+
+// APITokenCopy returns the hash and the encrypted copy (nil if none was kept) of a user's token.
+func (s *Store) APITokenCopy(ctx context.Context, id, userID int64) (hash string, enc []byte, err error) {
+	err = s.DB.QueryRowContext(ctx, `SELECT token_hash,token_enc FROM api_tokens WHERE id=? AND user_id=?`, id, userID).Scan(&hash, &enc)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return hash, enc, err
 }
 
 func (s *Store) DeleteAPIToken(ctx context.Context, id, userID int64) error {

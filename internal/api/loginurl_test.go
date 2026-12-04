@@ -135,8 +135,8 @@ func TestLoginURLPermissions(t *testing.T) {
 	if r := w.req(w.admin, "GET", "/api/v1/accounts", nil, nil, bearer(loginOnly)); r.Code != 403 {
 		t.Errorf("the login scope grants nothing else: %d", r.Code)
 	}
-	if c := post(w.alice.ID, w.sc, nil); c != 403 && c != 404 {
-		t.Errorf("a customer cannot make login links: %d", c)
+	if c := post(bob.ID, w.sc, nil); c != 403 && c != 404 {
+		t.Errorf("a customer cannot make links for somebody else: %d", c)
 	}
 	if c := post(w.boss.ID, w.sa, nil); c != 404 && c != 403 {
 		t.Errorf("not for yourself: %d", c)
@@ -159,5 +159,77 @@ func TestLoginURLPermissions(t *testing.T) {
 	r := w.req(w.admin, "POST", "/api/v1/auth/tokens", map[string]any{"name": "x", "scopes": []string{"login"}}, w.sc, nil)
 	if r.Code != 422 || !strings.Contains(r.Body.String(), "login") {
 		t.Errorf("a customer token cannot have the login scope: %d %s", r.Code, r.Body.String())
+	}
+}
+
+func TestCustomerMakesALoginLinkForThemselves(t *testing.T) {
+	w := newWebFix(t)
+	path := fmt.Sprintf("/api/v1/accounts/%d/login-url", w.alice.ID)
+
+	secret := linkToken(t, w.req(w.admin, "POST", path, nil, w.sc, nil))
+	r := w.req(w.user, "POST", "/api/v1/auth/login-link", map[string]string{"token": secret}, nil, nil)
+	if r.Code != 200 {
+		t.Fatalf("exchange: %d %s", r.Code, r.Body.String())
+	}
+	var s *sess
+	for _, c := range r.Result().Cookies() {
+		if c.Name == userCookieName {
+			s = &sess{name: c.Name, cookie: c.Value, csrf: r.json()["csrf_token"].(string)}
+		}
+	}
+	if s == nil {
+		t.Fatal("no customer session cookie")
+	}
+	// a link must not breed further links or lasting access
+	for _, p := range []string{path, "/api/v1/auth/tokens"} {
+		if r := w.req(w.user, "POST", p, map[string]any{"name": "x"}, s, nil); r.Code != 403 {
+			t.Errorf("%s from a link session: %d %s", p, r.Code, r.Body.String())
+		}
+	}
+	// an API token is less than a session: it may not turn itself into one
+	tok := w.mkToken(w.sc, "read", "write")
+	if r := w.req(w.admin, "POST", path, nil, nil, bearer(tok)); r.Code != 403 {
+		t.Errorf("own link with an API token: %d %s", r.Code, r.Body.String())
+	}
+}
+
+func TestLoginLinksCanBeDeletedByWhoeverMadeThem(t *testing.T) {
+	w := newWebFix(t)
+	path := fmt.Sprintf("/api/v1/accounts/%d/login-url", w.alice.ID)
+	del := func(s *sess, h map[string]string) float64 {
+		t.Helper()
+		r := w.req(w.admin, "DELETE", path, nil, s, h)
+		if r.Code != 200 {
+			t.Fatalf("delete: %d %s", r.Code, r.Body.String())
+		}
+		return r.json()["deleted"].(float64)
+	}
+	exchange := func(secret string) int {
+		return w.req(w.user, "POST", "/api/v1/auth/login-link", map[string]string{"token": secret}, nil, nil).Code
+	}
+	mine := linkToken(t, w.req(w.admin, "POST", path, nil, w.sc, nil))
+	first := linkToken(t, w.req(w.admin, "POST", path, nil, w.sa, nil))
+	second := linkToken(t, w.req(w.admin, "POST", path, nil, w.sa, nil))
+
+	if n := del(nil, bearer(w.mkToken(w.sa, "login"))); n != 2 {
+		t.Errorf("the administrator's links: %v", n)
+	}
+	for _, s := range []string{first, second} {
+		if c := exchange(s); c != 401 {
+			t.Errorf("a deleted link still works: %d", c)
+		}
+	}
+	if c := exchange(mine); c != 200 {
+		t.Errorf("the customer's own link was deleted by somebody else: %d", c)
+	}
+	if n := del(w.sc, nil); n != 0 {
+		t.Errorf("a used link counted: %v", n)
+	}
+	own := linkToken(t, w.req(w.admin, "POST", path, nil, w.sc, nil))
+	if n := del(w.sc, nil); n != 1 || exchange(own) != 401 {
+		t.Errorf("own link: %v", n)
+	}
+	if r := w.req(w.admin, "DELETE", path, nil, nil, bearer(w.mkToken(w.sa, "read", "write"))); r.Code != 403 {
+		t.Errorf("without the login scope: %d", r.Code)
 	}
 }

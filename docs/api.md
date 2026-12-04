@@ -83,7 +83,14 @@ curl -H "$AUTH" -X POST $HX/accounts/5/login-url
 # {"url":"https://server.example.com:2083/login-link#...","expires_at":"2026-12-03T10:02:00.000Z"}
 ```
 
+`DELETE $HX/accounts/5/login-url` withdraws the unused links you made for that account (for one sent
+to the wrong place).
+
 Redirect the customer's browser to `url`. It needs a token with the `login` scope.
+
+A customer can also make a link to their own account in the panel (API and MCP page). That needs
+their signed-in session, not an API token, and the session the link opens cannot make further links
+or change the password, two-factor or tokens.
 
 - The link works **once** and for **2 minutes**. Make it when the customer clicks, not in advance, and do not store or e-mail it.
 - Only customer accounts that are active. A reseller reaches only its own customers, and only if allowed to sign in as them.
@@ -119,7 +126,7 @@ Administrators and resellers add `?account_id=<id>` to act on a customer.
 | Area | Endpoints |
 |---|---|
 | Who am I | `GET /auth/me` |
-| Accounts | `GET/POST /accounts`, `GET/PATCH/DELETE /accounts/{id}`, `POST /accounts/{id}/suspend`, `/unsuspend`, `/login-url` |
+| Accounts | `GET/POST /accounts`, `GET/PATCH/DELETE /accounts/{id}`, `POST /accounts/{id}/suspend`, `/unsuspend`, `/login-url` (`DELETE` withdraws unused links) |
 | Packages | `GET/POST /packages`, `GET/PUT/DELETE /packages/{id}` |
 | Reseller packages (administrators) | `GET/POST /reseller-packages`, `PUT/DELETE /reseller-packages/{id}` |
 | Reseller limits | `GET /accounts/{id}/reseller` (limits and allocation; the reseller itself or an administrator) |
