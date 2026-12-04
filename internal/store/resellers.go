@@ -109,7 +109,7 @@ func (s *Store) ListSharedPackages(ctx context.Context) ([]*Package, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*Package
 	for rows.Next() {
 		p, err := scanPackage(rows)
@@ -149,7 +149,7 @@ func (s *Store) ListResellerPackages(ctx context.Context) ([]*ResellerPackage, e
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []*ResellerPackage{}
 	for rows.Next() {
 		p, err := scanResellerPackage(rows)

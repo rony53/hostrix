@@ -58,7 +58,7 @@ func resetAdmin(cfg config.Config, args []string) error {
 	if err != nil {
 		return err
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 	u, err := st.GetUserByUsername(ctx, *user)
 	if err != nil {
 		return fmt.Errorf("user %q not found", *user)
@@ -92,7 +92,7 @@ func resetAdmin(cfg config.Config, args []string) error {
 					TargetID: *user, Detail: map[string]any{"disable_2fa": *no2fa}})
 			}
 		}
-		as.Close()
+		_ = as.Close()
 	}
 	fmt.Printf("New password for %s: %s\n(sign in and change it; all existing sessions were revoked)\n", *user, pw)
 	return nil
@@ -127,7 +127,7 @@ func doctor(cfg config.Config) error {
 		if err == nil && n == 0 {
 			err = fmt.Errorf("no active administrator")
 		}
-		st.Close()
+		_ = st.Close()
 	}
 	check("panel database + admin account", err)
 	if b, err := os.ReadFile(cfg.API.TLSCert); err == nil {
@@ -156,7 +156,7 @@ func doctor(cfg config.Config) error {
 	for _, addr := range []string{cfg.API.AdminListen, cfg.API.UserListen} {
 		conn, err := net.DialTimeout("tcp", "127.0.0.1"+addr, 3*time.Second) // listening check only; no TLS session
 		if err == nil {
-			conn.Close()
+			_ = conn.Close()
 		}
 		check("panel listening on "+addr, err)
 	}

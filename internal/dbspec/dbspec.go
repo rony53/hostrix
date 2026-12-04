@@ -3,7 +3,7 @@
 package dbspec
 
 import (
-	"crypto/sha1"
+	"crypto/sha1" //nolint:gosec // G505: MariaDB mysql_native_password is defined as SHA-1
 	"encoding/hex"
 	"fmt"
 	"net/netip"
@@ -95,7 +95,7 @@ func HostFromCIDR(s string) (string, error) {
 			return "", bad("0.0.0.0/0 would allow the whole internet")
 		}
 		m := uint32(0xffffffff) << (32 - p.Bits())
-		mask := netip.AddrFrom4([4]byte{byte(m >> 24), byte(m >> 16), byte(m >> 8), byte(m)})
+		mask := netip.AddrFrom4([4]byte{byte(m >> 24), byte(m >> 16), byte(m >> 8), byte(m)}) //nolint:gosec // G115: taking one byte at a time is intended
 		a := p.Masked().Addr()
 		if p.Bits() == 32 {
 			return a.String(), nil
@@ -140,7 +140,7 @@ func EscapeGrantDB(name string) string {
 // NativeHash computes the mysql_native_password hash of a password: "*" + upper(hex(sha1(sha1(pw)))).
 // The agent only ever receives this hash, so no plaintext database password crosses the socket or is stored.
 func NativeHash(password string) string {
-	h1 := sha1.Sum([]byte(password))
-	h2 := sha1.Sum(h1[:])
+	h1 := sha1.Sum([]byte(password)) //nolint:gosec // G401: required by mysql_native_password
+	h2 := sha1.Sum(h1[:]) //nolint:gosec // G401: required by mysql_native_password
 	return "*" + strings.ToUpper(hex.EncodeToString(h2[:]))
 }

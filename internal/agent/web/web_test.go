@@ -14,7 +14,7 @@ var testEnv = Env{HomeBase: "/home", VhostDir: "/etc/nginx/hostrix.d", CertDir: 
 	PHPSock: func(v string, uid int64) string { return "/run/php/hx-u" + itoa(uid) + "-" + v + ".sock" }}
 
 func itoa(i int64) string {
-	return strings.TrimSpace(strings.Replace(strings.Repeat(" ", 0)+fmtInt(i), " ", "", -1))
+	return strings.TrimSpace(strings.ReplaceAll(strings.Repeat(" ", 0)+fmtInt(i), " ", ""))
 }
 func fmtInt(i int64) string {
 	if i == 0 {

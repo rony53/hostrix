@@ -37,7 +37,7 @@ func (w *webFix) auditRows(t *testing.T, action string) (n int, text string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var s string
 		if err := rows.Scan(&s); err != nil {

@@ -32,7 +32,7 @@ func (s *Server) uiHandler() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		st, _ := f.Stat()
 		http.ServeContent(w, r, name, st.ModTime(), f)
 	})

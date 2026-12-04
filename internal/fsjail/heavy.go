@@ -79,7 +79,7 @@ func (j *Jail) copyTree(s, d string, overwrite bool, b *budget) error {
 	}
 	switch {
 	case fi.IsDir():
-		if err := j.root.Mkdir(d, perm(fi)); err != nil && !(overwrite && os.IsExist(err)) {
+		if err := j.root.Mkdir(d, perm(fi)); err != nil && (!overwrite || !os.IsExist(err)) {
 			return MapErr(err)
 		}
 		f, err := j.root.Open(s)
@@ -87,7 +87,7 @@ func (j *Jail) copyTree(s, d string, overwrite bool, b *budget) error {
 			return MapErr(err)
 		}
 		des, err := f.ReadDir(-1)
-		f.Close()
+		_ = f.Close()
 		if err != nil {
 			return MapErr(err)
 		}
@@ -105,7 +105,7 @@ func (j *Jail) copyTree(s, d string, overwrite bool, b *budget) error {
 		if err != nil {
 			return err
 		}
-		defer in.Close()
+		defer func() { _ = in.Close() }()
 		flags := os.O_WRONLY | os.O_CREATE | os.O_EXCL
 		if overwrite {
 			flags = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
@@ -114,7 +114,7 @@ func (j *Jail) copyTree(s, d string, overwrite bool, b *budget) error {
 		if err != nil {
 			return MapErr(err)
 		}
-		defer out.Close()
+		defer func() { _ = out.Close() }()
 		n, err := io.Copy(out, in)
 		if err != nil {
 			return MapErr(err)
@@ -272,7 +272,7 @@ func (j *Jail) addTree(aw archiveWriter, p, name, dest, tmp string, b *budget) e
 			return err
 		}
 		des, err := f.ReadDir(-1)
-		f.Close()
+		_ = f.Close()
 		if err != nil {
 			return err
 		}
@@ -286,7 +286,7 @@ func (j *Jail) addTree(aw archiveWriter, p, name, dest, tmp string, b *budget) e
 		if err != nil {
 			return err
 		}
-		defer in.Close()
+		defer func() { _ = in.Close() }()
 		if err := b.addBytes(fi.Size()); err != nil {
 			return err
 		}
@@ -329,7 +329,7 @@ func (j *Jail) Extract(src, destDir string, overwrite bool) (int64, int64, error
 	if err != nil {
 		return 0, 0, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if dd != "." {
 		if err := j.root.MkdirAll(dd, 0o755); err != nil {
 			return 0, 0, MapErr(err)
@@ -355,13 +355,13 @@ func (j *Jail) Extract(src, destDir string, overwrite bool) (int64, int64, error
 			if err != nil {
 				return 0, 0, invalid("not a valid gzip file")
 			}
-			defer gz.Close()
+			defer func() { _ = gz.Close() }()
 			r = gz
 		}
 		tr := tar.NewReader(r)
 		for {
 			h, err := tr.Next()
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				break
 			}
 			if err != nil {
@@ -418,7 +418,7 @@ func (j *Jail) extractOne(destDir, name string, fi fs.FileInfo, open func() (io.
 	if err != nil {
 		return invalid("cannot read archive member")
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 	out, err := j.root.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
 	if err != nil {
 		return MapErr(err)
@@ -451,7 +451,7 @@ func (j *Jail) isPreviewPage(p string) bool {
 	if err != nil {
 		return false
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	head, err := io.ReadAll(io.LimitReader(f, 512))
 	return err == nil && strings.Contains(string(head), proto.PreviewMarker)
 }

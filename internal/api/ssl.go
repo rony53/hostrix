@@ -48,7 +48,7 @@ func (s *Server) certNames(ctx context.Context, d *store.Domain) []string {
 func (s *Server) installCert(ctx context.Context, p *principal, d *store.Domain, o *store.User, typ, challenge string, autoRenew bool, certPEM, keyPEM string) error {
 	info, err := certs.Inspect(certPEM, keyPEM)
 	if err != nil {
-		return fmt.Errorf("%w: %v", validate.ErrInvalid, err)
+		return fmt.Errorf("%w: %w", validate.ErrInvalid, err)
 	}
 	if err := s.Agent.Call(ctx, proto.ActCertInstall, p.actor(), proto.CertInstallArgs{Owner: owner(o), Name: d.Name, CertPEM: certPEM, KeyPEM: keyPEM}, nil); err != nil {
 		return err

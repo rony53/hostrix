@@ -35,7 +35,7 @@ func (s *Store) ListCron(ctx context.Context, userID int64) ([]*CronJob, error) 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*CronJob
 	for rows.Next() {
 		j, err := scanCron(rows)

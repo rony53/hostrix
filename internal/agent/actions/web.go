@@ -197,7 +197,7 @@ func domainApply(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 	fail := func(err error) (any, error) {
 		rbErr := tx.Rollback()
 		if rbErr != nil {
-			return nil, fmt.Errorf("%w (rollback also failed: %v)", err, rbErr)
+			return nil, fmt.Errorf("%w (rollback also failed: %w)", err, rbErr)
 		}
 		return nil, err
 	}
@@ -346,7 +346,7 @@ func (e *Env) writePreview(home string, s *proto.DomainSpec) (err error) {
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	name := path.Join(s.DocRoot, "index.html")
 	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
 	if errors.Is(err, os.ErrExist) {
@@ -463,8 +463,8 @@ func (e *Env) removeAccountWeb(ctx context.Context, uid int64) []string {
 			if b, err := os.ReadFile(f); err == nil {
 				if m := reDomainHeader.FindSubmatch(b); m != nil {
 					name := string(m[1])
-					_ = os.RemoveAll(filepath.Join(e.Paths.HtpasswdDir, name))
-					_ = os.RemoveAll(filepath.Join(e.Paths.CertDir, name))
+					_ = os.RemoveAll(filepath.Join(e.Paths.HtpasswdDir, name)) //nolint:gosec // G703: the name comes from a header Hostrix wrote into its own vhost file
+					_ = os.RemoveAll(filepath.Join(e.Paths.CertDir, name)) //nolint:gosec // G703: the name comes from a header Hostrix wrote into its own vhost file
 				}
 			}
 			if err := os.Remove(f); err == nil {

@@ -1,6 +1,7 @@
 package mdb
 
 import (
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -13,7 +14,7 @@ func all(t *testing.T, in string) []string {
 	var out []string
 	for {
 		s, err := sp.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return out
 		}
 		if err != nil {

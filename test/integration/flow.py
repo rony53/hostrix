@@ -109,7 +109,8 @@ aid = acc["account"]["id"]
 check(acc["account"]["uid"] == 10000, "first hosting account gets uid 10000")
 pw = pwd.getpwnam("itest")
 check(pw.pw_uid == 10000 and pw.pw_dir == "/home/itest" and pw.pw_shell == "/usr/sbin/nologin", "linux user created")
-check(oct(os.stat("/home/itest").st_mode & 0o777) == "0o700", "home is 0700")
+# the primary domain is made with the account, so the web server already has its traverse ACL (which shows in the group bits)
+check((os.stat("/home/itest").st_mode & 0o707) == 0o700 and sh("bash", "-c", "getfacl -p /home/itest | grep -q '^group::---' && getfacl -p /home/itest | grep -q '^other::---'").returncode == 0, "home is closed to the group and everyone else")
 conf = open("/etc/systemd/system/user-10000.slice.d/50-hostrix.conf").read()
 check("MemoryMax=256M" in conf and "CPUQuota=50%" in conf, "cgroup drop-in rendered from package")
 

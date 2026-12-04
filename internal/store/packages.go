@@ -138,7 +138,7 @@ func (s *Store) ListPackages(ctx context.Context, viewer *User) ([]*Package, err
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*Package
 	for rows.Next() {
 		p, err := scanPackage(rows)

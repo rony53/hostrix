@@ -44,7 +44,7 @@ func (c *Client) Call(ctx context.Context, action string, actor proto.Actor, arg
 	if err != nil {
 		return fmt.Errorf("agent unavailable: %w", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	deadline := time.Now().Add(150 * time.Second)
 	if dl, ok := ctx.Deadline(); ok {
 		deadline = dl

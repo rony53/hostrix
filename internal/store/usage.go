@@ -85,7 +85,7 @@ func (s *Store) Traffic(ctx context.Context, userID int64, month string) ([]DayB
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []DayBytes{}
 	for rows.Next() {
 		var d DayBytes

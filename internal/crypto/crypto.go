@@ -34,7 +34,7 @@ func LoadKey(path string) (Key, error) {
 	if st.Mode().Perm()&0o007 != 0 {
 		return k, fmt.Errorf("key file %s is accessible by others (mode %o)", path, st.Mode().Perm())
 	}
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(path) //nolint:gosec // G304: the key path comes from the server configuration
 	if err != nil {
 		return k, err
 	}

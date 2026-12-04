@@ -22,7 +22,7 @@ func TestPlainHTTPOnAPanelPortIsSentToHTTPS(t *testing.T) {
 		_, _ = io.WriteString(w, "panel "+r.Proto)
 	})}
 	go func() { _ = srv.ServeTLS(redirectPlainHTTP(ln), crt, key) }()
-	defer srv.Close()
+	defer func() { _ = srv.Close() }()
 	addr := ln.Addr().String()
 	_, port, _ := net.SplitHostPort(addr)
 
@@ -61,7 +61,7 @@ func TestPlainHTTPOnAPanelPortIsSentToHTTPS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
 	_, _ = c.Write([]byte("nonsense\r\n\r\n"))
 	if b, _ := io.ReadAll(c); len(b) != 0 {

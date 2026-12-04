@@ -114,7 +114,7 @@ func Extract(r io.Reader, dir string) error {
 	if err != nil {
 		return fmt.Errorf("release archive: %w", err)
 	}
-	defer gz.Close()
+	defer func() { _ = gz.Close() }()
 	want := map[string]bool{}
 	for _, n := range Binaries {
 		want[n] = true
@@ -138,7 +138,7 @@ func Extract(r io.Reader, dir string) error {
 		if h.Size <= 0 || h.Size > maxBinary {
 			return fmt.Errorf("release archive: %s has an invalid size", name)
 		}
-		f, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755)
+		f, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755) //nolint:gosec // G302: program binaries must be executable
 		if err != nil {
 			return err
 		}

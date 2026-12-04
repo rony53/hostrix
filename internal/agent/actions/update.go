@@ -32,7 +32,7 @@ func (e *Env) fetch(ctx context.Context, url string, limit int64, w io.Writer) e
 	if err != nil {
 		return fmt.Errorf("download failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotFound {
 		return fmt.Errorf("no release has been published yet (404)")
 	}
@@ -67,7 +67,7 @@ func (e *Env) latestRelease(ctx context.Context) (selfupdate.Manifest, error) {
 	if err != nil {
 		return none, err
 	}
-	defer os.RemoveAll(tmp)
+	defer func() { _ = os.RemoveAll(tmp) }()
 	signers, sigFile := filepath.Join(tmp, "signers"), filepath.Join(tmp, "sig")
 	if err := os.WriteFile(signers, []byte(e.Signers), 0o600); err != nil {
 		return none, err
@@ -143,7 +143,7 @@ func updateApply(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	defer tarball.Close()
+	defer func() { _ = tarball.Close() }()
 	sum := sha256.New()
 	url := e.Paths.UpdateURL + "/download/v" + m.Version + "/" + selfupdate.Asset
 	if err := e.fetch(ctx, url, m.Size, io.MultiWriter(tarball, sum)); err != nil {

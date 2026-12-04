@@ -54,7 +54,7 @@ func run(log *slog.Logger, cfgPath string) error {
 	if err != nil {
 		return err
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 	if err := st.Migrate(ctx, db.Panel, "migrations"); err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func run(log *slog.Logger, cfgPath string) error {
 	if err != nil {
 		return err
 	}
-	defer as.Close()
+	defer func() { _ = as.Close() }()
 	if err := as.Migrate(ctx, db.Audit, "audit_migrations"); err != nil {
 		return err
 	}

@@ -17,7 +17,7 @@ func open(t *testing.T) *store.Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() { _ = s.Close() })
 	if err := s.Migrate(context.Background(), db.Panel, "migrations"); err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestAuditChain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer as.Close()
+	defer func() { _ = as.Close() }()
 	ctx := context.Background()
 	if err := as.Migrate(ctx, db.Audit, "audit_migrations"); err != nil {
 		t.Fatal(err)

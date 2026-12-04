@@ -5,6 +5,7 @@ package actions
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -61,9 +62,9 @@ func queryOne(t *testing.T, w *webT, q string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	var s string
-	if err := db.QueryRow(q).Scan(&s); err != nil && err != sql.ErrNoRows {
+	if err := db.QueryRow(q).Scan(&s); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		t.Fatal(err)
 	}
 	return s

@@ -61,7 +61,7 @@ func webmailLogin(ctx context.Context, e *Env, raw json.RawMessage) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	var owner int64
 	var login bool
 	err = db.QueryRowContext(ctx, `SELECT owner_uid, login FROM mailboxes WHERE address=?`, a.Address).Scan(&owner, &login)
@@ -80,7 +80,7 @@ func webmailLogin(ctx context.Context, e *Env, raw json.RawMessage) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	body, err := json.Marshal(webmailToken{User: a.Address, Pass: pass, Exp: time.Now().Add(webmailTokenTTL).Unix()})
+	body, err := json.Marshal(webmailToken{User: a.Address, Pass: pass, Exp: time.Now().Add(webmailTokenTTL).Unix()}) //nolint:gosec // G117: short-lived one-time mailbox login token
 	if err != nil {
 		return nil, err
 	}

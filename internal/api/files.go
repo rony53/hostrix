@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -102,7 +103,7 @@ func (rt *router) fsContentGet(w http.ResponseWriter, r *http.Request, p *princi
 		return
 	}
 	data, size, err := rt.readAll(r.Context(), p, t, r.URL.Query().Get("path"), maxEditBytes)
-	if err == errTooLarge {
+	if errors.Is(err, errTooLarge) {
 		writeProblem(w, 413, "too_large", "File too large to edit", fmt.Sprintf("%d bytes; download it instead", size), nil)
 		return
 	}
@@ -239,12 +240,6 @@ func (rt *router) fsDownload(w http.ResponseWriter, r *http.Request, p *principa
 		}
 		off += int64(len(resp.Data))
 	}
-}
-
-type pathReq struct {
-	Path      string `json:"path"`
-	Parents   bool   `json:"parents"`
-	Overwrite bool   `json:"overwrite"`
 }
 
 // simple wraps handlers that take a JSON body, run one op and return {} on success.

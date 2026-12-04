@@ -57,7 +57,7 @@ func (c Config) AuditDB() string { return filepath.Join(c.Paths.DataDir, "audit.
 // when allowMissing is true.
 func Load(path string, allowMissing bool) (Config, error) {
 	c := Default()
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(path) //nolint:gosec // G304: the path comes from the administrator
 	if err != nil {
 		if allowMissing && os.IsNotExist(err) {
 			return c, nil

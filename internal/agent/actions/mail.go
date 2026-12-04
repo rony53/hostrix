@@ -116,7 +116,7 @@ func openMailDB(p string) (*sql.DB, error) {
 	}
 	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(mailSchema); err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, fmt.Errorf("mail database: %w", err)
 	}
 	return db, nil
@@ -137,7 +137,7 @@ func ownedLogins(ctx context.Context, tx *sql.Tx, uid int64) (map[string]string,
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := map[string]string{}
 	for rows.Next() {
 		var a, v string
@@ -176,7 +176,7 @@ func ownedDKIM(ctx context.Context, tx *sql.Tx, uid int64) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []string
 	for rows.Next() {
 		var n, s string
@@ -216,7 +216,7 @@ func mailSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -331,7 +331,7 @@ func purgeMail(home string, a *proto.MailSyncArgs) error {
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	for _, p := range a.Purge {
 		if live[p] {
 			continue
@@ -353,7 +353,7 @@ func (e *Env) removeAccountMail(ctx context.Context, uid int64) []string {
 	if err != nil {
 		return []string{"mail: " + err.Error()}
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return []string{"mail: " + err.Error()}

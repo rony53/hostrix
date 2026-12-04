@@ -49,7 +49,7 @@ func (in *installer) mailServer(ctx context.Context) error {
 func (in *installer) mailInstall(ctx context.Context) error {
 	preseed := fmt.Sprintf("postfix postfix/main_mailer_type select Internet Site\npostfix postfix/mailname string %s\n", in.host)
 	if res, err := in.Run.Run(ctx, execx.Cmd{Bin: "debconf-set-selections", Stdin: strings.NewReader(preseed)}); err != nil || res.Code != 0 {
-		return fmt.Errorf("debconf preseed failed: %v %s", err, res.Stderr)
+		return fmt.Errorf("debconf preseed failed: %v %s", fmt.Sprint(err), res.Stderr)
 	}
 	opts := []string{"-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Options::=--force-confold", "install", "-y"}
 	if in.livePanel { // services are held back by InstallMail; and nothing in use may be removed
@@ -57,13 +57,13 @@ func (in *installer) mailInstall(ctx context.Context) error {
 	} else {
 		policy := in.path("/usr/sbin/policy-rc.d") // no service may start before it is configured
 		if err := os.WriteFile(policy, []byte("#!/bin/sh\nexit 101\n"), 0o755); err == nil {
-			defer os.Remove(policy)
+			defer func() { _ = os.Remove(policy) }()
 		}
 	}
 	args := append(opts, mailPackages...)
 	res, err := in.Run.Run(ctx, execx.Cmd{Bin: "apt-get", Args: args, Timeout: 15 * time.Minute})
 	if err != nil || res.Code != 0 {
-		return fmt.Errorf("mail packages could not be installed: %v %s", err, aptReason(res))
+		return fmt.Errorf("mail packages could not be installed: %v %s", fmt.Sprint(err), aptReason(res))
 	}
 	return nil
 }

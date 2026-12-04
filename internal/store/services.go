@@ -50,7 +50,7 @@ func (s *Store) ListDatabases(ctx context.Context, userID int64) ([]*Database, e
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*Database
 	for rows.Next() {
 		var d Database
@@ -130,7 +130,7 @@ func (s *Store) loadGrants(ctx context.Context, u *DBUser) error {
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	u.Grants = []DBGrantRow{}
 	for rows.Next() {
 		var g DBGrantRow
@@ -170,12 +170,12 @@ func (s *Store) ListDBUsers(ctx context.Context, userID int64) ([]*DBUser, error
 	for rows.Next() {
 		var u DBUser
 		if err := rows.Scan(&u.ID, &u.UserID, &u.Name, &u.PasswordHash, &u.MaxConns, &u.CreatedAt); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		out = append(out, &u)
 	}
-	rows.Close()
+	_ = rows.Close()
 	for _, u := range out {
 		if err := s.loadGrants(ctx, u); err != nil {
 			return nil, err
@@ -213,7 +213,7 @@ func (s *Store) ListRemoteHosts(ctx context.Context, userID int64) ([]string, er
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []string{}
 	for rows.Next() {
 		var c string
@@ -292,7 +292,7 @@ func (s *Store) ListZones(ctx context.Context, userID int64) ([]*DNSZone, error)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*DNSZone
 	for rows.Next() {
 		z, err := scanZone(rows)
@@ -310,7 +310,7 @@ func (s *Store) ListAllZones(ctx context.Context) ([]*DNSZone, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*DNSZone
 	for rows.Next() {
 		z, err := scanZone(rows)
@@ -360,7 +360,7 @@ func (s *Store) ListRecords(ctx context.Context, zoneID int64) ([]*DNSRecord, er
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*DNSRecord
 	for rows.Next() {
 		var r DNSRecord
@@ -443,7 +443,7 @@ func (s *Store) DefaultTemplate(ctx context.Context) (int64, []DNSRecord, error)
 	if err != nil {
 		return 0, nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []DNSRecord
 	for rows.Next() {
 		var r DNSRecord
@@ -481,7 +481,7 @@ func (s *Store) ListClusterNodes(ctx context.Context) ([]*ClusterNode, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []*ClusterNode{}
 	for rows.Next() {
 		var n ClusterNode
@@ -568,7 +568,7 @@ func (s *Store) ListFTP(ctx context.Context, userID int64) ([]*FTPAccount, error
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*FTPAccount
 	for rows.Next() {
 		a, err := scanFTP(rows)
@@ -603,7 +603,7 @@ func (s *Store) ListSSHKeys(ctx context.Context, userID int64) ([]*SSHKey, error
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []*SSHKey{}
 	for rows.Next() {
 		var k SSHKey

@@ -6,6 +6,7 @@ package helper
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -60,14 +61,12 @@ func Main() (rc int) {
 	if err != nil {
 		return fail("internal", err.Error())
 	}
-	defer j.Close()
+	defer func() { _ = j.Close() }()
 	resp, err := j.Do(&in.Req)
 	if err != nil {
 		var je *fsjail.Error
-		if e, ok := err.(*fsjail.Error); ok {
-			je = e
-		} else {
-			je = fsjail.MapErr(err).(*fsjail.Error)
+		if !errors.As(fsjail.MapErr(err), &je) { // MapErr always yields a *fsjail.Error
+			return fail("internal", err.Error())
 		}
 		return fail(je.Code, je.Msg)
 	}

@@ -72,7 +72,7 @@ func measureHome(ctx context.Context, home string) (*proto.UsageDisk, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	var d proto.UsageDisk
 	err = fs.WalkDir(root.FS(), ".", func(p string, entry fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
@@ -146,7 +146,7 @@ func logHead(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	b := make([]byte, maxHeadLine)
 	n, err := io.ReadFull(f, b)
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
@@ -166,7 +166,7 @@ func countFrom(ctx context.Context, path string, offset int64, days map[string]i
 	if err != nil {
 		return offset, false, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if _, err := f.Seek(offset, io.SeekStart); err != nil {
 		return offset, false, err
 	}

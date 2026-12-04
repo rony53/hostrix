@@ -168,7 +168,7 @@ func (rt *router) runTool(r *http.Request, p *principal, t mcpTool, args map[str
 		}
 		rd = bytes.NewReader(b)
 	}
-	in, err := http.NewRequestWithContext(r.Context(), method, "https://panel.invalid"+target.String(), rd)
+	in, err := http.NewRequestWithContext(r.Context(), method, "https://panel.invalid"+target.String(), rd) //nolint:gosec // G704: fixed placeholder host, served in process
 	if err != nil {
 		return "invalid request", true
 	}

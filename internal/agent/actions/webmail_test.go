@@ -24,7 +24,7 @@ func execMail(t *testing.T, w *webT, q string, args ...any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	if _, err := db.Exec(q, args...); err != nil {
 		t.Fatal(err)
 	}
