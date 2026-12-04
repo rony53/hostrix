@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { api, Pkg, User } from "../api";
 import ManageAccount from "../components/ManageAccount";
 import { access } from "../apiAccess";
+import { ResellerPkg, resellers } from "../resellerApi";
 import { Page } from "../nav";
 
 export default function Accounts({ me, go }: { me: User; go: (p: Page) => void }) {
@@ -11,7 +12,9 @@ export default function Accounts({ me, go }: { me: User; go: (p: Page) => void }
   const [packages, setPackages] = useState<Pkg[]>([]);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
-  const [form, setForm] = useState({ username: "", email: "", password: "", role: "user", package_id: "" });
+  const [form, setForm] = useState({ username: "", email: "", password: "", role: "user", package_id: "", reseller_package_id: "" });
+  const [resellerPkgs, setResellerPkgs] = useState<ResellerPkg[]>([]);
+  useEffect(() => { if (me.role === "admin") resellers.packages().then((r) => setResellerPkgs(r.reseller_packages)).catch(() => undefined); }, [me.role]);
 
   const load = () => api.accounts().then((r) => setAccounts(r.accounts)).catch((e) => setError(e.message));
   useEffect(() => { load(); if (canManage) api.packages().then((r) => setPackages(r.packages)).catch(() => undefined); }, [canManage]);
@@ -19,9 +22,10 @@ export default function Accounts({ me, go }: { me: User; go: (p: Page) => void }
   async function create(e: FormEvent) {
     e.preventDefault(); setError(""); setNote("");
     try {
-      const r = await api.createAccount({ ...form, package_id: form.role === "user" ? Number(form.package_id) : undefined });
+      const r = await api.createAccount({ ...form, package_id: form.role === "user" ? Number(form.package_id) : undefined,
+        reseller_package_id: form.role === "reseller" && form.reseller_package_id ? Number(form.reseller_package_id) : undefined });
       setNote(`Created ${r.account.username}.` + (r.warnings?.length ? ` Warnings: ${r.warnings.join("; ")}` : ""));
-      setForm({ username: "", email: "", password: "", role: "user", package_id: "" });
+      setForm({ username: "", email: "", password: "", role: "user", package_id: "", reseller_package_id: "" });
       load();
     } catch (err) { setError(err instanceof Error ? err.message : "failed"); }
   }
@@ -65,6 +69,11 @@ export default function Accounts({ me, go }: { me: User; go: (p: Page) => void }
             <div><label className="label" htmlFor="npk">Package</label>
               <select id="npk" className="input" value={form.package_id} onChange={(e) => setForm({ ...form, package_id: e.target.value })} required>
                 <option value="">Select…</option>{packages.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.disk_mb} MB)</option>)}</select></div>
+          )}
+          {form.role === "reseller" && (
+            <div><label className="label" htmlFor="nrp">Reseller package</label>
+              <select id="nrp" className="input" value={form.reseller_package_id} onChange={(e) => setForm({ ...form, reseller_package_id: e.target.value })}>
+                <option value="">None (no limits)</option>{resellerPkgs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
           )}
           <div className="flex items-end"><button className="btn">Create</button></div>
         </form>

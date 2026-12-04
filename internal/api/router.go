@@ -91,6 +91,14 @@ func (rt *router) routes() {
 	m.HandleFunc("GET /api/v1/accounts/{id}/usage", rt.authed(rt.usageGet, routeOpts{}))
 	m.HandleFunc("POST /api/v1/accounts/{id}/usage/refresh", rt.authed(rt.usageRefresh, routeOpts{}))
 
+	m.HandleFunc("GET /api/v1/accounts/{id}/reseller", rt.authed(rt.resellerOverview, routeOpts{}))
+
+	// reseller packages (administrators)
+	m.HandleFunc("GET /api/v1/reseller-packages", rt.authed(rt.resellerPackageList, routeOpts{}))
+	m.HandleFunc("POST /api/v1/reseller-packages", rt.authed(rt.resellerPackageCreate, routeOpts{}))
+	m.HandleFunc("PUT /api/v1/reseller-packages/{id}", rt.authed(rt.resellerPackageUpdate, routeOpts{}))
+	m.HandleFunc("DELETE /api/v1/reseller-packages/{id}", rt.authed(rt.resellerPackageDelete, routeOpts{}))
+
 	// packages
 	m.HandleFunc("GET /api/v1/packages", rt.authed(rt.packageList, routeOpts{}))
 	m.HandleFunc("POST /api/v1/packages", rt.authed(rt.packageCreate, routeOpts{}))

@@ -8,6 +8,7 @@ import { generatePassword } from "./CreateDatabase";
 import { Block, HeadButton, PageHead } from "./DbUi";
 import Icon, { IconName, Tone } from "./Icon";
 import Modal from "./Modal";
+import ResellerAllowance from "./ResellerAllowance";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
 const tools: [string, Page, IconName, Tone][] = [
@@ -79,6 +80,8 @@ export default function ManageAccount({ me, account, packages, go, onBack, onCha
           </form>
         </Block>
       )}
+
+      {account.role === "reseller" && me.role === "admin" && <ResellerAllowance account={account} />}
 
       <Block title="Access" text="Set a new panel password, suspend the account or delete it.">
         <div className="flex flex-wrap gap-2">

@@ -15,6 +15,7 @@ import Git from "./pages/Git";
 import { DomainFocus, Page, pageTitles, sectionsFor } from "./nav";
 import Accounts from "./pages/Accounts";
 import Packages from "./pages/Packages";
+import ResellerPackages from "./pages/ResellerPackages";
 import Security from "./pages/Security";
 import Domains from "./pages/Domains";
 import Files from "./pages/Files";
@@ -146,7 +147,8 @@ export default function App() {
         {page === "apps" && <Apps me={user} />}
         {page === "git" && <Git me={user} />}
         {page === "accounts" && <Accounts me={user} go={go} />}
-        {page === "packages" && canManage && <Packages />}
+        {page === "packages" && canManage && <Packages me={user} />}
+        {page === "resellerpackages" && isAdmin && <ResellerPackages />}
         {page === "domains" && <Domains me={user} focus={focus} />}
         {page === "files" && <Files me={user} dark={dark} />}
         {page === "databases" && <Databases me={user} />}

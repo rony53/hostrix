@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, fmtBytes, fmtUptime, Service, Stats, UpdateInfo, User } from "../api";
 import { Row, SearchBox, SideCard, SideRow, TileSections } from "../components/Dash";
+import { planRows } from "../components/ResellerPlan";
+import { access } from "../apiAccess";
+import { ResellerOverview, resellers } from "../resellerApi";
 import { matches, Page, sectionsFor } from "../nav";
 
 // Dashboard for administrators and resellers (customers get UserHome).
@@ -32,6 +35,21 @@ export default function Home({ me, go }: { me: User; go: (p: Page) => void }) {
     return () => { alive = false; clearInterval(t); };
   }, [admin]);
 
+  const reseller = me.role === "reseller";
+  const [plan, setPlan] = useState<ResellerOverview | null>(null);
+  const [actual, setActual] = useState<{ disk: number; traffic: number }>();
+  const [suspended, setSuspended] = useState<string[]>([]);
+  useEffect(() => {
+    if (!reseller) return;
+    let alive = true;
+    resellers.overview(me.id).then((r) => alive && setPlan(r)).catch(() => undefined);
+    access.usageList(new Date().toISOString().slice(0, 7)).then((r) => alive && setActual({
+      disk: r.accounts.reduce((n, a) => n + a.disk.total_bytes, 0), traffic: r.accounts.reduce((n, a) => n + a.bandwidth.bytes, 0),
+    })).catch(() => undefined);
+    api.accounts().then((r) => alive && setSuspended(r.accounts.filter((a) => a.status === "suspended").map((a) => a.username))).catch(() => undefined);
+    return () => { alive = false; };
+  }, [reseller, me.id]);
+
   // Counts are best effort: a sidebar row is simply omitted if its request fails.
   useEffect(() => {
     let alive = true;
@@ -39,13 +57,13 @@ export default function Home({ me, go }: { me: User; go: (p: Page) => void }) {
     Promise.all([
       row(api.accounts(), (r) => [
         { label: "User accounts", value: String(r.accounts.filter((a) => a.role === "user").length) },
-        { label: "Resellers", value: String(r.accounts.filter((a) => a.role === "reseller").length) },
+        ...(admin ? [{ label: "Resellers", value: String(r.accounts.filter((a) => a.role === "reseller").length) }] : []),
         { label: "Suspended", value: String(r.accounts.filter((a) => a.status === "suspended").length), bad: r.accounts.some((a) => a.status === "suspended") },
       ]),
       row(api.packages(), (r) => [{ label: "Packages", value: String(r.packages.length) }]),
     ]).then((all) => alive && setCounts(all.flat()));
     return () => { alive = false; };
-  }, []);
+  }, [admin]);
 
   const sections = sectionsFor(me.role).map((s) => ({ ...s, tiles: s.tiles.filter((t) => matches(t, query)) })).filter((s) => s.tiles.length);
   const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -69,12 +87,22 @@ export default function Home({ me, go }: { me: User; go: (p: Page) => void }) {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <TileSections sections={sections} query={query} onTile={(t) => go(t.page)} />
         <aside className="space-y-3" aria-label="Statistics">
+          {reseller && (
+            <SideCard title="Your reseller plan" subtitle={plan ? plan.limits.package_name ?? "No package: no limits" : "Loading…"} onMore={() => go("usage")}>
+              {plan && planRows(plan, actual).map((r) => <SideRow key={r.label} r={r} />)}
+            </SideCard>
+          )}
           <SideCard title="Account statistics" subtitle="Accounts under your control" onMore={() => go("accounts")}>
             {counts.map((r) => <SideRow key={r.label} r={r} />)}
           </SideCard>
           {admin && (
             <SideCard title="Server usage" subtitle={stats ? `${stats.hostname} · up ${fmtUptime(stats.uptime_secs)}` : "Loading…"} onMore={() => go("status")}>
               {usage.map((r) => <SideRow key={r.label} r={r} />)}
+            </SideCard>
+          )}
+          {reseller && (
+            <SideCard title="Needs attention" subtitle={suspended.length ? `${suspended.length} suspended` : "No suspended accounts"} onMore={() => go("accounts")}>
+              {suspended.map((name) => <SideRow key={name} r={{ label: name, value: "suspended", bad: true }} />)}
             </SideCard>
           )}
           {admin && (

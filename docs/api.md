@@ -120,6 +120,8 @@ Administrators and resellers add `?account_id=<id>` to act on a customer.
 | Who am I | `GET /auth/me` |
 | Accounts | `GET/POST /accounts`, `GET/PATCH/DELETE /accounts/{id}`, `POST /accounts/{id}/suspend`, `/unsuspend`, `/login-url` |
 | Packages | `GET/POST /packages`, `GET/PUT/DELETE /packages/{id}` |
+| Reseller packages (administrators) | `GET/POST /reseller-packages`, `PUT/DELETE /reseller-packages/{id}` |
+| Reseller limits | `GET /accounts/{id}/reseller` (limits and allocation; the reseller itself or an administrator) |
 | Usage | `GET /usage`, `GET /accounts/{id}/usage`, `POST /accounts/{id}/usage/refresh` |
 | Domains | `GET/POST /domains`, `GET/PATCH/DELETE /domains/{id}`; below a domain: `/redirects`, `/php`, `/error-pages`, `/protected-dirs`, `/certificate` (`/issue`, `/upload`, `/self-signed`) |
 | DNS | `GET /dns/zones`, `GET/POST /dns/zones/{id}/records`, `PUT/DELETE /dns/zones/{id}/records/{rid}`, `POST /dns/zones/{id}/dnssec` |
@@ -129,6 +131,13 @@ Administrators and resellers add `?account_id=<id>` to act on a customer.
 | Files | `GET /files/list`, `GET/PUT /files/content`, `GET /files/download`, `POST /files/{upload,mkdir,move,copy,delete,chmod,archive,extract}` |
 | Applications | `/apps`, `/git`, `/cron-jobs`, `/backups` |
 | Server (administrators) | `GET /server/stats`, `GET /server/services`, `GET/PUT /server/settings` |
+
+### Reseller packages
+
+- Fields: `name`, `max_accounts`, `max_disk_mb`, `max_bandwidth_mb` (`0` = unlimited), `allow_overcommit`, `can_manage_packages`, `can_impersonate`.
+- Give one to a reseller with `reseller_package_id` on `POST /accounts` (role `reseller`) or `PATCH /accounts/{id}`; `0` removes it, which leaves the reseller unlimited. Editing a package changes all its resellers; a package in use cannot be deleted.
+- Disk and bandwidth limits cap the sum of the hosting packages of the reseller's customers, so a hosting package with an unlimited value cannot be used under a limit. `allow_overcommit` switches both caps off. Going over answers `403 quota_exceeded`. Existing accounts are kept when a limit is lowered.
+- Without `can_manage_packages` a reseller cannot create or change hosting packages; it uses its own earlier ones and the administrators' packages that have shared isolation and no shell access.
 
 More behaviour is described in [api-design.md](api-design.md) in the Hostrix repository.
 
