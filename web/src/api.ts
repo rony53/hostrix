@@ -83,7 +83,7 @@ export const api = {
   stats: () => request<Stats>("GET", "/server/stats"),
   services: () => request<{ services: Service[] }>("GET", "/server/services"),
   serviceOp: (name: string, op: string) => request<unknown>("POST", `/server/services/${name}/${op}`),
-  accounts: () => request<{ accounts: User[] }>("GET", "/accounts"),
+  accounts: () => request<{ accounts: User[] }>("GET", "/accounts?limit=500"),
   createAccount: (b: { username: string; email: string; password: string; role: string; package_id?: number; reseller_package_id?: number }) =>
     request<{ account: User; warnings?: string[] }>("POST", "/accounts", b),
   suspend: (id: number, reason: string) => request<unknown>("POST", `/accounts/${id}/suspend`, { reason }),

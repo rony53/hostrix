@@ -14,6 +14,7 @@ import Apps from "./pages/Apps";
 import Git from "./pages/Git";
 import { DomainFocus, Page, pageTitles, sectionsFor } from "./nav";
 import Accounts from "./pages/Accounts";
+import AddUser from "./pages/AddUser";
 import Packages from "./pages/Packages";
 import ResellerPackages from "./pages/ResellerPackages";
 import Security from "./pages/Security";
@@ -59,6 +60,7 @@ export default function App() {
   const [focus, setFocus] = useState<DomainFocus>();
   const [domainId, setDomainId] = useState<number>();
   const [notice, setNotice] = useState("");
+  const [added, setAdded] = useState<{ note: string; manage?: number }>(); // result of "Add new user"
 
   useEffect(() => {
     Promise.resolve(loginLink)
@@ -101,7 +103,7 @@ export default function App() {
   const isAdmin = user.role === "admin";
   const canManage = isAdmin || user.role === "reseller";
   const menu = [...new Set<Page>(["dashboard", ...sectionsFor(user.role).flatMap((x) => x.tiles.map((t) => t.page))])];
-  const go = (p: Page, f?: DomainFocus) => { setFocus(f); setPage(p); setMenuOpen(false); window.scrollTo(0, 0); };
+  const go = (p: Page, f?: DomainFocus) => { setAdded(undefined); setFocus(f); setPage(p); setMenuOpen(false); window.scrollTo(0, 0); };
   const headBtn = "rounded bg-sky-900/60 px-3 py-1.5 text-sm text-white hover:bg-sky-900";
 
   return (
@@ -131,6 +133,7 @@ export default function App() {
       <main className="mx-auto max-w-[1500px] px-4 py-4">
         <nav aria-label="Breadcrumb" className="mb-3 text-xs">
           <button className="text-sky-700 hover:underline dark:text-sky-300" onClick={() => go("dashboard")}>Dashboard</button>
+          {page === "adduser" && <span> / <button className="text-sky-700 hover:underline dark:text-sky-300" onClick={() => go("accounts")}>Accounts</button></span>}
           {page !== "dashboard" && <span> / {pageTitles[page]}</span>}
         </nav>
         {notice && <p role="alert" className="mb-3 rounded border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{notice}</p>}
@@ -146,7 +149,8 @@ export default function App() {
         {page === "backups" && <Backups me={user} />}
         {page === "apps" && <Apps me={user} />}
         {page === "git" && <Git me={user} />}
-        {page === "accounts" && <Accounts me={user} go={go} />}
+        {page === "accounts" && <Accounts me={user} go={go} added={added} />}
+        {page === "adduser" && canManage && <AddUser me={user} onDone={(note, manage) => { go("accounts"); setAdded({ note, manage }); }} />}
         {page === "packages" && canManage && <Packages me={user} />}
         {page === "resellerpackages" && isAdmin && <ResellerPackages />}
         {page === "domains" && <Domains me={user} focus={focus} />}

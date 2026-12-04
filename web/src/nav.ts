@@ -3,7 +3,7 @@
 import { User } from "./api";
 import { IconName, Tone } from "./components/Icon";
 
-export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "phpversions" | "servernames" | "update" | "status" | "accounts" | "packages" | "resellerpackages" | "domains" | "files" | "databases" | "dns" | "access" | "mail" | "security" | "api" | "apidocs" | "usage";
+export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "phpversions" | "servernames" | "update" | "status" | "accounts" | "adduser" | "packages" | "resellerpackages" | "domains" | "files" | "databases" | "dns" | "access" | "mail" | "security" | "api" | "apidocs" | "usage";
 
 export type DomainTab = "settings" | "ssl" | "redirects" | "php" | "errors" | "protect";
 // What the Domains page should open on when it is reached from a tile.
@@ -12,7 +12,7 @@ export interface Tile { label: string; page: Page; icon: IconName; tone?: Tone; 
 export interface Section { title: string; tiles: Tile[] }
 
 export const pageTitles: Record<Page, string> = {
-  dashboard: "Dashboard", apps: "Node.js Apps", git: "Git Deploy", backups: "Backups", cron: "Cron Jobs", php: "PHP INI Settings", phpversions: "PHP Versions", servernames: "Server Name and Nameservers", update: "Update Hostrix", status: "Server status", accounts: "Accounts", packages: "Packages", resellerpackages: "Reseller Packages", domains: "Domains",
+  dashboard: "Dashboard", apps: "Node.js Apps", git: "Git Deploy", backups: "Backups", cron: "Cron Jobs", php: "PHP INI Settings", phpversions: "PHP Versions", servernames: "Server Name and Nameservers", update: "Update Hostrix", status: "Server status", accounts: "Accounts", adduser: "Add new user", packages: "Packages", resellerpackages: "Reseller Packages", domains: "Domains",
   files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", mail: "E-mail", security: "Password and Security", api: "API and MCP", apidocs: "API Documentation", usage: "Disk and Bandwidth Use",
 };
 
@@ -60,7 +60,7 @@ export function sectionsFor(role: User["role"]): Section[] {
   if (role === "user") return customerSections;
   const out: Section[] = [];
   if (manager) out.push({ title: "Account Manager", tiles: [
-    { label: "Add New Account", page: "accounts", icon: "userPlus", words: "create user reseller admin" },
+    { label: "Add New Account", page: "adduser", icon: "userPlus", words: "create user reseller admin" },
     { label: "All Accounts", page: "accounts", icon: "users", words: "users suspend delete" },
     { label: "Hosting Packages", page: "packages", icon: "box", words: "plans limits quota" },
     ...(admin ? [{ label: "Reseller Packages", page: "resellerpackages", icon: "box", tone: "purple", words: "reseller plans limits allowance" } as Tile] : []),
