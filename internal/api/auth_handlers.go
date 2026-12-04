@@ -266,6 +266,11 @@ func (rt *router) totpVerify(w http.ResponseWriter, r *http.Request, p *principa
 		s.fail(w, r, err, false)
 		return
 	}
+	// links made before two-factor was on would still skip it
+	if _, err := s.Store.DeleteLoginLinks(r.Context(), p.User.ID, p.User.ID, ""); err != nil {
+		s.fail(w, r, err, false)
+		return
+	}
 	s.auditLog(r, p, "auth.totp.enable", "user", strconv.FormatInt(p.User.ID, 10), "success", nil)
 	writeJSON(w, 200, map[string]any{"enabled": true, "recovery_codes": plain})
 }

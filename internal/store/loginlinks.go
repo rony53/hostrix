@@ -6,6 +6,10 @@ import (
 	"errors"
 )
 
+// LoginLinkNever is the expiry of a link that stays until it is used or deleted. It sorts after
+// every real timestamp.
+const LoginLinkNever = "9999-12-31T23:59:59.000Z"
+
 // LoginLink is a pending one-time sign-in link. Only the hash of its secret is stored.
 type LoginLink struct {
 	TokenHash string
@@ -26,11 +30,31 @@ func (s *Store) CreateLoginLink(ctx context.Context, l LoginLink) error {
 	})
 }
 
-// DeleteLoginLinks removes the unused links somebody made for an account and says how many of
-// them still worked.
-func (s *Store) DeleteLoginLinks(ctx context.Context, userID, createdBy int64) (n int64, err error) {
+// ListLoginLinks returns the unused links somebody made for an account, the first to expire first.
+func (s *Store) ListLoginLinks(ctx context.Context, userID, createdBy int64) ([]LoginLink, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT token_hash,expires_at FROM login_links WHERE user_id=? AND created_by=? AND expires_at >= ?
+		ORDER BY expires_at, token_hash`, userID, createdBy, Now())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []LoginLink
+	for rows.Next() {
+		l := LoginLink{UserID: userID, CreatedBy: createdBy}
+		if err := rows.Scan(&l.TokenHash, &l.ExpiresAt); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+// DeleteLoginLinks removes the unused links somebody made for an account, or only the one with
+// tokenHash if that is given, and says how many of them still worked.
+func (s *Store) DeleteLoginLinks(ctx context.Context, userID, createdBy int64, tokenHash string) (n int64, err error) {
 	err = s.Write(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `DELETE FROM login_links WHERE user_id=? AND created_by=? AND expires_at >= ?`, userID, createdBy, Now())
+		res, err := tx.ExecContext(ctx, `DELETE FROM login_links WHERE user_id=? AND created_by=? AND expires_at >= ? AND (?='' OR token_hash=?)`,
+			userID, createdBy, Now(), tokenHash, tokenHash)
 		if err != nil {
 			return err
 		}

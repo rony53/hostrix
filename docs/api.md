@@ -92,7 +92,12 @@ A customer can also make a link to their own account in the panel (API and MCP p
 their signed-in session, not an API token, and the session the link opens cannot make further links
 or change the password, two-factor or tokens.
 
-- The link works **once** and for **2 minutes**. Make it when the customer clicks, not in advance, and do not store or e-mail it.
+- The link works **once**, and for **2 minutes** unless a longer time is asked for. With an API token
+  it is always 2 minutes: make it when the customer clicks.
+- A signed-in user may send `{"expires_in_minutes": 1440}` (up to 525600), or `0` for a link that
+  does not expire (`expires_at` is then `null`). `GET` lists your unused links to the account;
+  `DELETE` withdraws them, or one with `?link=<id>`. Changing the password, turning on two-factor
+  or suspending the account removes them.
 - Only customer accounts that are active. A reseller reaches only its own customers, and only if allowed to sign in as them.
 - No password or two-factor code is asked: whoever opens the link is in the account.
 - The session lasts 30 minutes, is recorded in the audit log with both names, and cannot change the password, two-factor settings or API tokens.

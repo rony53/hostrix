@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func (e *env) mkToken(h *sess, scopes ...string) string {
@@ -231,5 +232,89 @@ func TestLoginLinksCanBeDeletedByWhoeverMadeThem(t *testing.T) {
 	}
 	if r := w.req(w.admin, "DELETE", path, nil, nil, bearer(w.mkToken(w.sa, "read", "write"))); r.Code != 403 {
 		t.Errorf("without the login scope: %d", r.Code)
+	}
+}
+
+func TestLoginURLExpiryCanBeChosen(t *testing.T) {
+	w := newWebFix(t)
+	path := fmt.Sprintf("/api/v1/accounts/%d/login-url", w.alice.ID)
+	exchange := func(secret string) int {
+		return w.req(w.user, "POST", "/api/v1/auth/login-link", map[string]string{"token": secret}, nil, nil).Code
+	}
+	make := func(minutes int) (string, resp) {
+		r := w.req(w.admin, "POST", path, map[string]any{"expires_in_minutes": minutes}, w.sc, nil)
+		return linkToken(t, r), r
+	}
+	links := func() []any {
+		t.Helper()
+		r := w.req(w.admin, "GET", path, nil, w.sc, nil)
+		if r.Code != 200 {
+			t.Fatalf("list: %d %s", r.Code, r.Body.String())
+		}
+		return r.json()["links"].([]any)
+	}
+
+	forever, r := make(0)
+	if v, ok := r.json()["expires_at"]; !ok || v != nil {
+		t.Errorf("a link without expiry: %v", r.json())
+	}
+	day, rd := make(24 * 60)
+	if at := rd.json()["expires_at"].(string); at < time.Now().Add(23*time.Hour).UTC().Format("2006-01-02T15:04") {
+		t.Errorf("one day: %s", at)
+	}
+	got := links()
+	if len(got) != 2 || got[1].(map[string]any)["expires_at"] != nil || strings.Contains(fmt.Sprint(got), forever) {
+		t.Fatalf("list: %v", got)
+	}
+	// deleting one leaves the other
+	if r := w.req(w.admin, "DELETE", path+"?link="+rd.json()["id"].(string), nil, w.sc, nil); r.json()["deleted"] != float64(1) {
+		t.Errorf("delete one: %s", r.Body.String())
+	}
+	if c := exchange(day); c != 401 {
+		t.Errorf("deleted link: %d", c)
+	}
+	if c := exchange(forever); c != 200 {
+		t.Errorf("lasting link: %d", c)
+	}
+	if c := exchange(forever); c != 401 {
+		t.Errorf("a lasting link still works only once: %d", c)
+	}
+
+	for _, bad := range []int{-1, 525601} {
+		if r := w.req(w.admin, "POST", path, map[string]any{"expires_in_minutes": bad}, w.sc, nil); r.Code != 422 {
+			t.Errorf("%d minutes: %d", bad, r.Code)
+		}
+	}
+	tok := bearer(w.mkToken(w.sa, "login"))
+	for _, m := range []int{0, 60} {
+		if r := w.req(w.admin, "POST", path, map[string]any{"expires_in_minutes": m}, nil, tok); r.Code != 403 {
+			t.Errorf("an API token asking for %d minutes: %d", m, r.Code)
+		}
+	}
+
+	// signing out everywhere takes the waiting links with it
+	pending, _ := make(0)
+	if err := w.st.DeleteUserSessions(context.Background(), w.alice.ID); err != nil {
+		t.Fatal(err)
+	}
+	if c := exchange(pending); c != 401 {
+		t.Errorf("a link survived signing out everywhere: %d", c)
+	}
+}
+
+func TestLastingLoginURLEndsWithTheResellersRight(t *testing.T) {
+	w := newWebFix(t)
+	res := w.mkUser("resel", "reseller", &w.boss.ID, nil, false)
+	bob := w.mkUser("bobby", "user", &res.ID, &w.pkg.ID, true)
+	sr := w.login(w.admin, "resel", "passw0rd-resel")
+	if _, err := w.st.DB.Exec(`INSERT OR REPLACE INTO reseller_limits(user_id,can_impersonate) VALUES (?,1)`, res.ID); err != nil {
+		t.Fatal(err)
+	}
+	secret := linkToken(t, w.req(w.admin, "POST", fmt.Sprintf("/api/v1/accounts/%d/login-url", bob.ID), map[string]any{"expires_in_minutes": 0}, sr, nil))
+	if _, err := w.st.DB.Exec(`UPDATE reseller_limits SET can_impersonate=0 WHERE user_id=?`, res.ID); err != nil {
+		t.Fatal(err)
+	}
+	if r := w.req(w.user, "POST", "/api/v1/auth/login-link", map[string]string{"token": secret}, nil, nil); r.Code != 401 {
+		t.Errorf("the reseller lost the right to sign in as customers: %d", r.Code)
 	}
 }
