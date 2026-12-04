@@ -26,7 +26,8 @@ Environment:  HOSTRIX_URL (default https://127.0.0.1:2087)   HOSTRIX_TOKEN (API 
 
 Remote commands (need a token):
   accounts list
-  accounts create --username U --email E --package ID [--role user|reseller] --password-stdin
+  accounts create --username U --email E --package ID --domain NAME --password-stdin
+  accounts create --username U --email E --role reseller --password-stdin
   accounts suspend ID [--reason TEXT]
   accounts unsuspend ID
   accounts delete ID
@@ -168,6 +169,7 @@ func runRemote(args []string, caFile string) error {
 		email := fs.String("email", "", "")
 		pkg := fs.Int64("package", 0, "")
 		role := fs.String("role", "user", "")
+		domain := fs.String("domain", "", "") // the primary domain; required for role user
 		stdin := fs.Bool("password-stdin", false, "read the password from stdin")
 		if err := fs.Parse(args[2:]); err != nil {
 			return err
@@ -179,6 +181,9 @@ func runRemote(args []string, caFile string) error {
 		body := map[string]any{"username": *user, "email": *email, "password": strings.TrimRight(pw, "\r\n"), "role": *role}
 		if *pkg > 0 {
 			body["package_id"] = *pkg
+		}
+		if *domain != "" {
+			body["domain"] = *domain
 		}
 		out, err = c.do("POST", "/api/v1/accounts", body)
 	case len(args) >= 3 && args[0] == "accounts" && args[1] == "suspend":

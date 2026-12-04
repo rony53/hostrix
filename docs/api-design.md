@@ -35,6 +35,7 @@ RBAC + ownership: `can(actor, action, resource)` is a single policy function (`i
 | Usage | `GET /usage`, `GET /accounts/{id}/usage`, `POST /accounts/{id}/usage/refresh` (`?month=YYYY-MM`) | user |
 | Accounts | `GET/POST /accounts`, `GET/PATCH/DELETE /accounts/{id}`, `POST /accounts/{id}/{suspend,unsuspend}` | reseller |
 | Packages | `/packages` CRUD | reseller |
+| New hosting account | `POST /accounts` needs `domain`, created as the primary domain | reseller |
 | Resellers | `/reseller-packages` CRUD; `PATCH /accounts/{id} {"reseller_package_id"}` | admin |
 | Reseller limits | `GET /accounts/{id}/reseller` | reseller (own), admin |
 | Domains | `/domains` CRUD (type=primary/addon/subdomain/alias), `/domains/{id}/{redirects,php,error-pages,protected-dirs,hotlink,docroot}` | user |

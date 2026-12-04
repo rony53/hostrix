@@ -37,13 +37,13 @@ Typical for a billing system or your own website.
 # hosting plans and their ids
 curl -H "$AUTH" $HX/packages
 
-# create an account (password: at least 12 characters)
+# create a hosting account with its primary domain (password: at least 12 characters)
 curl -H "$AUTH" -H "Content-Type: application/json" $HX/accounts \
-  -d '{"username":"alice","email":"alice@example.com","password":"a-long-random-password","package_id":1}'
+  -d '{"username":"alice","email":"alice@example.com","password":"a-long-random-password","package_id":1,"domain":"example.com"}'
 
-# add a domain for account 5
+# add another domain for account 5
 curl -H "$AUTH" -H "Content-Type: application/json" "$HX/domains?account_id=5" \
-  -d '{"name":"example.com","type":"primary"}'
+  -d '{"name":"example.net","type":"addon"}'
 
 # change plan, suspend, reactivate, delete
 curl -H "$AUTH" -X PATCH -H "Content-Type: application/json" $HX/accounts/5 -d '{"package_id":2}'
@@ -131,6 +131,11 @@ Administrators and resellers add `?account_id=<id>` to act on a customer.
 | Files | `GET /files/list`, `GET/PUT /files/content`, `GET /files/download`, `POST /files/{upload,mkdir,move,copy,delete,chmod,archive,extract}` |
 | Applications | `/apps`, `/git`, `/cron-jobs`, `/backups` |
 | Server (administrators) | `GET /server/stats`, `GET /server/services`, `GET/PUT /server/settings` |
+
+### Creating accounts
+
+- `domain` is required for role `user` and refused for other roles. It becomes the primary domain; the answer holds it as `domain` next to `account`.
+- A name already hosted on the server answers `409` with code `domain_taken`. If the web server cannot be set up for the domain, no account is left behind.
 
 ### Reseller packages
 

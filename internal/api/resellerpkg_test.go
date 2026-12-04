@@ -46,7 +46,7 @@ func (f *rsFix) hostingPkg(s *sess, name string, disk, bw int64) int64 {
 
 func (f *rsFix) customer(s *sess, name string, pkg int64) resp {
 	return f.req(f.admin, "POST", "/api/v1/accounts", map[string]any{"username": name, "email": name + "@example.com",
-		"password": "passw0rd-" + name, "package_id": pkg}, s, nil)
+		"password": "passw0rd-" + name, "package_id": pkg, "domain": name + ".test"}, s, nil)
 }
 
 func (f *rsFix) overview(id int64, s *sess) (limits, used map[string]any) {

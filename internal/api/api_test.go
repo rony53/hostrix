@@ -403,6 +403,7 @@ func TestCreateAccountFlow(t *testing.T) {
 		{"username": "alice", "email": "nope", "password": "longenoughpassword", "package_id": pid},
 		{"username": "alice", "email": "a@b.co", "password": "short", "package_id": pid},
 		{"username": "alice", "email": "a@b.co", "password": "longenoughpassword"},
+		{"username": "alice", "email": "a@b.co", "password": "longenoughpassword", "package_id": pid}, // no domain
 		{"username": "alice", "email": "a@b.co", "password": "longenoughpassword", "package_id": 999},
 		{"username": "root", "email": "a@b.co", "password": "longenoughpassword", "package_id": pid},
 		{"username": "alice", "email": "a@b.co", "password": "longenoughpassword", "package_id": pid, "extra": 1},
@@ -415,7 +416,7 @@ func TestCreateAccountFlow(t *testing.T) {
 		t.Fatal("agent called for invalid input")
 	}
 
-	ok := e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": "alice", "email": "alice@example.com", "password": "longenoughpassword", "package_id": pid}, s, nil)
+	ok := e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": "alice", "email": "alice@example.com", "password": "longenoughpassword", "package_id": pid, "domain": "alice.test"}, s, nil)
 	if ok.Code != 201 {
 		t.Fatalf("create: %d %s", ok.Code, ok.Body.String())
 	}
@@ -426,7 +427,7 @@ func TestCreateAccountFlow(t *testing.T) {
 		t.Error("response leaks credentials")
 	}
 	// duplicate
-	if r := e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": "alice", "email": "x@example.com", "password": "longenoughpassword", "package_id": pid}, s, nil); r.Code != 409 {
+	if r := e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": "alice", "email": "x@example.com", "password": "longenoughpassword", "package_id": pid, "domain": "other.test"}, s, nil); r.Code != 409 {
 		t.Errorf("duplicate: %d", r.Code)
 	}
 	// the new account can sign in on the user port
@@ -441,7 +442,7 @@ func TestCreateAccountAgentFailureCompensates(t *testing.T) {
 	pk := e.req(e.admin, "POST", "/api/v1/packages", map[string]any{"name": "Starter"}, s, nil)
 	pid := int64(pk.json()["package"].(map[string]any)["id"].(float64))
 	e.agent.failOn = proto.ActAccountCreate
-	r := e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": "alice", "email": "a@example.com", "password": "longenoughpassword", "package_id": pid}, s, nil)
+	r := e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": "alice", "email": "a@example.com", "password": "longenoughpassword", "package_id": pid, "domain": "alice.test"}, s, nil)
 	if r.Code != 502 {
 		t.Fatalf("want 502, got %d %s", r.Code, r.Body.String())
 	}
@@ -452,7 +453,7 @@ func TestCreateAccountAgentFailureCompensates(t *testing.T) {
 		t.Error("DB row must be removed when the system account could not be created")
 	}
 	e.agent.failOn = ""
-	if r := e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": "alice", "email": "a@example.com", "password": "longenoughpassword", "package_id": pid}, s, nil); r.Code != 201 {
+	if r := e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": "alice", "email": "a@example.com", "password": "longenoughpassword", "package_id": pid, "domain": "alice.test"}, s, nil); r.Code != 201 {
 		t.Errorf("retry must succeed: %d %s", r.Code, r.Body.String())
 	}
 }
@@ -466,7 +467,7 @@ func TestResellerRulesAndQuota(t *testing.T) {
 	s := e.login(e.admin, "resone", "passw0rd-resone")
 
 	create := func(name string, pkg int64, role string) resp {
-		return e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": name, "email": name + "@example.com", "password": "longenoughpassword", "package_id": pkg, "role": role}, s, nil)
+		return e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": name, "email": name + "@example.com", "password": "longenoughpassword", "package_id": pkg, "role": role, "domain": name + ".test"}, s, nil)
 	}
 	if r := create("custaaa", adminPkg.ID, "user"); r.Code != 422 {
 		t.Errorf("reseller using admin's package: %d", r.Code)
@@ -478,7 +479,7 @@ func TestResellerRulesAndQuota(t *testing.T) {
 		t.Errorf("reseller creating admin: %d", r.Code)
 	}
 	// parent_id is admin-only
-	if r := e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": "custddd", "email": "d@example.com", "password": "longenoughpassword", "package_id": resPkg.ID, "parent_id": boss.ID}, s, nil); r.Code != 403 {
+	if r := e.req(e.admin, "POST", "/api/v1/accounts", map[string]any{"username": "custddd", "email": "d@example.com", "password": "longenoughpassword", "package_id": resPkg.ID, "parent_id": boss.ID, "domain": "d.test"}, s, nil); r.Code != 403 {
 		t.Errorf("reseller setting parent_id: %d", r.Code)
 	}
 	if r := create("custone", resPkg.ID, "user"); r.Code != 201 {
