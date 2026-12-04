@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useState } from "react";
 import { User } from "../api";
 import { access, ApiToken } from "../apiAccess";
+import CopyButton from "../components/CopyButton";
+import LoginLinkCard from "../components/LoginLinkCard";
 
 export default function ApiAccess({ me, onDocs }: { me: User; onDocs: () => void }) {
   const provider = me.role !== "user";
@@ -11,6 +13,8 @@ export default function ApiAccess({ me, onDocs }: { me: User; onDocs: () => void
   const [login, setLogin] = useState(false);
   const [days, setDays] = useState("90");
   const [created, setCreated] = useState("");
+  const [revealed, setRevealed] = useState<{ id: number; token: string } | null>(null); // only when copying was blocked
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "failed");
 
   const run = async (fn: () => Promise<void>) => { setError(""); try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : "failed"); } };
   const load = () => access.tokens().then((r) => setTokens(r.tokens)).catch((e) => setError(e.message));
@@ -26,7 +30,7 @@ export default function ApiAccess({ me, onDocs }: { me: User; onDocs: () => void
   };
   const remove = (t: ApiToken) => {
     if (!window.confirm(`Delete the token "${t.name}"? Programs and assistants using it stop working.`)) return;
-    return run(async () => { await access.deleteToken(t.id); await load(); });
+    return run(async () => { await access.deleteToken(t.id); setCreated(""); setRevealed(null); await load(); });
   };
 
   const mcpUrl = `${window.location.origin}/mcp`;
@@ -51,8 +55,11 @@ export default function ApiAccess({ me, onDocs }: { me: User; onDocs: () => void
         <button className="btn">Create token</button>
         {created && (
           <div role="status" className="space-y-2 rounded border border-amber-400 bg-amber-50 p-3 text-sm dark:bg-amber-950">
-            <p className="font-medium">Copy this token now. It is shown only once.</p>
-            <code className={code}>{created}</code>
+            <p className="font-medium">Your new token is ready. You can also copy it later from the list below.</p>
+            <div className="flex items-center gap-2">
+              <code className={`${code} min-w-0 flex-1 select-all`}>{created}</code>
+              <CopyButton value={created} className="btn" onFail={() => setError("Copying was blocked. Select the token and copy it.")} />
+            </div>
           </div>
         )}
       </form>
@@ -65,7 +72,15 @@ export default function ApiAccess({ me, onDocs }: { me: User; onDocs: () => void
             {tokens.map((t) => (
               <tr key={t.id} className="border-t border-slate-200 dark:border-slate-700">
                 <td className="p-3 font-medium">{t.name}</td>
-                <td className="p-3 font-mono">{t.prefix}…</td>
+                <td className="p-3 font-mono">
+                  <div className="flex items-center gap-2">
+                    <span className="whitespace-nowrap">{t.prefix}…</span>
+                    {t.can_copy
+                      ? <CopyButton className="btn-ghost font-sans" value={async () => (await access.revealToken(t.id)).token} onFail={(token) => setRevealed({ id: t.id, token })} onError={fail} />
+                      : <span className="font-sans text-xs text-slate-500" title="Made before copies were kept. Create a new token to be able to copy it.">no copy kept</span>}
+                  </div>
+                  {revealed?.id === t.id && <code className="mt-2 block select-all break-all text-xs">{revealed.token}</code>}
+                </td>
                 <td className="p-3">{(JSON.parse(t.scopes) as string[]).join(", ")}</td>
                 <td className="p-3">{t.expires_at ? t.expires_at.slice(0, 10) : "never"}</td>
                 <td className="p-3">{t.last_used_at ? t.last_used_at.slice(0, 10) : "—"}</td>
@@ -75,6 +90,8 @@ export default function ApiAccess({ me, onDocs }: { me: User; onDocs: () => void
           </tbody>
         </table>
       </div>
+
+      <LoginLinkCard me={me} />
 
       <section className="card space-y-3" aria-labelledby="mcp">
         <h2 id="mcp" className="text-lg font-semibold">Connect an AI assistant (MCP)</h2>

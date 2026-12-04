@@ -1,7 +1,7 @@
 // API tokens, one-time sign-in links and disk/bandwidth use.
 import { request, User } from "./api";
 
-export interface ApiToken { id: number; name: string; prefix: string; scopes: string; expires_at: string | null; last_used_at: string | null; created_at: string }
+export interface ApiToken { id: number; name: string; prefix: string; scopes: string; expires_at: string | null; last_used_at: string | null; created_at: string; can_copy: boolean }
 export interface Usage {
   account_id: number; username: string; status: string;
   disk: { files_bytes: number; mail_bytes: number; databases_bytes: number; total_bytes: number; inodes: number; limit_mb: number; measured_at: string | null };
@@ -19,8 +19,10 @@ export const access = {
   usageLive: () => request<{ sampled_at: string; accounts: LiveUsage[] }>("GET", "/usage/live"),
   tokens: () => request<{ tokens: ApiToken[] }>("GET", "/auth/tokens"),
   createToken: (name: string, scopes: string[], expires_in_days: number) => request<{ id: number; token: string }>("POST", "/auth/tokens", { name, scopes, expires_in_days }),
+  revealToken: (id: number) => request<{ token: string }>("POST", `/auth/tokens/${id}/reveal`),
   deleteToken: (id: number) => request<void>("DELETE", `/auth/tokens/${id}`),
   loginUrl: (accountId: number) => request<{ url: string; expires_at: string }>("POST", `/accounts/${accountId}/login-url`),
+  deleteLoginUrls: (accountId: number) => request<{ deleted: number }>("DELETE", `/accounts/${accountId}/login-url`),
   useLoginLink: (token: string) => request<{ user: User; csrf_token: string }>("POST", "/auth/login-link", { token }),
   usageList: (month: string) => request<{ month: string; accounts: Usage[] }>("GET", `/usage?limit=500&month=${month}`),
   usage: (accountId: number, month: string) => request<{ usage: Usage }>("GET", `/accounts/${accountId}/usage?month=${month}`),

@@ -74,6 +74,7 @@ func (rt *router) routes() {
 	m.HandleFunc("POST /api/v1/auth/totp/disable", rt.authed(rt.totpDisable, routeOpts{cookieOnly: true, ownerOnly: true}))
 	m.HandleFunc("GET /api/v1/auth/tokens", rt.authed(rt.tokenList, routeOpts{cookieOnly: true}))
 	m.HandleFunc("POST /api/v1/auth/tokens", rt.authed(rt.tokenCreate, routeOpts{cookieOnly: true, ownerOnly: true}))
+	m.HandleFunc("POST /api/v1/auth/tokens/{id}/reveal", rt.authed(rt.tokenReveal, routeOpts{cookieOnly: true, ownerOnly: true}))
 	m.HandleFunc("DELETE /api/v1/auth/tokens/{id}", rt.authed(rt.tokenDelete, routeOpts{cookieOnly: true, ownerOnly: true}))
 
 	// accounts
@@ -84,6 +85,7 @@ func (rt *router) routes() {
 	m.HandleFunc("DELETE /api/v1/accounts/{id}", rt.authed(rt.accountDelete, routeOpts{}))
 	m.HandleFunc("POST /api/v1/accounts/{id}/password", rt.authed(rt.accountPassword, routeOpts{cookieOnly: true}))
 	m.HandleFunc("POST /api/v1/accounts/{id}/login-url", rt.authed(rt.loginURLCreate, routeOpts{scope: scopeLogin, ownerOnly: true}))
+	m.HandleFunc("DELETE /api/v1/accounts/{id}/login-url", rt.authed(rt.loginURLDelete, routeOpts{scope: scopeLogin, ownerOnly: true}))
 	m.HandleFunc("POST /api/v1/accounts/{id}/suspend", rt.authed(rt.accountSuspend, routeOpts{}))
 	m.HandleFunc("POST /api/v1/accounts/{id}/unsuspend", rt.authed(rt.accountUnsuspend, routeOpts{}))
 

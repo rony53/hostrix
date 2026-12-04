@@ -20,12 +20,25 @@ const (
 )
 
 // loginURLCreate makes a one-time link that signs the browser in as a customer. It is how a
-// billing system offers "open my control panel" without knowing the customer's password.
+// billing system offers "open my control panel" without knowing the customer's password. A customer
+// may also make one for themselves, from their own signed-in session only: a session is more than
+// an API token may do. The session a link opens cannot make further links or change credentials.
 func (rt *router) loginURLCreate(w http.ResponseWriter, r *http.Request, p *principal) {
 	s := rt.s
 	ctx := r.Context()
-	t := rt.loadTarget(w, r, p, auth.AccountManage)
-	if t == nil {
+	id, err := pathID(r, "id")
+	if err != nil {
+		s.fail(w, r, err, false)
+		return
+	}
+	var t *store.User
+	if p.User.Role == "user" && id == p.User.ID {
+		if p.Token != nil {
+			writeProblem(w, 403, "token_not_allowed", "Forbidden", "a sign-in link to your own account needs a signed-in session", nil)
+			return
+		}
+		t = p.User
+	} else if t = rt.loadTarget(w, r, p, auth.AccountManage); t == nil {
 		return
 	}
 	if p.User.Role == "reseller" {
@@ -59,6 +72,25 @@ func (rt *router) loginURLCreate(w http.ResponseWriter, r *http.Request, p *prin
 	s.auditLog(r, p, "account.login_url", "user", idStr(t.ID), "success", nil)
 	// the secret is in the fragment: browsers never send it to a server, so it reaches no access log
 	writeJSON(w, 201, map[string]any{"url": base + loginLinkUIPath + "#" + secret, "expires_at": expires})
+}
+
+// loginURLDelete withdraws the caller's unused links to an account, for one sent to the wrong
+// place. Only the caller's own links are touched, so no further right over the account is needed.
+func (rt *router) loginURLDelete(w http.ResponseWriter, r *http.Request, p *principal) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		rt.s.fail(w, r, err, false)
+		return
+	}
+	n, err := rt.s.Store.DeleteLoginLinks(r.Context(), id, p.User.ID)
+	if err != nil {
+		rt.s.fail(w, r, err, false)
+		return
+	}
+	if n > 0 {
+		rt.s.auditLog(r, p, "account.login_url_delete", "user", idStr(id), "success", map[string]any{"links": n})
+	}
+	writeJSON(w, 200, map[string]int64{"deleted": n})
 }
 
 // userPanelURL is the address of the customer panel on the host the caller used.
@@ -115,7 +147,7 @@ func (rt *router) loginLinkUse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	by, err := s.Store.GetUser(ctx, l.CreatedBy)
-	if err != nil || !auth.Can(by, auth.AccountManage, u) {
+	if err != nil || (by.ID != u.ID && !auth.Can(by, auth.AccountManage, u)) {
 		deny()
 		return
 	}

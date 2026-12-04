@@ -342,6 +342,12 @@ func (rt *router) tokenCreate(w http.ResponseWriter, r *http.Request, p *princip
 	}
 	raw := "hx_" + crypto.RandomToken(32)
 	t := store.APIToken{UserID: p.User.ID, Name: req.Name, TokenHash: crypto.SHA256Hex(raw), Prefix: raw[:11], Scopes: jsonArray(req.Scopes)}
+	enc, err := s.Key.Seal([]byte(raw), apiTokenAAD(p.User.ID, t.TokenHash))
+	if err != nil {
+		s.fail(w, r, err, false)
+		return
+	}
+	t.TokenEnc = enc
 	if req.ExpiresInDays > 0 {
 		e := store.Format(time.Now().AddDate(0, 0, req.ExpiresInDays))
 		t.ExpiresAt = &e
@@ -352,7 +358,39 @@ func (rt *router) tokenCreate(w http.ResponseWriter, r *http.Request, p *princip
 		return
 	}
 	s.auditLog(r, p, "token.create", "api_token", strconv.FormatInt(id, 10), "success", map[string]any{"name": req.Name})
-	writeJSON(w, 201, map[string]any{"id": id, "token": raw, "note": "store this token now; it cannot be shown again"})
+	writeJSON(w, 201, map[string]any{"id": id, "token": raw, "note": "keep this token secret; you can copy it again from the panel"})
+}
+
+func apiTokenAAD(userID int64, hash string) []byte {
+	return []byte("api_tokens:" + strconv.FormatInt(userID, 10) + ":" + hash)
+}
+
+// tokenReveal hands the owner a token again. The route takes only the owner's own signed-in
+// session: a token must never be able to read another one, which may have more rights.
+func (rt *router) tokenReveal(w http.ResponseWriter, r *http.Request, p *principal) {
+	s := rt.s
+	id, err := pathID(r, "id")
+	if err != nil {
+		s.fail(w, r, err, false)
+		return
+	}
+	hash, enc, err := s.Store.APITokenCopy(r.Context(), id, p.User.ID)
+	if err != nil {
+		s.fail(w, r, err, false)
+		return
+	}
+	if len(enc) == 0 {
+		writeProblem(w, 409, "not_recoverable", "Conflict", "this token was made before copies were kept; create a new one", nil)
+		return
+	}
+	raw, err := s.Key.Open(enc, apiTokenAAD(p.User.ID, hash))
+	if err != nil {
+		s.fail(w, r, err, false)
+		return
+	}
+	s.auditLog(r, p, "token.reveal", "api_token", strconv.FormatInt(id, 10), "success", nil)
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, map[string]string{"token": string(raw)})
 }
 
 func (rt *router) tokenDelete(w http.ResponseWriter, r *http.Request, p *principal) {
