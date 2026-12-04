@@ -152,7 +152,7 @@ func readJSON(r *http.Request, v any) error {
 		if errors.As(err, &mbe) {
 			return fmt.Errorf("%w: request body too large", validate.ErrInvalid)
 		}
-		return fmt.Errorf("%w: %v", validate.ErrInvalid, err)
+		return fmt.Errorf("%w: %w", validate.ErrInvalid, err)
 	}
 	if dec.More() {
 		return fmt.Errorf("%w: trailing data after JSON body", validate.ErrInvalid)

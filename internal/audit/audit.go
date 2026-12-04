@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 
@@ -35,7 +36,7 @@ type Log struct {
 func New(s *store.Store) (*Log, error) {
 	l := &Log{s: s}
 	err := s.DB.QueryRow(`SELECT row_hash FROM audit_log ORDER BY id DESC LIMIT 1`).Scan(&l.last)
-	if err != nil && err != sql.ErrNoRows {
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
 	if l.last == "" {
@@ -112,7 +113,7 @@ func (l *Log) Verify(ctx context.Context) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	prev := strings.Repeat("0", 64)
 	for rows.Next() {
 		var id int64

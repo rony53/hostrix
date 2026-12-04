@@ -42,17 +42,17 @@ func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
 	tmp := f.Name()
 	cleanup := func() { _ = os.Remove(tmp) }
 	if _, err := f.Write(data); err != nil {
-		f.Close()
+		_ = f.Close()
 		cleanup()
 		return err
 	}
 	if err := f.Chmod(mode); err != nil && !isWindowsChmod(err) {
-		f.Close()
+		_ = f.Close()
 		cleanup()
 		return err
 	}
 	if err := f.Sync(); err != nil {
-		f.Close()
+		_ = f.Close()
 		cleanup()
 		return err
 	}
@@ -178,7 +178,7 @@ func (j *Journal) Append(e JournalEntry) error {
 	if err != nil {
 		return fmt.Errorf("journal: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if _, err := f.Write(append(b, '\n')); err != nil {
 		return err
 	}

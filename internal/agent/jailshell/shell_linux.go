@@ -71,7 +71,7 @@ func Main() int {
 	}
 	exists := func(p string) bool { _, err := os.Stat(p); return err == nil }
 	args := Args(home, u.Username, cmd, os.Getenv("TERM"), exists)
-	if err := syscall.Exec(bwrap, args, []string{"PATH=/usr/bin:/bin"}); err != nil {
+	if err := syscall.Exec(bwrap, args, []string{"PATH=/usr/bin:/bin"}); err != nil { //nolint:gosec // G204: starting the sandbox is the purpose of the jailed shell
 		fmt.Fprintln(os.Stderr, "cannot start the sandbox:", err)
 	}
 	return 1

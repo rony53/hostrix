@@ -73,13 +73,13 @@ func fsExec(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	if fsHeavy[a.Req.Op] {
 		timeout = 110 * time.Second
 	}
-	out, stderr, err := e.Helper(ctx, uint32(a.UID), uint32(a.UID), in, timeout)
+	out, stderr, err := e.Helper(ctx, uint32(a.UID), uint32(a.UID), in, timeout) //nolint:gosec // G115: requireAccount above has matched the UID to the system account
 	if err != nil && len(out) == 0 {
-		return nil, fmt.Errorf("file helper failed: %v %s", err, stderr)
+		return nil, fmt.Errorf("file helper failed: %w %s", err, stderr)
 	}
 	var ho proto.HelperOut
 	if jerr := json.Unmarshal(out, &ho); jerr != nil {
-		return nil, fmt.Errorf("file helper returned invalid output: %v %s", jerr, stderr)
+		return nil, fmt.Errorf("file helper returned invalid output: %w %s", jerr, stderr)
 	}
 	if !ho.OK {
 		code := proto.CodeInternal

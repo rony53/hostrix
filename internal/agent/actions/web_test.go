@@ -9,6 +9,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -103,7 +104,7 @@ func TestDomainApplyHappyPath(t *testing.T) {
 	if idx("setfacl") < 0 || idx("php-fpm8.3 -t") < 0 || idx("nginx -t") < 0 {
 		t.Fatalf("missing validation commands: %v", w.f.calls)
 	}
-	if !(idx("php-fpm8.3 -t") < idx("systemctl reload-or-restart php8.3-fpm.service") && idx("nginx -t") < idx("systemctl reload-or-restart nginx.service")) {
+	if idx("php-fpm8.3 -t") >= idx("systemctl reload-or-restart php8.3-fpm.service") || idx("nginx -t") >= idx("systemctl reload-or-restart nginx.service") {
 		t.Errorf("reload happened before validation: %v", w.f.calls)
 	}
 	if w.f.called("setfacl -m u:www-data:--x "+w.home("alice")) != 1 {
@@ -419,7 +420,7 @@ func TestFSExec(t *testing.T) {
 	}
 	// helper error codes map to agent error codes
 	_, err = run(alice, proto.FSArgs{Username: "alice", UID: 10000, Req: proto.FSRequest{Op: "stat", Path: "x"}})
-	if pe, ok := err.(*proto.Error); !ok || pe.Code != proto.CodeNotFound {
+	if pe := new(proto.Error); !errors.As(err, &pe) || pe.Code != proto.CodeNotFound {
 		t.Errorf("not_found mapping: %v", err)
 	}
 	// a user may not act on another account; admins may

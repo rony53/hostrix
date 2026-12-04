@@ -21,8 +21,17 @@ linters:
             - "**/internal/api/**"
             - "!**/*_test.go"
           deny:
-            - pkg: github.com/hostrix/hostrix/internal/agent
+            # "$" matches the package itself only, so the client (internal/agentclient) stays allowed
+            - pkg: github.com/hostrix/hostrix/internal/agent$
+              desc: the API and the agent share only internal/proto
+            - pkg: github.com/hostrix/hostrix/internal/agent/
               desc: the API and the agent share only internal/proto
     gosec:
       excludes:
         - G104
+  exclusions:
+    rules:
+      # tests use loose file modes, bare cookies and self-signed TLS on purpose
+      - path: _test\.go
+        linters:
+          - gosec

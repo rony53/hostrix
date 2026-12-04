@@ -167,7 +167,7 @@ func (j *Jail) List(p string, offset, limit int64) ([]proto.FSEntry, int64, erro
 	if err != nil {
 		return nil, 0, MapErr(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if st, err := f.Stat(); err != nil || !st.IsDir() {
 		return nil, 0, invalid("not a directory")
 	}

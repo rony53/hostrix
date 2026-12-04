@@ -156,13 +156,13 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	ctx := context.Background()
 	if err := st.Migrate(ctx, db.Panel, "migrations"); err != nil {
 		t.Fatal(err)
 	}
 	as, _ := store.Open(filepath.Join(dir, "audit.db"))
-	t.Cleanup(func() { as.Close() })
+	t.Cleanup(func() { _ = as.Close() })
 	if err := as.Migrate(ctx, db.Audit, "audit_migrations"); err != nil {
 		t.Fatal(err)
 	}
@@ -243,8 +243,6 @@ func (e *env) login(h http.Handler, user, pass string) *sess {
 	}
 	return &sess{name: name, cookie: c, csrf: r.json()["csrf_token"].(string)}
 }
-
-func i64(v int64) *int64 { return &v }
 
 // ---------------------------------------------------------------------------------------------
 

@@ -100,7 +100,7 @@ func accountCreate(ctx context.Context, e *Env, raw json.RawMessage) (any, error
 	tx := &txn.Tx{}
 	fail := func(err error) (any, error) {
 		if rb := tx.Rollback(); rb != nil {
-			return nil, fmt.Errorf("%w (rollback also failed: %v)", err, rb)
+			return nil, fmt.Errorf("%w (rollback also failed: %w)", err, rb)
 		}
 		return nil, err
 	}

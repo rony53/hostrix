@@ -43,7 +43,7 @@ func start(t *testing.T, allowSelf bool) (sock string, key []byte, journal strin
 	srv := &Server{Env: env, Registry: actions.Registry(), Key: key, Socket: sock, AllowedUIDs: allowed}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go srv.Serve(ctx)
+	go func() { _ = srv.Serve(ctx) }()
 	for i := 0; i < 100; i++ {
 		if _, err := os.Stat(sock); err == nil {
 			break
@@ -58,7 +58,7 @@ func call(t *testing.T, sock string, req *proto.Request) (proto.Response, error)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
 	if err := proto.WriteFrame(c, req); err != nil {
 		return proto.Response{}, err

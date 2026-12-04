@@ -43,7 +43,7 @@ func InstallMail(ctx context.Context, o MailOptions) error {
 	res, err := o.Run.Run(ctx, execx.Cmd{Bin: "apt-get", Args: []string{"-o", "DPkg::Lock::Timeout=600", "update"}, Timeout: 15 * time.Minute})
 	if err != nil || res.Code != 0 {
 		in.stopMail(ctx)
-		return fmt.Errorf("apt-get update failed: %v %s", err, aptReason(res))
+		return fmt.Errorf("apt-get update failed: %v %s", fmt.Sprint(err), aptReason(res))
 	}
 	if err = in.mailInstall(ctx); err == nil {
 		err = in.mailConfigure(ctx)

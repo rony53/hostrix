@@ -27,7 +27,7 @@ func RunAsUser(ctx context.Context, uid, gid uint32, stdin []byte, timeout time.
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, exe, "helper")
+	cmd := exec.CommandContext(ctx, exe, "helper") //nolint:gosec // G204: re-runs our own executable
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C"}
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Credential: &syscall.Credential{Uid: uid, Gid: gid, Groups: []uint32{}},

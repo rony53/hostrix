@@ -118,7 +118,7 @@ func WriteFrame(w io.Writer, v any) error {
 		return fmt.Errorf("frame too large: %d", len(b))
 	}
 	buf := make([]byte, 4+len(b))
-	binary.BigEndian.PutUint32(buf, uint32(len(b)))
+	binary.BigEndian.PutUint32(buf, uint32(len(b))) //nolint:gosec // G115: length checked against MaxFrame above
 	copy(buf[4:], b)
 	_, err = w.Write(buf)
 	return err

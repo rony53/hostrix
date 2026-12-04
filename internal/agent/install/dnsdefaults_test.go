@@ -35,7 +35,7 @@ func TestEnableDNSKeepsAdminChoices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 	if err := st.Migrate(ctx, db.Panel, "migrations"); err != nil {
 		t.Fatal(err)
 	}

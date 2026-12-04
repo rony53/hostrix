@@ -139,7 +139,7 @@ func parseNetDev(s string) (rx, tx uint64) {
 }
 
 func read(root, name string) string {
-	b, _ := os.ReadFile(filepath.Join(root, name))
+	b, _ := os.ReadFile(filepath.Join(root, name)) //nolint:gosec // G304: fixed names under the proc or sys root
 	return string(b)
 }
 

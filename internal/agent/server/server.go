@@ -49,7 +49,7 @@ func (s *Server) Serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	if err := os.Chmod(s.Socket, 0o660); err != nil {
 		return err
 	}
@@ -63,7 +63,7 @@ func (s *Server) Serve(ctx context.Context) error {
 			return err
 		}
 	}
-	go func() { <-ctx.Done(); ln.Close() }()
+	go func() { <-ctx.Done(); _ = ln.Close() }()
 	s.Log.Info("agent listening", "socket", s.Socket)
 	for {
 		c, err := ln.Accept()
@@ -94,7 +94,7 @@ func peerUID(c *net.UnixConn) (uint32, error) {
 }
 
 func (s *Server) handle(ctx context.Context, c *net.UnixConn) {
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	uid, err := peerUID(c)
 	if err != nil || !s.AllowedUIDs[uid] {
 		s.Log.Warn("rejected peer", "uid", uid, "err", err)

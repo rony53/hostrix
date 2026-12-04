@@ -29,7 +29,7 @@ const pmaPort = 2096
 func (in *installer) run(ctx context.Context, bin string, args ...string) error {
 	res, err := in.Run.Run(ctx, execx.Cmd{Bin: bin, Args: args, Timeout: 2 * time.Minute})
 	if err != nil || res.Code != 0 {
-		return fmt.Errorf("%s %v failed: %v %s", bin, args, err, strings.TrimSpace(res.Stderr+res.Stdout))
+		return fmt.Errorf("%s %v failed: %v %s", bin, args, fmt.Sprint(err), strings.TrimSpace(res.Stderr+res.Stdout))
 	}
 	return nil
 }
@@ -376,7 +376,7 @@ func (in *installer) initPDNSDB(path string, uid, gid int) error {
 	if err != nil {
 		return err
 	}
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	if os.IsNotExist(statErr) {
 		if _, err := d.Exec(pdnsSchema); err != nil {
 			return fmt.Errorf("create PowerDNS schema: %w", err)

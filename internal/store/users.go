@@ -124,7 +124,7 @@ func (s *Store) ListUsers(ctx context.Context, viewer *User, limit, offset int) 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*User
 	for rows.Next() {
 		u, err := scanUser(rows)

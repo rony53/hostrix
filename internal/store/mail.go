@@ -52,7 +52,7 @@ func (s *Store) ListMailDomains(ctx context.Context, userID int64) ([]*MailDomai
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []*MailDomain{}
 	for rows.Next() {
 		m, err := scanMailDomain(rows)
@@ -126,7 +126,7 @@ func (s *Store) ListMailboxes(ctx context.Context, userID int64) ([]*Mailbox, er
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []*Mailbox{}
 	for rows.Next() {
 		b, err := scanMailbox(rows)

@@ -107,7 +107,7 @@ func (OS) Run(ctx context.Context, c Cmd) (Result, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, c.Args...)
+	cmd := exec.CommandContext(ctx, path, c.Args...) //nolint:gosec // G204: the one audited runner; the binary comes from an allowlist
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C", "LC_ALL=C", "DEBIAN_FRONTEND=noninteractive"}
 	cmd.WaitDelay = 2 * time.Second
 	out, errb := &limitedBuf{max: 64 << 10}, &limitedBuf{max: 64 << 10}

@@ -35,7 +35,7 @@ func newJail(t *testing.T) (*Jail, string, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { j.Close() })
+	t.Cleanup(func() { _ = j.Close() })
 	return j, home, outside
 }
 

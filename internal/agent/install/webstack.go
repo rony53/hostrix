@@ -77,7 +77,7 @@ func (in *installer) webStack(ctx context.Context) error {
 	run := func(bin string, args ...string) error {
 		res, err := in.Run.Run(ctx, execx.Cmd{Bin: bin, Args: args, Timeout: time.Minute})
 		if err != nil || res.Code != 0 {
-			return fmt.Errorf("%s %v failed: %v %s", bin, args, err, res.Stderr)
+			return fmt.Errorf("%s %v failed: %v %s", bin, args, fmt.Sprint(err), res.Stderr)
 		}
 		return nil
 	}

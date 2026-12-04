@@ -21,7 +21,7 @@ const WebmailRecord = "webmail"
 const webmailUnit = "hostrix-webmail-install"
 
 // ErrForeignRoundcube is why Hostrix does not touch a Roundcube it did not set up.
-var ErrForeignRoundcube = errors.New("Roundcube is already in use on this server and was not set up by Hostrix; it is left alone")
+var ErrForeignRoundcube = errors.New("Roundcube is already in use on this server and was not set up by Hostrix; it is left alone") //nolint:staticcheck // ST1005: Roundcube is a product name
 
 // ForeignRoundcube returns ErrForeignRoundcube if the settings in conf were not written by Hostrix
 // and Hostrix never started on webmail here (webmailDir is absent). After a failed attempt of its

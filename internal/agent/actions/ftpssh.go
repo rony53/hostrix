@@ -229,7 +229,7 @@ func sshSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 			return nil, err
 		}
 	} else if res, err := e.Run.Run(ctx, cmd("gpasswd", "-d", user, shellGroup)); err != nil || (res.Code != 0 && res.Code != 3) {
-		return nil, fmt.Errorf("could not remove %s from %s: %v %s", user, shellGroup, err, res.Stderr)
+		return nil, fmt.Errorf("could not remove %s from %s: %v %s", user, shellGroup, fmt.Sprint(err), res.Stderr)
 	}
 	return proto.ActionResult{}, nil
 }

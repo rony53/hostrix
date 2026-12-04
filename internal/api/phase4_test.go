@@ -313,7 +313,7 @@ func TestDNSDisabledAndMisconfigured(t *testing.T) {
 		t.Errorf("disabled DNS must not create zones: %d %v", r.Code, w.agent.zones)
 	}
 	_ = w.st.SetSetting(context.Background(), "dns.enabled", "1") // enabled but nothing configured
-	r = w.createDomain(map[string]any{"name": "other.com", "type": "addon"}, w.sc, "")
+	w.createDomain(map[string]any{"name": "other.com", "type": "addon"}, w.sc, "")
 	_, _ = w.st.DB.Exec(`UPDATE packages SET max_domains=5 WHERE id=?`, w.pkg.ID)
 	r = w.createDomain(map[string]any{"name": "other.com", "type": "addon"}, w.sc, "")
 	if r.Code != 201 || !strings.Contains(r.Body.String(), "DNS is not configured") {

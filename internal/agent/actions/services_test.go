@@ -114,7 +114,7 @@ func (f *fakePDNS) handle(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if r.Header.Get("X-API-Key") != "test-key" {
-		http.Error(w, `{"error":"Unauthorized"}`, 401)
+		http.Error(w, `{"error":"Unauthorized"}`, http.StatusUnauthorized)
 		return
 	}
 	p := strings.TrimPrefix(r.URL.Path, "/api/v1/servers/localhost")
@@ -124,7 +124,7 @@ func (f *fakePDNS) handle(w http.ResponseWriter, r *http.Request) {
 		var z pdnsZone
 		_ = json.Unmarshal(body, &z)
 		if _, ok := f.zones[z.Name]; ok {
-			http.Error(w, `{"error":"Conflict"}`, 409)
+			http.Error(w, `{"error":"Conflict"}`, http.StatusConflict)
 			return
 		}
 		nz := &fz{Kind: z.Kind, Account: z.Account, Sets: map[string]pdnsRRSet{}}
@@ -135,7 +135,7 @@ func (f *fakePDNS) handle(w http.ResponseWriter, r *http.Request) {
 		f.creates++
 		w.WriteHeader(201)
 	case strings.HasSuffix(p, "/cryptokeys"):
-		w.Write([]byte(`[{"keytype":"csk","active":true,"ds":["12345 13 2 ABCDEF","12345 13 4 FEDCBA"]}]`))
+		_, _ = w.Write([]byte(`[{"keytype":"csk","active":true,"ds":["12345 13 2 ABCDEF","12345 13 4 FEDCBA"]}]`))
 	case strings.HasPrefix(p, "/zones/"):
 		name := strings.TrimPrefix(p, "/zones/")
 		z, ok := f.zones[name]
@@ -442,9 +442,9 @@ func TestDBImport(t *testing.T) {
 		if strings.HasSuffix(rel, ".gz") {
 			f, _ := os.Create(p)
 			gz := gzip.NewWriter(f)
-			gz.Write([]byte(body))
-			gz.Close()
-			f.Close()
+			_, _ = gz.Write([]byte(body))
+			_ = gz.Close()
+			_ = f.Close()
 		} else {
 			_ = os.WriteFile(p, []byte(body), 0o600)
 		}

@@ -73,7 +73,7 @@ type Paths struct {
 }
 
 func DefaultPaths() Paths {
-	return Paths{HomeBase: "/home", SystemdDir: "/etc/systemd/system", VhostDir: "/etc/nginx/hostrix.d",
+	return Paths{HomeBase: "/home", SystemdDir: "/etc/systemd/system", VhostDir: "/etc/nginx/hostrix.d", //nolint:gosec // G101: file system paths, not credentials
 		// htpasswd files live under /etc/nginx because nginx workers (not root) read them per request and
 		// /etc/hostrix is closed to the web user; certificates are read by the nginx master only.
 		CertDir: "/etc/hostrix/certs", HtpasswdDir: "/etc/nginx/hostrix-auth", LogDir: "/var/log/hostrix-web",
@@ -264,7 +264,7 @@ func decode(raw json.RawMessage, v any) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
-		return fmt.Errorf("%w: %v", validate.ErrInvalid, err)
+		return fmt.Errorf("%w: %w", validate.ErrInvalid, err)
 	}
 	if dec.More() {
 		return fmt.Errorf("%w: trailing data", validate.ErrInvalid)

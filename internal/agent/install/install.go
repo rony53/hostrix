@@ -146,19 +146,19 @@ func (in *installer) packages(ctx context.Context) error {
 		args = append(args, "php-fpm", "php-cli", "php-mysql", "php-curl", "php-mbstring", "php-xml", "php-zip", "php-gd", "php-intl", "pdns-backend-sqlite3")
 		// Fresh images often ship without package lists.
 		if res, err := in.runUnlocked(ctx, execx.Cmd{Bin: bin, Args: []string{"update"}, Timeout: 5 * time.Minute}, ""); err != nil || res.Code != 0 {
-			return fmt.Errorf("apt-get update failed: %v %s", err, res.Stderr)
+			return fmt.Errorf("apt-get update failed: %v %s", fmt.Sprint(err), res.Stderr)
 		}
 		args = append([]string{"-o", "Dpkg::Options::=--force-confold"}, args...)
 		preseed := "phpmyadmin phpmyadmin/dbconfig-install boolean false\nphpmyadmin phpmyadmin/reconfigure-webserver multiselect none\n"
 		if res, err := in.runUnlocked(ctx, execx.Cmd{Bin: "debconf-set-selections"}, preseed); err != nil || res.Code != 0 {
-			return fmt.Errorf("debconf preseed failed: %v %s", err, res.Stderr)
+			return fmt.Errorf("debconf preseed failed: %v %s", fmt.Sprint(err), res.Stderr)
 		}
 		// Packages must not start services with their default (unsafe or conflicting) configuration:
 		// we configure each service first and start it explicitly. policy-rc.d (exit 101) forbids starts.
 		// Written only after any waiting above, so other package runs are not affected meanwhile.
 		policy := in.path("/usr/sbin/policy-rc.d")
 		if err := os.WriteFile(policy, []byte("#!/bin/sh\nexit 101\n"), 0o755); err == nil {
-			defer os.Remove(policy)
+			defer func() { _ = os.Remove(policy) }()
 		}
 	} else {
 		bin = "dnf"
@@ -174,7 +174,7 @@ func (in *installer) packages(ctx context.Context) error {
 	if in.plat.Family == "debian" { // phpMyAdmin: no Apache/lighttpd pulled in through "recommends"
 		res, err := in.runUnlocked(ctx, execx.Cmd{Bin: bin, Args: []string{"-o", "Dpkg::Options::=--force-confold", "install", "-y", "--no-install-recommends", "phpmyadmin"}, Timeout: 10 * time.Minute}, "")
 		if err != nil || res.Code != 0 {
-			return fmt.Errorf("phpmyadmin install failed: %v %s", err, aptReason(res))
+			return fmt.Errorf("phpmyadmin install failed: %v %s", fmt.Sprint(err), aptReason(res))
 		}
 	}
 	in.optionalPackages(ctx, bin)
@@ -250,14 +250,14 @@ func (in *installer) exists(ctx context.Context, dbname, key string) bool {
 func (in *installer) usersAndDirs(ctx context.Context) error {
 	if !in.exists(ctx, "group", "hostrix") {
 		if res, err := in.Run.Run(ctx, execx.Cmd{Bin: "groupadd", Args: []string{"--system", "hostrix"}}); err != nil || res.Code != 0 {
-			return fmt.Errorf("groupadd hostrix failed: %v %s", err, res.Stderr)
+			return fmt.Errorf("groupadd hostrix failed: %v %s", fmt.Sprint(err), res.Stderr)
 		}
 	}
 	if !in.exists(ctx, "passwd", "hostrix") {
 		res, err := in.Run.Run(ctx, execx.Cmd{Bin: "useradd", Args: []string{"--system", "--gid", "hostrix",
 			"--home-dir", in.cfg.Paths.DataDir, "--no-create-home", "--shell", "/usr/sbin/nologin", "hostrix"}})
 		if err != nil || res.Code != 0 {
-			return fmt.Errorf("useradd hostrix failed: %v %s", err, res.Stderr)
+			return fmt.Errorf("useradd hostrix failed: %v %s", fmt.Sprint(err), res.Stderr)
 		}
 	}
 	uid, gid, err := in.hostrixIDs()
@@ -334,14 +334,14 @@ func copyFile(src, dst string, mode os.FileMode) error {
 	if err != nil {
 		return err
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 	tmp := dst + ".new"
 	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
 	if err != nil {
 		return err
 	}
 	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
+		_ = out.Close()
 		return err
 	}
 	if err := out.Close(); err != nil {
@@ -410,20 +410,20 @@ func (in *installer) database(ctx context.Context) error {
 		return err
 	}
 	if err := st.Migrate(ctx, db.Panel, "migrations"); err != nil {
-		st.Close()
+		_ = st.Close()
 		return err
 	}
 	as, err := store.Open(adb)
 	if err != nil {
-		st.Close()
+		_ = st.Close()
 		return err
 	}
 	if err := as.Migrate(ctx, db.Audit, "audit_migrations"); err != nil {
-		st.Close()
-		as.Close()
+		_ = st.Close()
+		_ = as.Close()
 		return err
 	}
-	as.Close()
+	_ = as.Close()
 
 	if _, err := st.GetUserByUsername(ctx, adminName); err == nil {
 		in.p("      admin account already exists; leaving it unchanged")
@@ -431,31 +431,31 @@ func (in *installer) database(ctx context.Context) error {
 		in.pw = crypto.RandomPassword(20)
 		hash, err := auth.Hash(in.pw, auth.DefaultParams)
 		if err != nil {
-			st.Close()
+			_ = st.Close()
 			return err
 		}
 		if _, err := st.CreateUser(ctx, store.NewUser{Username: adminName, Email: adminName + "@" + in.host, PasswordHash: hash, Role: "admin"}); err != nil {
-			st.Close()
+			_ = st.Close()
 			return err
 		}
 	}
 	if in.mailReady { // never switched off here: an upgrade without --mail keeps a working mail server
 		if err := st.SetSetting(ctx, "mail.enabled", "1"); err != nil {
-			st.Close()
+			_ = st.Close()
 			return err
 		}
 	}
 	if in.webmailReady {
 		if err := st.SetSetting(ctx, "webmail.enabled", "1"); err != nil {
-			st.Close()
+			_ = st.Close()
 			return err
 		}
 	}
 	if err := in.enableDNS(ctx, st, localIPs()); err != nil {
-		st.Close()
+		_ = st.Close()
 		return err
 	}
-	st.Close()
+	_ = st.Close()
 	// SQLite WAL side files must be owned by the API user too.
 	matches, _ := filepath.Glob(pdb + "*")
 	am, _ := filepath.Glob(adb + "*")
@@ -484,7 +484,7 @@ func (in *installer) services(ctx context.Context) error {
 	for _, args := range [][]string{{"daemon-reload"}, {"enable", "--now", "hostrix-agent.service"}, {"enable", "--now", "hostrix-api.service"}} {
 		res, err := in.Run.Run(ctx, execx.Cmd{Bin: "systemctl", Args: args, Timeout: time.Minute})
 		if err != nil || res.Code != 0 {
-			return fmt.Errorf("systemctl %v failed: %v %s", args, err, res.Stderr)
+			return fmt.Errorf("systemctl %v failed: %v %s", args, fmt.Sprint(err), res.Stderr)
 		}
 	}
 	return nil

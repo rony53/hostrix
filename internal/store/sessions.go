@@ -123,7 +123,7 @@ func (s *Store) ListAPITokens(ctx context.Context, userID int64) ([]*APIToken, e
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*APIToken
 	for rows.Next() {
 		var t APIToken

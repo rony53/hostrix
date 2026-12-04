@@ -2,6 +2,7 @@ package fsjail
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"math/rand/v2"
@@ -22,11 +23,11 @@ func (j *Jail) openRead(c string) (*os.File, fs.FileInfo, error) {
 	}
 	st, err := f.Stat()
 	if err != nil {
-		f.Close()
+		_ = f.Close()
 		return nil, nil, MapErr(err)
 	}
 	if !st.Mode().IsRegular() {
-		f.Close()
+		_ = f.Close()
 		return nil, nil, invalid("not a regular file")
 	}
 	return f, st, nil
@@ -48,10 +49,10 @@ func (j *Jail) Read(p string, offset, length int64) ([]byte, int64, bool, error)
 	if err != nil {
 		return nil, 0, false, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	buf := make([]byte, length)
 	n, err := f.ReadAt(buf, offset)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, 0, false, MapErr(err)
 	}
 	return buf[:n], st.Size(), offset+int64(n) >= st.Size(), nil
@@ -83,7 +84,7 @@ func (j *Jail) Put(dest, id string, offset int64, data []byte, overwrite bool) e
 	if err != nil {
 		return MapErr(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if offset == 0 {
 		if err := f.Truncate(0); err != nil {
 			return MapErr(err)
@@ -218,7 +219,7 @@ func randID(n int) string {
 	const a = "abcdefghijklmnopqrstuvwxyz0123456789"
 	b := make([]byte, n)
 	for i := range b {
-		b[i] = a[rand.IntN(len(a))]
+		b[i] = a[rand.IntN(len(a))] //nolint:gosec // G404: a unique file name suffix, not a secret
 	}
 	return string(b)
 }
@@ -272,7 +273,7 @@ func (j *Jail) ListTrash() ([]proto.TrashItem, error) {
 		}
 		return nil, MapErr(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	des, _ := f.ReadDir(-1)
 	var out []proto.TrashItem
 	for _, de := range des {

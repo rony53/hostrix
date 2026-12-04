@@ -266,7 +266,7 @@ func presentHTTP(cl *xacme.Client, webroot string, chal *xacme.Challenge) (func(
 		return nil, err
 	}
 	for _, d := range []string{filepath.Join(webroot, ".well-known"), dir} {
-		if err := os.Chmod(d, 0o755); err != nil {
+		if err := os.Chmod(d, 0o755); err != nil { //nolint:gosec // G302: the web server must be able to read the challenge directory
 			return nil, err
 		}
 	}

@@ -25,7 +25,7 @@ func bad(format string, a ...any) error {
 
 // Repo checks a remote URL.
 func Repo(s string) error {
-	if len(s) > 300 || !(reHTTPS.MatchString(s) || reSSH.MatchString(s) || reSCP.MatchString(s)) {
+	if len(s) > 300 || (!reHTTPS.MatchString(s) && !reSSH.MatchString(s) && !reSCP.MatchString(s)) {
 		return bad("repository must look like https://host/owner/repo.git or git@host:owner/repo.git (without a password)")
 	}
 	return nil

@@ -143,7 +143,7 @@ func (s *Splitter) Next() (string, error) {
 // first letter; on a non-match nothing is consumed.
 func (s *Splitter) tryDelimiter() (bool, error) {
 	p, _ := s.r.Peek(10)
-	if len(p) < 10 || !strings.EqualFold(string(p[:9]), "delimiter") || !(p[9] == ' ' || p[9] == '\t') {
+	if len(p) < 10 || !strings.EqualFold(string(p[:9]), "delimiter") || (p[9] != ' ' && p[9] != '\t') {
 		return false, nil
 	}
 	_, _ = s.r.Discard(10)

@@ -80,7 +80,7 @@ func (s *Store) ListDomains(ctx context.Context, userID int64) ([]*Domain, error
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*Domain
 	for rows.Next() {
 		d, err := scanDomain(rows)
@@ -106,7 +106,7 @@ func (s *Store) ListChildren(ctx context.Context, id int64, types ...string) ([]
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*Domain
 	for rows.Next() {
 		d, err := scanDomain(rows)
@@ -193,7 +193,7 @@ func (s *Store) ListRedirects(ctx context.Context, domainID int64) ([]*Redirect,
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*Redirect
 	for rows.Next() {
 		var r Redirect
@@ -244,7 +244,7 @@ func (s *Store) GetPHPSettings(ctx context.Context, domainID int64) (map[string]
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := map[string]string{}
 	for rows.Next() {
 		var k, v string
@@ -282,7 +282,7 @@ func (s *Store) ListErrorPages(ctx context.Context, domainID int64) ([]ErrorPage
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []ErrorPage
 	for rows.Next() {
 		var e ErrorPage
@@ -334,13 +334,13 @@ func (s *Store) ListProtectedDirs(ctx context.Context, domainID int64) ([]*Prote
 	for rows.Next() {
 		var d ProtectedDir
 		if err := rows.Scan(&d.ID, &d.DomainID, &d.Path, &d.Realm); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		d.Users = []ProtectedUser{}
 		dirs = append(dirs, &d)
 	}
-	rows.Close()
+	_ = rows.Close()
 	for _, d := range dirs {
 		ur, err := s.DB.QueryContext(ctx, `SELECT id,username,password_hash FROM protected_dir_users WHERE protected_dir_id=? ORDER BY username`, d.ID)
 		if err != nil {
@@ -349,12 +349,12 @@ func (s *Store) ListProtectedDirs(ctx context.Context, domainID int64) ([]*Prote
 		for ur.Next() {
 			var u ProtectedUser
 			if err := ur.Scan(&u.ID, &u.Username, &u.PasswordHash); err != nil {
-				ur.Close()
+				_ = ur.Close()
 				return nil, err
 			}
 			d.Users = append(d.Users, u)
 		}
-		ur.Close()
+		_ = ur.Close()
 	}
 	return dirs, nil
 }
@@ -485,7 +485,7 @@ func (s *Store) ListRenewable(ctx context.Context, before string) ([]*Certificat
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []*Certificate
 	for rows.Next() {
 		c, err := scanCert(rows)

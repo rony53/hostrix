@@ -78,7 +78,7 @@ func (e *Env) pdns(ctx context.Context, method, path string, body any) ([]byte, 
 	if err != nil {
 		return nil, 0, fmt.Errorf("PowerDNS is not reachable: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	out, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	return out, resp.StatusCode, nil
 }

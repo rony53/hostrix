@@ -216,10 +216,10 @@ func lockInstalls() (unlock func(), err error) {
 		return nil, err
 	}
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		lock.Close()
+		_ = lock.Close()
 		return nil, err
 	}
-	return func() { lock.Close() }, nil
+	return func() { _ = lock.Close() }, nil
 }
 
 func mailInstallCmd(args []string) error {

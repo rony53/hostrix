@@ -34,7 +34,7 @@ func scanApp(r scanner) (*App, error) {
 }
 
 func (s *Store) queryApps(ctx context.Context, where string, args ...any) ([]*App, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+appCols+` FROM apps WHERE kind='node' AND `+where+` ORDER BY id`, args...)
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+appCols+` FROM apps WHERE kind='node' AND `+where+` ORDER BY id`, args...) //nolint:gosec // G202: callers pass constant conditions; values are bound parameters
 	if err != nil {
 		return nil, err
 	}

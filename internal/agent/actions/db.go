@@ -298,7 +298,7 @@ func dbStats(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	}
 	for _, r := range rows {
 		var n int64
-		fmt.Sscan(r[1], &n)
+		_, _ = fmt.Sscan(r[1], &n)
 		res.Sizes[r[0]] = n
 		if len(r) > 2 {
 			res.Tables[r[0]] = number(r[2])
@@ -410,7 +410,7 @@ func openHomeDir(home string) (int, error) {
 
 // openBeneath opens rel strictly inside dirfd: no symlinks, no "..", no magic links (openat2).
 func openBeneath(dirfd int, rel string, flags int, mode uint64) (int, error) {
-	return unix.Openat2(dirfd, rel, &unix.OpenHow{Flags: uint64(flags) | unix.O_CLOEXEC, Mode: mode,
+	return unix.Openat2(dirfd, rel, &unix.OpenHow{Flags: uint64(flags) | unix.O_CLOEXEC, Mode: mode, //nolint:gosec // G115: open flags are non-negative constants
 		Resolve: unix.RESOLVE_BENEATH | unix.RESOLVE_NO_SYMLINKS | unix.RESOLVE_NO_MAGICLINKS})
 }
 
@@ -425,16 +425,16 @@ func (e *Env) ensureSubdir(dirfd int, name string, uid, gid int) (int, error) {
 	}
 	var st unix.Stat_t
 	if err := unix.Fstat(fd, &st); err != nil {
-		unix.Close(fd)
+		_ = unix.Close(fd)
 		return -1, err
 	}
 	if int(st.Uid) != uid && st.Uid != 0 {
-		unix.Close(fd)
+		_ = unix.Close(fd)
 		return -1, fmt.Errorf("%s is not owned by the account", name)
 	}
 	if st.Uid == 0 { // freshly created by the root agent
 		if err := unix.Fchown(fd, uid, gid); err != nil {
-			unix.Close(fd)
+			_ = unix.Close(fd)
 			return -1, err
 		}
 	}
@@ -457,18 +457,18 @@ func dbDump(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer unix.Close(home)
+	defer func() { _ = unix.Close(home) }()
 	uid, gid := int(a.Owner.UID), int(a.Owner.GID)
 	d1, err := e.ensureSubdir(home, "backups", uid, gid)
 	if err != nil {
 		return nil, err
 	}
-	defer unix.Close(d1)
+	defer func() { _ = unix.Close(d1) }()
 	d2, err := e.ensureSubdir(d1, "mysql", uid, gid)
 	if err != nil {
 		return nil, err
 	}
-	defer unix.Close(d2)
+	defer func() { _ = unix.Close(d2) }()
 
 	ext := ".sql.gz"
 	if a.Plain {
@@ -480,7 +480,7 @@ func dbDump(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	f := os.NewFile(uintptr(fd), fname)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if err := f.Chown(uid, gid); err != nil {
 		return nil, err
 	}
@@ -531,13 +531,13 @@ func dbImport(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer unix.Close(home)
+	defer func() { _ = unix.Close(home) }()
 	fd, err := openBeneath(home, rel, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, perr(proto.CodeNotFound, "cannot open %s inside your home (no symlinks allowed)", rel)
 	}
 	f := os.NewFile(uintptr(fd), rel)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	var st unix.Stat_t
 	if err := unix.Fstat(fd, &st); err != nil {
 		return nil, err
@@ -551,7 +551,7 @@ func dbImport(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: not a valid gzip file", validate.ErrInvalid)
 		}
-		defer gr.Close()
+		defer func() { _ = gr.Close() }()
 		src = io.LimitReader(gr, 8<<30) // cap decompressed size
 	}
 
@@ -646,7 +646,7 @@ func dbSSO(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	token := crypto.RandomToken(32)
-	body, _ := json.Marshal(ssoToken{User: user, Pass: pass, Exp: time.Now().Add(ssoTokenTTL).Unix()})
+	body, _ := json.Marshal(ssoToken{User: user, Pass: pass, Exp: time.Now().Add(ssoTokenTTL).Unix()}) //nolint:gosec // G117: one-time login token, written with mode 0600
 	if err := os.MkdirAll(e.ssoDir(), 0o700); err != nil {
 		cleanup()
 		return nil, err

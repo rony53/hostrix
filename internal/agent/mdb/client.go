@@ -49,7 +49,7 @@ func (c *Client) Exec(ctx context.Context, stmt string) error {
 	if err != nil {
 		return err
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	_, err = db.ExecContext(ctx, stmt)
 	return err
 }
@@ -60,12 +60,12 @@ func (c *Client) Query(ctx context.Context, stmt string) ([][]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	rows, err := db.QueryContext(ctx, stmt)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	cols, _ := rows.Columns()
 	var out [][]string
 	for rows.Next() {
@@ -101,12 +101,12 @@ func (c *Client) Import(ctx context.Context, user, pass, dbName string, r io.Rea
 	if err != nil {
 		return res, err
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		return res, err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	sp := NewSplitter(r, 32<<20)
 	for {
 		stmt, err := sp.Next()

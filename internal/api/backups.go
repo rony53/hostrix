@@ -191,7 +191,7 @@ func (s *Server) removeBackup(ctx context.Context, p *principal, o *store.User, 
 	if r.Status == "succeeded" {
 		_, err := s.fs(ctx, p, o, proto.FSRequest{Op: "delete", Paths: []string{r.Dir}, Permanent: true})
 		var pe *proto.Error
-		if err != nil && !(errors.As(err, &pe) && pe.Code == proto.CodeNotFound) { // already deleted by hand is fine
+		if err != nil && (!errors.As(err, &pe) || pe.Code != proto.CodeNotFound) { // already deleted by hand is fine
 			return err
 		}
 	}
@@ -357,7 +357,7 @@ func (rt *router) backupRestore(w http.ResponseWriter, r *http.Request, p *princ
 		s.fail(w, r, fmt.Errorf("%w: this backup cannot be restored", validate.ErrInvalid), false)
 		return
 	}
-	if !(req.Files && scope.Files) && !(req.Databases && len(scope.Databases) > 0) {
+	if (!req.Files || !scope.Files) && (!req.Databases || len(scope.Databases) == 0) {
 		s.fail(w, r, fmt.Errorf("%w: choose something this backup contains", validate.ErrInvalid), false)
 		return
 	}

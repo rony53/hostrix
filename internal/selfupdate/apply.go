@@ -60,7 +60,7 @@ func copyFile(src, dst string, mode os.FileMode) error {
 	if err != nil {
 		return err
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 	tmp := dst + ".new"
 	_ = os.Remove(tmp)
 	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
@@ -97,7 +97,7 @@ func (a *Apply) backup() error {
 	}
 	for _, s := range dbSuffixes {
 		err := copyFile(a.DB+s, filepath.Join(a.BackupDir, "panel.db"+s), 0o600)
-		if err != nil && !(s != "" && errors.Is(err, os.ErrNotExist)) {
+		if err != nil && (s == "" || !errors.Is(err, os.ErrNotExist)) {
 			return fmt.Errorf("back up database: %w", err)
 		}
 	}
@@ -111,7 +111,7 @@ func overwrite(src, dst, ownerRef string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(dst, b, 0o600); err != nil {
+	if err := os.WriteFile(dst, b, 0o600); err != nil { //nolint:gosec // G703: the destination is built from the updater's own paths
 		return err
 	}
 	return chownLike(dst, ownerRef)

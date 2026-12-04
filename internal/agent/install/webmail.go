@@ -53,7 +53,7 @@ Pin-Priority: 990
 func (in *installer) webmailStep(ctx context.Context) error {
 	wanted := in.Mail && in.mailReady
 	_, err := os.Stat(in.path(webmailVhost))
-	if !wanted && !(in.Force && err == nil) {
+	if !wanted && (!in.Force || err != nil) {
 		return nil
 	}
 	if !mailspec.PanelInstallSupported(in.plat.ID, in.plat.VersionID) {
@@ -107,7 +107,7 @@ func InstallWebmail(ctx context.Context, o MailOptions) error {
 	}
 	res, err := o.Run.Run(ctx, execx.Cmd{Bin: "apt-get", Args: []string{"-o", "DPkg::Lock::Timeout=600", "update"}, Timeout: 15 * time.Minute})
 	if err != nil || res.Code != 0 {
-		return fmt.Errorf("apt-get update failed: %v %s", err, aptReason(res))
+		return fmt.Errorf("apt-get update failed: %v %s", fmt.Sprint(err), aptReason(res))
 	}
 	if err := in.webmailPackages(ctx); err != nil {
 		return err
@@ -138,7 +138,7 @@ func (in *installer) claimWebmail() error {
 func (in *installer) webmailPackages(ctx context.Context) error {
 	preseed := "roundcube-core roundcube/dbconfig-install boolean false\n"
 	if res, err := in.Run.Run(ctx, execx.Cmd{Bin: "debconf-set-selections", Stdin: strings.NewReader(preseed)}); err != nil || res.Code != 0 {
-		return fmt.Errorf("debconf preseed failed: %v %s", err, res.Stderr)
+		return fmt.Errorf("debconf preseed failed: %v %s", fmt.Sprint(err), res.Stderr)
 	}
 	pins := in.path(webmailPins)
 	if err := os.MkdirAll(filepath.Dir(pins), 0o755); err != nil {
@@ -147,12 +147,12 @@ func (in *installer) webmailPackages(ctx context.Context) error {
 	if err := os.WriteFile(pins, []byte(webmailPinFile), 0o644); err != nil {
 		return err
 	}
-	defer os.Remove(pins)
+	defer func() { _ = os.Remove(pins) }()
 	args := append([]string{"-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Options::=--force-confold",
 		"install", "-y", "--no-install-recommends", "--no-remove"}, webmailPackageList...)
 	res, err := in.Run.Run(ctx, execx.Cmd{Bin: "apt-get", Args: args, Timeout: 15 * time.Minute})
 	if err != nil || res.Code != 0 {
-		return fmt.Errorf("webmail packages could not be installed: %v %s", err, aptReason(res))
+		return fmt.Errorf("webmail packages could not be installed: %v %s", fmt.Sprint(err), aptReason(res))
 	}
 	return nil
 }
@@ -234,7 +234,7 @@ func (in *installer) webmailConfigure(ctx context.Context) error {
 		"--wait", "--pipe", "--collect", "--quiet", "--uid=" + user, "--gid=" + user,
 		"/usr/bin/php" + webmailPHP, "/usr/share/roundcube/bin/updatedb.sh", "--dir=/usr/share/roundcube/SQL", "--package=roundcube"}})
 	if err != nil || res.Code != 0 {
-		return fmt.Errorf("the webmail database could not be set up: %v %s", err, strings.TrimSpace(res.Stderr+res.Stdout))
+		return fmt.Errorf("the webmail database could not be set up: %v %s", fmt.Sprint(err), strings.TrimSpace(res.Stderr+res.Stdout))
 	}
 	if err := in.webmailPool(ctx, user, dir); err != nil {
 		return err

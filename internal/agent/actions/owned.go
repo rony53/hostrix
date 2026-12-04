@@ -20,9 +20,9 @@ func (e *Env) mkdirOwned(home, rel string, mode os.FileMode, uid, gid int, recho
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	outside := func(err error) error {
-		return fmt.Errorf("%w: %s must be a directory inside the home directory (%v)", validate.ErrInvalid, rel, err)
+		return fmt.Errorf("%w: %s must be a directory inside the home directory (%w)", validate.ErrInvalid, rel, err)
 	}
 	cur := ""
 	for _, part := range splitRel(rel) {

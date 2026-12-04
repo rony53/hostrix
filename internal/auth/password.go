@@ -62,7 +62,7 @@ func Verify(password, encoded string) (bool, error) {
 	if err != nil || len(want) == 0 {
 		return false, ErrBadHash
 	}
-	got := argon2.IDKey([]byte(password), salt, p.Time, p.Memory, p.Threads, uint32(len(want)))
+	got := argon2.IDKey([]byte(password), salt, p.Time, p.Memory, p.Threads, uint32(len(want))) //nolint:gosec // G115: the length of a short decoded hash
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 
