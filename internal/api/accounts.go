@@ -1,8 +1,6 @@
 package api
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -66,6 +64,8 @@ type createAccountReq struct {
 	Role      string `json:"role"`
 	PackageID *int64 `json:"package_id"`
 	ParentID  *int64 `json:"parent_id"` // admin only: assign to a reseller
+	// for role reseller: the limits the new reseller gets; left out or 0 = unlimited
+	ResellerPackageID *int64 `json:"reseller_package_id"`
 }
 
 func (rt *router) accountCreate(w http.ResponseWriter, r *http.Request, p *principal) {
@@ -108,6 +108,19 @@ func (rt *router) accountCreate(w http.ResponseWriter, r *http.Request, p *princ
 		parent = pu.ID
 	}
 
+	var resellerPkg *int64
+	if req.ResellerPackageID != nil && *req.ResellerPackageID != 0 {
+		if req.Role != "reseller" {
+			s.fail(w, r, fmt.Errorf("%w: only resellers have reseller packages", validate.ErrInvalid), false)
+			return
+		}
+		if _, err := s.Store.GetResellerPackage(ctx, *req.ResellerPackageID); err != nil {
+			s.fail(w, r, fmt.Errorf("%w: unknown reseller_package_id", validate.ErrInvalid), false)
+			return
+		}
+		resellerPkg = req.ResellerPackageID
+	}
+
 	hosting := req.Role == "user"
 	var pkg *store.Package
 	if hosting {
@@ -116,18 +129,14 @@ func (rt *router) accountCreate(w http.ResponseWriter, r *http.Request, p *princ
 			return
 		}
 		var err error
-		if pkg, err = s.Store.GetPackage(ctx, *req.PackageID); err != nil {
-			s.fail(w, r, fmt.Errorf("%w: unknown package_id", validate.ErrInvalid), false)
-			return
-		}
-		if p.User.Role != "admin" && pkg.OwnerID != p.User.ID {
-			s.fail(w, r, fmt.Errorf("%w: unknown package_id", validate.ErrInvalid), false) // do not reveal foreign packages
+		if pkg, err = rt.usablePackage(ctx, p.User, *req.PackageID); err != nil {
+			s.fail(w, r, err, false)
 			return
 		}
 	}
 	if err := rt.checkResellerQuota(ctx, parent, pkg); err != nil {
 		s.auditLog(r, p, "account.create", "user", req.Username, "denied", map[string]any{"reason": "quota"})
-		writeProblem(w, 403, "quota_exceeded", "Quota exceeded", err.Error(), nil)
+		rt.failQuota(w, r, err)
 		return
 	}
 
@@ -144,7 +153,7 @@ func (rt *router) accountCreate(w http.ResponseWriter, r *http.Request, p *princ
 		return
 	}
 	if req.Role == "reseller" {
-		if err := s.Store.EnsureResellerLimits(ctx, u.ID); err != nil {
+		if err := s.Store.SetResellerPackage(ctx, u.ID, resellerPkg); err != nil {
 			_ = s.Store.DeleteUser(ctx, u.ID)
 			s.fail(w, r, err, false)
 			return
@@ -167,36 +176,6 @@ func (rt *router) accountCreate(w http.ResponseWriter, r *http.Request, p *princ
 	writeJSON(w, 201, map[string]any{"account": u, "warnings": warnings})
 }
 
-// checkResellerQuota enforces reseller_limits for accounts created under `parent`.
-func (rt *router) checkResellerQuota(ctx context.Context, parent int64, pkg *store.Package) error {
-	lim, err := rt.s.Store.GetResellerLimits(ctx, parent)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil // admin parent: unlimited
-	}
-	if err != nil {
-		return err
-	}
-	if lim.MaxAccounts > 0 {
-		n, err := rt.s.Store.CountUsersByParent(ctx, parent)
-		if err != nil {
-			return err
-		}
-		if int64(n) >= lim.MaxAccounts {
-			return fmt.Errorf("reseller account limit of %d reached", lim.MaxAccounts)
-		}
-	}
-	if lim.MaxDiskMB > 0 && !lim.AllowOvercommit && pkg != nil {
-		used, err := rt.s.Store.DiskAllocatedMB(ctx, parent)
-		if err != nil {
-			return err
-		}
-		if used+pkg.DiskMB > lim.MaxDiskMB {
-			return fmt.Errorf("reseller disk allocation of %d MB would be exceeded", lim.MaxDiskMB)
-		}
-	}
-	return nil
-}
-
 func (rt *router) accountPatch(w http.ResponseWriter, r *http.Request, p *principal) {
 	s := rt.s
 	ctx := r.Context()
@@ -205,24 +184,35 @@ func (rt *router) accountPatch(w http.ResponseWriter, r *http.Request, p *princi
 		return
 	}
 	var req struct {
-		PackageID *int64 `json:"package_id"`
+		PackageID         *int64 `json:"package_id"`
+		ResellerPackageID *int64 `json:"reseller_package_id"` // administrators, for resellers; 0 removes it
 	}
 	if err := readJSON(r, &req); err != nil {
 		s.fail(w, r, err, false)
 		return
 	}
-	if req.PackageID == nil {
-		s.fail(w, r, fmt.Errorf("%w: nothing to change", validate.ErrInvalid), false)
+	if req.ResellerPackageID != nil && req.PackageID == nil {
+		rt.setResellerPackage(w, r, p, t, *req.ResellerPackageID)
 		return
 	}
-	pkg, err := s.Store.GetPackage(ctx, *req.PackageID)
-	if err != nil || (p.User.Role != "admin" && pkg.OwnerID != p.User.ID) {
-		s.fail(w, r, fmt.Errorf("%w: unknown package_id", validate.ErrInvalid), false)
+	if req.PackageID == nil || req.ResellerPackageID != nil {
+		s.fail(w, r, fmt.Errorf("%w: give either package_id or reseller_package_id", validate.ErrInvalid), false)
+		return
+	}
+	pkg, err := rt.usablePackage(ctx, p.User, *req.PackageID)
+	if err != nil {
+		s.fail(w, r, err, false)
 		return
 	}
 	if t.Role != "user" {
 		s.fail(w, r, fmt.Errorf("%w: only hosting accounts have packages", validate.ErrInvalid), false)
 		return
+	}
+	if p.User.Role == "reseller" { // administrators may exceed a reseller's allowance on purpose
+		if err := rt.checkPlanChange(ctx, t, pkg); err != nil {
+			rt.failQuota(w, r, err)
+			return
+		}
 	}
 	old := t.PackageID
 	if err := s.Store.SetUserPackage(ctx, t.ID, &pkg.ID); err != nil {

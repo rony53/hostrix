@@ -50,6 +50,14 @@ func (rt *router) packageList(w http.ResponseWriter, r *http.Request, p *princip
 		return
 	}
 	ps, err := rt.s.Store.ListPackages(r.Context(), p.User)
+	if err == nil {
+		var manage bool
+		if manage, err = rt.canManagePackages(r.Context(), p.User); err == nil && !manage {
+			var shared []*store.Package
+			shared, err = rt.s.Store.ListSharedPackages(r.Context())
+			ps = append(ps, shared...) // the plans this reseller may hand out
+		}
+	}
 	if err != nil {
 		rt.s.fail(w, r, err, false)
 		return
@@ -85,7 +93,7 @@ func (rt *router) packageGet(w http.ResponseWriter, r *http.Request, p *principa
 }
 
 func (rt *router) packageCreate(w http.ResponseWriter, r *http.Request, p *principal) {
-	if !rt.can(w, r, p, auth.PackageManage, nil) {
+	if !rt.can(w, r, p, auth.PackageManage, nil) || !rt.requirePackageManagement(w, r, p) {
 		return
 	}
 	req := store.DefaultPackage(p.User.ID, "")
@@ -109,7 +117,7 @@ func (rt *router) packageCreate(w http.ResponseWriter, r *http.Request, p *princ
 
 func (rt *router) packageUpdate(w http.ResponseWriter, r *http.Request, p *principal) {
 	cur := rt.loadPackage(w, r, p)
-	if cur == nil {
+	if cur == nil || !rt.requirePackageManagement(w, r, p) {
 		return
 	}
 	req := *cur
@@ -121,6 +129,12 @@ func (rt *router) packageUpdate(w http.ResponseWriter, r *http.Request, p *princ
 	if err := validatePackage(&req, p.User); err != nil {
 		rt.s.fail(w, r, err, false)
 		return
+	}
+	if p.User.Role == "reseller" {
+		if err := rt.checkPackageEdit(r.Context(), p.User.ID, cur, &req); err != nil {
+			rt.failQuota(w, r, err)
+			return
+		}
 	}
 	pkg, err := rt.s.Store.UpdatePackage(r.Context(), cur.ID, req)
 	if err != nil {
@@ -135,7 +149,7 @@ func (rt *router) packageUpdate(w http.ResponseWriter, r *http.Request, p *princ
 
 func (rt *router) packageDelete(w http.ResponseWriter, r *http.Request, p *principal) {
 	pkg := rt.loadPackage(w, r, p)
-	if pkg == nil {
+	if pkg == nil || !rt.requirePackageManagement(w, r, p) {
 		return
 	}
 	if err := rt.s.Store.DeletePackage(r.Context(), pkg.ID); err != nil {
