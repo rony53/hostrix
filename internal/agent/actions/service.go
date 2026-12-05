@@ -37,6 +37,11 @@ func serviceStatus(ctx context.Context, e *Env, _ json.RawMessage) (any, error) 
 		if state != "active" && !e.unitExists(ctx, unit) {
 			continue // not installed (e.g. mail services before the mail stack): nothing to show or start
 		}
+		// stopped is normal for nftables.service, and starting it would flush the panel's firewall
+		// and the guards' bans: the firewall is managed on the Server Protection page
+		if name == "nftables" && state != "active" {
+			continue
+		}
 		out.Services = append(out.Services, proto.ServiceState{Name: name, Unit: unit, Active: state})
 	}
 	return out, nil

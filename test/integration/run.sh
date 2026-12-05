@@ -3,6 +3,7 @@
 # systemd Ubuntu 24.04 container, runs the real installer and exercises the API + agent for real
 # (users, cgroups, nginx, PHP-FPM, TLS, ACME via Pebble, file manager, suspend, delete). Requires Docker.
 #   HX_KEEP=1   keep the container for debugging      HX_NO_ACME=1   skip the Pebble/ACME part
+#   HX_PROTECTION=1   test Server Protection (firewall, Fail2ban, CrowdSec, ModSecurity) instead of the API flow
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export MSYS_NO_PATHCONV=1                       # Git Bash on Windows: do not rewrite container paths
@@ -97,6 +98,15 @@ AFTER="$(run "sha256sum $KEPT; stat -c '%a %U:%G %n' $KEPT")"
 echo "$OUT" | grep -q "Password" && fail "forced reinstall printed a new password"
 for i in $(seq 1 30); do run 'hostrixctl local doctor' >/dev/null 2>&1 && break; sleep 1; done
 run 'hostrixctl local doctor' || fail "doctor after forced reinstall"
+
+if [ "${HX_PROTECTION:-0}" = "1" ]; then
+  echo "== server protection (installs the guards from Ubuntu's repositories)"
+  run 'mkdir -p /tmp/it'
+  docker cp test/integration/protection.py "$NAME":/tmp/it/
+  docker cp test/integration/client.py "$NAME":/tmp/it/
+  run "HX_PASS='$PASS' python3 /tmp/it/protection.py" || fail "server protection"
+  exit 0
+fi
 
 ENVS="HX_PASS='$PASS'"
 IP="127.0.0.1"

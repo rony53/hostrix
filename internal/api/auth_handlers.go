@@ -50,6 +50,8 @@ func (rt *router) login(w http.ResponseWriter, r *http.Request) {
 			name = name[:64]
 		}
 		s.Store.AddLoginAttempt(ctx, name, ip, false)
+		// Fail2ban reads this line (see fwspec.Fail2banPanelFilter): only the address, nothing the visitor typed
+		s.Log.Warn("panel sign-in failed", "ip", ip)
 		_ = s.Audit.Write(ctx, audit.Entry{ActorName: name, IP: ip, Action: "auth.login", Outcome: "denied"}) // nil-safe
 		writeProblem(w, 401, "invalid_credentials", "Invalid credentials", "invalid username or password, or the account is temporarily locked", nil)
 	}

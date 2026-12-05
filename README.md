@@ -16,6 +16,7 @@ and hand a customer their own login, all from one web page.</p>
   <a href="#requirements">Requirements</a> ·
   <a href="#install">Install</a> ·
   <a href="#e-mail">E-mail</a> ·
+  <a href="#server-protection">Protection</a> ·
   <a href="#upgrade-to-the-latest-version">Upgrade</a> ·
   <a href="#docs">Docs</a> ·
   <a href="#author">Author</a> ·
@@ -52,9 +53,10 @@ Go API + root agent + React UI, SQLite panel database.
 | ⏰ **Scheduled jobs** | cron-style schedules, run as sandboxed systemd timers under the account's resource limits |
 | 🖥️ **Panel** | tiled dashboards for administrators and customers, update from signed GitHub releases |
 | ✉️ **E-mail** (new, untested on a real server) | mailboxes on your domains over IMAP, POP3 and SMTP, with DKIM, SPF and DMARC records, and Roundcube webmail with one-click sign-in from the panel; install with `--mail` |
+| 🛡️ **Server protection** (new, tested in a container only) | nftables firewall, IP block and unblock, Fail2ban, CrowdSec and the ModSecurity web firewall, all from the administrator dashboard; see [Server protection](#server-protection) |
 | 🔌 **API and MCP** (new) | API tokens, one-time customer login links for billing systems, disk and bandwidth use per account, and an MCP server so a user's AI assistant can manage the hosting; the API documentation is built into the panel; see [API and MCP](docs/api.md) |
 
-Not built yet: forwarders, auto-replies, mailing lists and the mail queue screen.
+Not built yet: forwarders, auto-replies, mailing lists, the mail queue screen, malware (web-shell) scanning and security alerts.
 
 Each website lives in:
 
@@ -239,7 +241,7 @@ Before you rely on it:
 - Your provider must allow **port 25**, both incoming and outgoing. Many VPS providers block it until you ask.
 - Set **reverse DNS (PTR)** for the server's IP to the server's hostname, at your provider.
 - Use a server with at least 2 GB RAM.
-- Open the ports: `ufw allow 25,465,587,993,995,143,110/tcp`
+- The mail ports must be open. The [Hostrix firewall](#server-protection) opens them unless you close **E-mail**; with ufw: `ufw allow 25,465,587,993,995,143,110/tcp`
 - The mail certificate is self-signed (`/etc/hostrix/mail/`), so mail programs warn once.
 - Websites send mail by signing in to a mailbox over SMTP (port 587). PHP `mail()` and local `sendmail` are refused for hosting accounts.
 - Each mailbox may send 200 messages per hour. The per-package sending limit is not applied yet.
@@ -251,7 +253,7 @@ Before you rely on it:
 
 Roundcube (Ubuntu's package) comes with the mail server: with `--mail`, or after **Install mail server** in the panel. On a server that already has mail, an administrator presses **Install webmail** on the E-mail page.
 
-- Address: `https://SERVER_IP:2095`. Open the port: `ufw allow 2095/tcp`. It uses the panel's self-signed certificate.
+- Address: `https://SERVER_IP:2095`. The port must be open (with ufw: `ufw allow 2095/tcp`). It uses the panel's self-signed certificate.
 - Mailbox users sign in with the full address and the mailbox password.
 - The account that owns a mailbox can also press **Open webmail** beside it. Hostrix then makes a temporary password for that one mailbox, accepted only from the server itself, for at most 8 hours. Administrators and resellers cannot open a customer's mail this way.
 - Roundcube comes from Ubuntu's `universe` repository. It is updated with the server's other packages when Ubuntu publishes a fix, but Ubuntu does not promise security fixes for `universe` packages without Ubuntu Pro.
@@ -269,9 +271,32 @@ The browser warns about the self-signed certificate. After signing in, change th
 
 First steps: **Hosting Packages** (create a package) → **Accounts** (create a customer) → **Domains** (add a site) → **File Manager** (upload to `public_html`).
 
-## Firewall
+## Server protection
 
-If you use ufw (allow your SSH port first):
+Administrators open **Server Manager → Server Protection**. New installs have `nftables`; nothing is filtered or installed until you switch it on.
+
+| Protection | What it does | What you can do on the page |
+|---|---|---|
+| **Firewall** (nftables) | only the open ports can be reached | switch on and off, close a standard service, open or close extra ports, limit a rule to one address or network |
+| **Blocked addresses** | drops everything from an IP address or network | block for 1 hour, 1 day, 1 week or until removed; **Unblock everywhere** also clears Fail2ban and CrowdSec |
+| **Fail2ban** | blocks addresses that keep guessing passwords on SSH, FTP, mail and the panel | install, switch on and off, set the limits (default: 5 failures in 10 minutes blocks for 1 hour), trusted addresses, see and lift bans |
+| **CrowdSec** | blocks addresses with a bad reputation and website scanners | install, switch on and off, see and lift this server's own blocks |
+| **ModSecurity** | checks web requests against the OWASP Core Rule Set | install, choose off / watch only / block, skip a website, switch a rule off, read recent findings |
+
+**The firewall cannot be switched on by mistake for good.** New rules run for 90 seconds and are undone unless you press **Keep these rules**. SSH (the ports `sshd` really uses) and the administrator panel stay open to everyone you have not blocked. Only kept rules are loaded after a reboot. The page refuses to switch the firewall on while ufw is active (`ufw disable` first). If you are ever locked out, use your provider's console:
+
+```bash
+systemctl disable --now hostrix-firewall; nft delete table inet hostrix
+```
+
+**Before you install a guard:**
+
+- Installing from the page needs your password and works on Ubuntu 24.04 only. The packages come from Ubuntu's repositories.
+- **CrowdSec shares data:** the addresses that attack your server are sent to crowdsec.net, and the server receives its list of known bad addresses. You have to agree on the page. Ubuntu ships an older CrowdSec (1.4).
+- **ModSecurity starts in watch only.** Leave it a few days, switch off rules that catch normal visits, then choose **Block attacks**. phpMyAdmin and webmail are not checked.
+- Fail2ban never blocks the server's own addresses. If you installed the mail server after Fail2ban, press **Save settings** once to add the mail jails.
+
+**Ports.** The firewall knows these services. If you use ufw instead, open them yourself (allow your SSH port first):
 
 ```bash
 ufw allow 22/tcp && ufw allow 80,443,2083,2087,2095,2096,21/tcp && ufw allow 30000:30100/tcp && ufw allow 53 && ufw enable
@@ -286,6 +311,7 @@ ufw allow 22/tcp && ufw allow 80,443,2083,2087,2095,2096,21/tcp && ufw allow 300
 | 2096 | phpMyAdmin |
 | 21, 30000-30100 | FTP over TLS |
 | 53 | DNS |
+| 25, 465, 587, 993, 995, 143, 110 | e-mail |
 
 ## Upgrade to the latest version
 
@@ -323,6 +349,8 @@ systemctl is-active hostrix-agent hostrix-api nginx mariadb pdns pure-ftpd ssh
 To get a new self-signed panel certificate, delete `/etc/hostrix/tls/panel.crt` and `panel.key` before running the command.
 
 **Versions up to 1.1.38 replaced the keys, `hostrix.toml` and the certificates on `--force`.** The command above downloads the new code first, so it is safe. Never run `--force` with an older copy of `hostrix-agent`. If you already did, see [Recovering from replaced keys](docs/recover-keys.md).
+
+**Server protection on an existing server:** it arrives with this command or with a panel update. A panel update does not add packages; if the page says nftables is missing, run `apt-get install nftables`.
 
 If `/root/hostrix` does not exist (the server was installed from copied programs), download it first, then run the command in step 2:
 

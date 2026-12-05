@@ -33,6 +33,8 @@ var allowed = map[string]bool{
 	"add-apt-repository": true, "update-alternatives": true, "dpkg": true,
 	// server host name
 	"hostnamectl": true,
+	// intrusion guards
+	"fail2ban-client": true, "cscli": true,
 	// application logs
 	"journalctl": true,
 }

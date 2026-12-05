@@ -59,6 +59,10 @@ func main() {
 		err = mailInstallCmd(args)
 	case "webmail-install": // started by the agent through systemd-run; never run by hand
 		err = webmailInstallCmd(args)
+	case "firewall-revert": // started by the undo timer; never run by hand
+		err = firewallRevertCmd(args)
+	case "guard-install": // started by the agent through systemd-run; never run by hand
+		err = guardInstallCmd(args)
 	case "version":
 		fmt.Println(version.String())
 	default:
@@ -108,12 +112,49 @@ func serve(log *slog.Logger, args []string) error {
 	}
 	env := actions.NewEnv(plat, txn.NewJournal(filepath.Join(jdir, "journal.jsonl")))
 	env.Paths.PanelCert, env.Paths.PanelKey = cfg.API.TLSCert, cfg.API.TLSKey
+	env.AdminPort, env.UserPort = listenPort(cfg.API.AdminListen, 2087), listenPort(cfg.API.UserListen, 2083)
 	srv := &server.Server{Env: env, Registry: actions.Registry(),
 		Key: key[:], Socket: cfg.Agent.Socket, SocketGroup: "hostrix", AllowedUIDs: allowed, Log: log}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	log.Info("hostrix-agent starting", "version", version.String(), "os", plat.ID+" "+plat.VersionID)
 	return srv.Serve(ctx)
+}
+
+// listenPort is the port of a listen address such as ":2087".
+func listenPort(addr string, fallback int) int {
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fallback
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil || n <= 0 {
+		return fallback
+	}
+	return n
+}
+
+// firewallRevertCmd undoes a firewall change that was not confirmed in time.
+func firewallRevertCmd(args []string) error {
+	fs := flag.NewFlagSet("firewall-revert", flag.ExitOnError)
+	cfgPath := fs.String("config", "/etc/hostrix/hostrix.toml", "path to hostrix.toml")
+	_ = fs.Parse(args)
+	if os.Geteuid() != 0 {
+		return fmt.Errorf("firewall-revert must run as root")
+	}
+	cfg, err := config.Load(*cfgPath, false)
+	if err != nil {
+		return err
+	}
+	plat, err := platform.Detect()
+	if err != nil {
+		return err
+	}
+	env := actions.NewEnv(plat, nil)
+	env.AdminPort, env.UserPort = listenPort(cfg.API.AdminListen, 2087), listenPort(cfg.API.UserListen, 2083)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	return actions.FirewallRevert(ctx, env)
 }
 
 func applyUpdate(args []string) error {
@@ -297,6 +338,47 @@ func webmailInstallCmd(args []string) error {
 		return err
 	}
 	return actions.WriteInstallState(dir, actions.WebmailRecord, "done", "")
+}
+
+func guardInstallCmd(args []string) error {
+	fs := flag.NewFlagSet("guard-install", flag.ExitOnError)
+	tool := fs.String("tool", "", "fail2ban, crowdsec or modsecurity")
+	cfgPath := fs.String("config", "/etc/hostrix/hostrix.toml", "path to hostrix.toml")
+	_ = fs.Parse(args)
+	if os.Geteuid() != 0 || !slices.Contains([]string{proto.ToolFail2ban, proto.ToolCrowdSec, proto.ToolModSecurity}, *tool) {
+		return fmt.Errorf("guard-install is started by the agent only")
+	}
+	cfg, err := config.Load(*cfgPath, false)
+	if err != nil {
+		return err
+	}
+	plat, err := platform.Detect()
+	if err != nil {
+		return err
+	}
+	unlock, err := lockInstalls()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	dir := actions.DefaultPaths().GuardDir
+	if err := actions.WriteInstallState(dir, *tool, "installing", ""); err != nil {
+		return err
+	}
+	sig, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	ctx, cancel := context.WithTimeout(sig, time.Hour)
+	defer cancel()
+	if err := install.InstallGuard(ctx, install.GuardOptions{Run: execx.OS{}, Tool: *tool, Plat: plat, Out: os.Stdout,
+		AdminPort: listenPort(cfg.API.AdminListen, 2087), UserPort: listenPort(cfg.API.UserListen, 2083)}); err != nil {
+		msg := err.Error()
+		if len(msg) > 1500 {
+			msg = "…" + msg[len(msg)-1500:]
+		}
+		_ = actions.WriteInstallState(dir, *tool, "failed", msg)
+		return err
+	}
+	return actions.WriteInstallState(dir, *tool, "done", "")
 }
 
 func installCmd(args []string) error {

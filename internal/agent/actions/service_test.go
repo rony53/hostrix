@@ -45,3 +45,19 @@ func TestServiceStatusHidesUninstalledUnits(t *testing.T) {
 		t.Errorf("states: %v", got)
 	}
 }
+
+// nftables.service only loads /etc/nftables.conf; it is normally stopped, and starting it would
+// flush the panel's firewall and the guards' bans.
+func TestServiceStatusDoesNotOfferStoppedNftables(t *testing.T) {
+	e, _ := testEnv(t)
+	e.Run = unitRunner{}
+	out, err := serviceStatus(context.Background(), e, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range out.(proto.ServiceStatusResult).Services {
+		if s.Name == "nftables" {
+			t.Errorf("a stopped nftables.service is listed: %+v", s)
+		}
+	}
+}

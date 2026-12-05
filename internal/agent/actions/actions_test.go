@@ -22,6 +22,7 @@ type fakeRunner struct {
 	users  map[string]*pwEntry // name -> entry
 	failOn string              // "bin arg0" prefix that should exit 1
 	home   string
+	output map[string]string // exact command line -> its output
 }
 
 func newFake(home string) *fakeRunner { return &fakeRunner{users: map[string]*pwEntry{}, home: home} }
@@ -33,6 +34,9 @@ func (f *fakeRunner) Run(_ context.Context, c execx.Cmd) (execx.Result, error) {
 	f.calls = append(f.calls, line)
 	if f.failOn != "" && strings.HasPrefix(line, f.failOn) {
 		return execx.Result{Code: 1, Stderr: "injected failure"}, nil
+	}
+	if out, ok := f.output[line]; ok {
+		return execx.Result{Stdout: out}, nil
 	}
 	if c.Bin == "mariadb-dump" && c.Stdout != nil {
 		_, _ = c.Stdout.Write([]byte("-- fake dump\nCREATE TABLE t (id int);\n"))
