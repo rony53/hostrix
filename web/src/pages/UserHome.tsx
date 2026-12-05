@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
 import { api, Domain, fmtBytes, PlanLimits, User } from "../api";
 import { api4 } from "../api4";
+import { access } from "../apiAccess";
 import { Row, SearchBox, SideCard, SideRow, TileSections } from "../components/Dash";
 import { DomainFocus, matches, Page, sectionsFor, Tile } from "../nav";
 import { openPhpMyAdmin } from "../pma";
 
-interface Data { plan?: PlanLimits; disk?: number; domains: Domain[]; databases?: number; ftp?: number }
+interface Data { plan?: PlanLimits; disk?: number; bandwidth?: { bytes: number; limit_mb: number }; domains: Domain[]; databases?: number; ftp?: number }
 
 // Each request is independent: a row is left out if its own data cannot be read.
-async function load(): Promise<Data> {
+async function load(id: number): Promise<Data> {
   const ok = <T,>(p: Promise<T>) => p.catch(() => undefined);
-  const [me, disk, dom, db, ftp] = await Promise.all([ok(api.me()), ok(api.usage(".")), ok(api.domains()), ok(api4.dbs()), ok(api4.ftp())]);
-  return { plan: me?.package, disk: disk?.bytes, domains: dom?.domains ?? [], databases: db?.databases.length, ftp: ftp?.accounts.length };
+  const month = new Date().toISOString().slice(0, 7); // traffic is counted per month in UTC
+  const [me, disk, traffic, dom, db, ftp] = await Promise.all([ok(api.me()), ok(api.usage(".")), ok(access.usage(id, month)), ok(api.domains()), ok(api4.dbs()), ok(api4.ftp())]);
+  return { plan: me?.package, disk: disk?.bytes, bandwidth: traffic?.usage.bandwidth, domains: dom?.domains ?? [], databases: db?.databases.length, ftp: ftp?.accounts.length };
 }
 
 // "used / limit" with a bar; a package limit of 0 means unlimited (no bar).
@@ -32,7 +34,7 @@ export default function UserHome({ me, go, domainId, setDomainId }: { me: User; 
   const [query, setQuery] = useState("");
   const [d, setD] = useState<Data>({ domains: [] });
   const [error, setError] = useState("");
-  useEffect(() => { let alive = true; load().then((v) => alive && setD(v)); return () => { alive = false; }; }, []);
+  useEffect(() => { let alive = true; load(me.id).then((v) => alive && setD(v)); return () => { alive = false; }; }, [me.id]);
 
   const selectable = d.domains.filter((x) => x.type !== "alias");
   const domain = selectable.find((x) => x.id === domainId) ?? selectable.find((x) => x.type === "primary") ?? selectable[0];
@@ -77,6 +79,7 @@ export default function UserHome({ me, go, domainId, setDomainId }: { me: User; 
           <SideCard title="Your Account" subtitle="Statistics for your account" onMore={() => go("accounts")}>
             {heading("Limits")}
             {d.disk !== undefined && <SideRow r={limited("Disk space", d.disk, plan ? plan.disk_mb * 1048576 : undefined, fmtBytes)} />}
+            {d.bandwidth && <SideRow r={limited("Bandwidth this month", d.bandwidth.bytes, d.bandwidth.limit_mb * 1048576, fmtBytes)} />}
             {plan && info("Memory", plan.memory_mb ? `${plan.memory_mb} MB` : "Unlimited")}
             {plan && info("CPU", plan.cpu_percent ? `${plan.cpu_percent}%` : "Unlimited")}
             {heading("Usage")}

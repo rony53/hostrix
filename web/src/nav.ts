@@ -91,6 +91,7 @@ export function sectionsFor(role: User["role"]): Section[] {
     { label: "Server PHP Settings", page: "php", icon: "php", tone: "purple", words: "ini upload memory limit" },
     { label: "Server Name & Nameservers", page: "servernames", icon: "dns", words: "hostname ns1 ns2 nameserver dns" },
     { label: "Update Hostrix", page: "update", icon: "upload", tone: "green", words: "upgrade version release github" },
+    { label: "Admin Password", page: "security", icon: "key", tone: "orange", words: "change update password login sign in" },
   ] });
   out.push({ title: "My Security", tiles: [
     { label: "Password & Two-Factor", page: "security", icon: "shield", words: "2fa totp change password" },
