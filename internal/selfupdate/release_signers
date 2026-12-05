@@ -1,4 +1,4 @@
 # Public key(s) allowed to sign RonBD releases (OpenSSH allowed_signers format).
 releases@ronbd namespaces="ronbd-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHFXFjAqc15+9Ug1ppb9uoGDH8d6iUbGmsU3NkcdoWcN
 # GitHub Actions release key
-releases@ronbd namespaces="ronbd-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDs31knPDfH2nXIxK+FQnzFaq9y/P/A/nr46iHcB64Xd
+releases@ronbd namespaces="ronbd-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGJprAhkDhtwUTyxo1UyCiVf4FkVintE9I9Ny78gQVyn
