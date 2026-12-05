@@ -65,7 +65,7 @@ func TestGuardSettings(t *testing.T) {
 	if c := do("PUT", "/modsecurity", map[string]any{"mode": "maybe"}); c != 422 {
 		t.Errorf("bad waf: %d", c)
 	}
-	if c := do("PUT", "/modsecurity", map[string]any{"mode": "block", "excluded_hosts": []string{"a.example.com"}, "disabled_rules": []int{942100}}); c != 200 {
+	if c := do("PUT", "/modsecurity", map[string]any{"mode": "block", "disabled_rules": []int{942100}}); c != 200 {
 		t.Errorf("waf: %d", c)
 	}
 	if c := do("POST", "/crowdsec/power", map[string]any{"on": false}); c != 200 {

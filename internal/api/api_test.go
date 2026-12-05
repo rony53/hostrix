@@ -37,6 +37,7 @@ type fakeAgent struct {
 	hostname      string // returned by server.hostname.get
 	mailHost      string // returned by server.cert.info
 	panelCert     string // where server.cert.install puts the certificate
+	wafState      proto.WAFState
 }
 
 func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, out any) error {
@@ -55,6 +56,8 @@ func (f *fakeAgent) Call(_ context.Context, action string, _ proto.Actor, args, 
 		f.hostname = a.Name
 	}
 	switch o := out.(type) {
+	case *proto.WAFState:
+		*o = f.wafState
 	case *proto.ActionResult:
 		if action == proto.ActDomainApply {
 			o.Warnings = f.applyWarnings

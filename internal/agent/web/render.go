@@ -24,6 +24,7 @@ type Env struct {
 	AcmeWebroot string
 	WebUser     string
 	PHPSock     func(version string, uid int64) string
+	ModSecurity bool // the module is installed, so nginx knows the modsecurity directive
 }
 
 func (e Env) CertPath(name string) string { return filepath.Join(e.CertDir, name, "fullchain.pem") }
@@ -64,6 +65,7 @@ type serverData struct {
 type vhostData struct {
 	UID     int64
 	Name    string
+	WAFOff  bool // switch the web firewall off for this site
 	Servers []serverData
 }
 
@@ -180,7 +182,7 @@ func RenderVhost(env Env, s *proto.DomainSpec) (string, error) {
 		}
 	}
 	var buf bytes.Buffer
-	if err := vhostTmpl.Execute(&buf, vhostData{UID: s.Owner.UID, Name: s.Name, Servers: servers}); err != nil {
+	if err := vhostTmpl.Execute(&buf, vhostData{WAFOff: s.WAFOff && env.ModSecurity, UID: s.Owner.UID, Name: s.Name, Servers: servers}); err != nil {
 		return "", err
 	}
 	return tidy(buf.String()), nil

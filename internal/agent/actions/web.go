@@ -28,7 +28,8 @@ import (
 
 func (e *Env) webEnv() web.Env {
 	return web.Env{HomeBase: e.Paths.HomeBase, VhostDir: e.Paths.VhostDir, CertDir: e.Paths.CertDir, HtpasswdDir: e.Paths.HtpasswdDir,
-		LogDir: e.Paths.LogDir, AcmeWebroot: e.Paths.AcmeWebroot, WebUser: e.Plat.WebUser, PHPSock: e.Plat.PHPSock}
+		LogDir: e.Paths.LogDir, AcmeWebroot: e.Paths.AcmeWebroot, WebUser: e.Plat.WebUser, PHPSock: e.Plat.PHPSock,
+		ModSecurity: e.installedFile(guardPrograms[proto.ToolModSecurity])}
 }
 
 // authorizeOwner enforces, inside the agent too, that a plain user can only act on their own account.

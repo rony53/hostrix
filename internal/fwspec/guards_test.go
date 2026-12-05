@@ -35,13 +35,12 @@ func TestFail2banSettings(t *testing.T) {
 }
 
 func TestWAFSettings(t *testing.T) {
-	good := proto.WAFSettings{Mode: "block", ExcludedHosts: []string{"shop.example.com"}, DisabledRules: []int{920350, 920350}}
+	good := proto.WAFSettings{Mode: "block", DisabledRules: []int{920350, 920350}}
 	if err := ValidateWAF(good); err != nil {
 		t.Fatal(err)
 	}
 	for _, s := range []proto.WAFSettings{
 		{Mode: "on"},
-		{Mode: "block", ExcludedHosts: []string{`a.com" "id:1,deny`}},
 		{Mode: "block", DisabledRules: []int{0}},
 		{Mode: "block", DisabledRules: []int{100001}}, // Hostrix's own rules
 	} {
@@ -51,14 +50,18 @@ func TestWAFSettings(t *testing.T) {
 	}
 	out := WAFConfig(good)
 	engine := strings.Index(out, "SecRuleEngine On")
-	skip := strings.Index(out, `shop\.example\.com`)
 	crs := strings.Index(out, "/usr/share/modsecurity-crs/rules/*.conf")
 	remove := strings.Index(out, "SecRuleRemoveById 920350")
-	if engine < 0 || skip < 0 || !(skip < crs && crs < remove) {
+	if engine < 0 || !(engine < crs && crs < remove) {
 		t.Errorf("order wrong:\n%s", out)
 	}
 	if !strings.Contains(WAFConfig(proto.WAFSettings{Mode: "detect"}), "SecRuleEngine DetectionOnly") {
 		t.Error("detect mode must not block")
+	}
+	// the Host header does not say which website nginx answers with ("GET http://other.test/ ..."),
+	// so no rule may switch checking off because of it
+	if strings.Contains(out, "REQUEST_HEADERS:Host \"@rx") {
+		t.Error("a website must be excluded by nginx, not by a header the visitor sends:", out)
 	}
 	if strings.Contains(out, "SecAuditLogParts ABIJ") || !strings.Contains(out, "SecAuditLogParts AHZ") {
 		t.Error("the log must not keep request bodies or headers with passwords and cookies")

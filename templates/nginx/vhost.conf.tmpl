@@ -110,6 +110,9 @@
 server {
 {{- template "listen" . }}
     server_name{{range .Names}} {{.}}{{end}};
+{{- if $.WAFOff }}
+    modsecurity off;
+{{- end }}
 {{- if eq .Kind "suspended" }}
     default_type text/plain;
     return 503 "This account has been suspended.";

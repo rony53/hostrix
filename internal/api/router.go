@@ -124,6 +124,8 @@ func (rt *router) routes() {
 	m.HandleFunc("GET /api/v1/domains/{id}/redirects", rt.authed(rt.redirectList, routeOpts{}))
 	m.HandleFunc("POST /api/v1/domains/{id}/redirects", rt.authed(rt.redirectAdd, routeOpts{}))
 	m.HandleFunc("DELETE /api/v1/domains/{id}/redirects/{rid}", rt.authed(rt.redirectDelete, routeOpts{}))
+	m.HandleFunc("GET /api/v1/waf", rt.authed(rt.wafList, routeOpts{cookieOnly: true}))
+	m.HandleFunc("PUT /api/v1/domains/{id}/waf", rt.authed(rt.wafDomainPut, routeOpts{cookieOnly: true}))
 	m.HandleFunc("GET /api/v1/domains/{id}/php", rt.authed(rt.phpSettingsGet, routeOpts{}))
 	m.HandleFunc("PUT /api/v1/domains/{id}/php", rt.authed(rt.phpSettingsPut, routeOpts{}))
 	m.HandleFunc("GET /api/v1/domains/{id}/error-pages", rt.authed(rt.errorPagesGet, routeOpts{}))
