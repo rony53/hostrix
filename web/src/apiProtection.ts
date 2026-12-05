@@ -10,7 +10,7 @@ export interface FirewallStatus { available: boolean; conflict?: string; config:
 export type Tool = "fail2ban" | "crowdsec" | "modsecurity";
 export interface GuardTool { installed: boolean; running: boolean; state: "" | "queued" | "installing" | "failed" | "done"; message?: string }
 export interface Fail2banSettings { ban_minutes: number; find_minutes: number; max_retry: number; ignore: string[] }
-export interface WAFSettings { mode: "off" | "detect" | "block"; excluded_hosts: string[]; disabled_rules: number[] }
+export interface WAFSettings { mode: "off" | "detect" | "block"; disabled_rules: number[] }
 export interface WAFEvent { time: string; ip: string; host: string; uri: string; rule_id: number; message: string; blocked: boolean }
 export interface GuardStatus {
   supported: boolean;

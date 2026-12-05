@@ -145,6 +145,7 @@ Administrators and resellers add `?account_id=<id>` to act on a customer.
 | Applications | `/apps`, `/git`, `/cron-jobs`, `/backups` |
 | Server (administrators) | `GET /server/stats`, `GET /server/services`, `GET/PUT /server/settings` |
 | Server protection (administrators, browser sign-in only, no API tokens) | `GET/PUT /server/firewall`, `POST /server/firewall/confirm`, `/revert`, `POST/DELETE /server/firewall/blocks`, `GET /server/guards`, `POST /server/guards/install`, `POST /server/guards/{tool}/power`, `PUT /server/guards/fail2ban`, `PUT /server/guards/modsecurity` |
+| Web firewall per website (browser sign-in only, no API tokens; whoever manages the domain) | `GET /waf?account_id=`, `PUT /domains/{id}/waf` with `{"enabled": false}` |
 
 ### Creating accounts
 

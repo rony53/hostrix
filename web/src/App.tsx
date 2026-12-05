@@ -28,6 +28,7 @@ import ApiAccess from "./pages/ApiAccess";
 import ApiDocs from "./pages/ApiDocs";
 import Usage from "./pages/Usage";
 import Protection from "./pages/Protection";
+import ModSecurity from "./pages/ModSecurity";
 import { access } from "./apiAccess";
 
 function useTheme() {
@@ -142,6 +143,7 @@ export default function App() {
           ? <UserHome me={user} go={go} domainId={domainId} setDomainId={setDomainId} />
           : <Home me={user} go={go} />)}
         {page === "protection" && isAdmin && <Protection />}
+        {page === "waf" && <ModSecurity me={user} onServerProtection={isAdmin ? () => go("protection") : undefined} />}
         {page === "status" && isAdmin && <ServerStatus />}
         {page === "phpversions" && isAdmin && <PhpVersions />}
         {page === "update" && isAdmin && <Update />}

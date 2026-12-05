@@ -121,10 +121,10 @@ check(not st["crowdsec"]["running"], "CrowdSec switched off")
 admin.call("POST", G + "/crowdsec/power", {"on": True}, 200)
 
 
-def attack():
+def attack(host="victim.test", *extra):
     time.sleep(3)  # nginx reloads gracefully; loading the rules takes a moment
-    return sh("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", "Host: victim.test",
-              "-H", "Cookie: session=topsecret", "http://127.0.0.1/?q=<script>alert(1)</script>").stdout
+    return sh("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", "Host: " + host,
+              "-H", "Cookie: session=topsecret", *extra, "http://127.0.0.1/?q=<script>alert(1)</script>").stdout
 
 
 # a real website: nginx answers unknown host names itself, before any rule is looked at
@@ -139,16 +139,23 @@ def site(user, domain):
 site("victim", "victim.test")
 w = install("modsecurity", "waf")
 check(w["settings"]["mode"] == "detect" and attack() != "403", "starts by watching only")
-st = admin.call("PUT", G + "/modsecurity", {"mode": "block", "excluded_hosts": [], "disabled_rules": []}, 200)[1]
+st = admin.call("PUT", G + "/modsecurity", {"mode": "block", "disabled_rules": []}, 200)[1]
 check(attack() == "403", "block mode refuses an attack")
 site("later", "later.test")
 check(os.path.exists("/etc/nginx/hostrix.d"), "websites can still be created while the web firewall blocks")
 ev = admin.call("GET", G, None, 200)[1]["waf"]["events"]
 check(ev and ev[0]["host"] == "victim.test" and ev[0]["blocked"], f"the finding is listed: {ev[:1]}")
 check("topsecret" not in open("/var/log/hostrix-waf/audit.log").read(), "cookies are not written to the log")
-admin.call("PUT", G + "/modsecurity", {"mode": "block", "excluded_hosts": ["victim.test"], "disabled_rules": []}, 200)
-check(attack() != "403", "an excluded website is not checked")
-admin.call("PUT", G + "/modsecurity", {"mode": "off", "excluded_hosts": [], "disabled_rules": []}, 200)
+victim = next(a for a in admin.call("GET", "/api/v1/accounts", None, 200)[1]["accounts"] if a["username"] == "victim")
+dom = admin.call("GET", f"/api/v1/waf?account_id={victim['id']}", None, 200)[1]["domains"][0]["id"]
+admin.call("PUT", f"/api/v1/domains/{dom}/waf", {"enabled": False}, 200)
+check(attack() != "403", "a website switched off is not checked")
+check(attack("later.test") == "403", "other websites still are")
+check(attack("victim.test", "--request-target", "http://later.test/?q=<script>alert(1)</script>") == "403",
+      "naming the switched-off website in the Host header does not skip the check")
+admin.call("PUT", f"/api/v1/domains/{dom}/waf", {"enabled": True}, 200)
+check(attack() == "403", "switched on again")
+admin.call("PUT", G + "/modsecurity", {"mode": "off", "disabled_rules": []}, 200)
 check(attack() != "403" and not os.path.exists("/etc/nginx/conf.d/10-hostrix-waf.conf"), "switched off")
 check(sh("nginx", "-t").returncode == 0, "nginx is healthy")
 

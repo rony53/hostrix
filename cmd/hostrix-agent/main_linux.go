@@ -118,6 +118,11 @@ func serve(log *slog.Logger, args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	log.Info("hostrix-agent starting", "version", version.String(), "os", plat.ID+" "+plat.VersionID)
+	go func() { // not waited for: loading the rule set takes a few seconds
+		if err := actions.RefreshWAF(ctx, env); err != nil {
+			log.Error("web firewall configuration not refreshed", "err", err)
+		}
+	}()
 	return srv.Serve(ctx)
 }
 

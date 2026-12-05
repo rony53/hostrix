@@ -171,3 +171,63 @@ func TestFreshWAFInstallShowsAsWatching(t *testing.T) {
 		t.Fatalf("%+v %v", st.WAF.Settings, err)
 	}
 }
+
+// Customers decide per website, so they may learn whether there is a web firewall, and no more.
+func TestCustomersCanAskForTheWebFirewallMode(t *testing.T) {
+	e, _ := guardEnv(t)
+	ask := func() proto.WAFState {
+		r := Dispatch(context.Background(), e, Registry(), &proto.Request{Action: proto.ActWAFState, Args: raw(t, struct{}{}), Actor: proto.Actor{Role: "user", Username: "alice"}})
+		if !r.OK {
+			t.Fatalf("%+v", r.Error)
+		}
+		var st proto.WAFState
+		_ = json.Unmarshal(r.Result, &st)
+		return st
+	}
+	if st := ask(); st.Installed {
+		t.Errorf("%+v", st)
+	}
+	mustWrite(t, guardFile(e, "usr/lib/nginx/modules/ngx_http_modsecurity_module.so"), "")
+	mustWrite(t, guardFile(e, "etc/nginx/conf.d/10-hostrix-waf.conf"), "modsecurity on;")
+	if st := ask(); !st.Installed || st.Mode != "detect" {
+		t.Errorf("%+v", st)
+	}
+}
+
+// An update replaces only the programs: a configuration an older version wrote (with its list of
+// websites not checked, which a visitor could abuse) must be rewritten when the agent starts.
+func TestWAFConfigIsRewrittenAfterAnUpdate(t *testing.T) {
+	e, f := guardEnv(t)
+	conf := guardFile(e, "etc/nginx/hostrix-waf/main.conf")
+	refresh := func() {
+		t.Helper()
+		if err := RefreshWAF(context.Background(), e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refresh() // no web firewall: nothing happens
+	if len(f.calls) != 0 {
+		t.Fatalf("calls: %v", f.calls)
+	}
+	mustWrite(t, guardFile(e, "usr/lib/nginx/modules/ngx_http_modsecurity_module.so"), "")
+	mustWrite(t, guardFile(e, "etc/nginx/conf.d/10-hostrix-waf.conf"), "modsecurity on;")
+	mustWrite(t, conf, "SecRule REQUEST_HEADERS:Host \"@rx ^a$\" \"id:100003\"\n")
+	mustWrite(t, filepath.Join(e.Paths.GuardDir, "modsecurity.settings"), `{"mode":"block","excluded_hosts":["a.test"],"disabled_rules":[]}`)
+
+	f.failOn = "nginx -t" // a refused configuration leaves the old one in place
+	if err := RefreshWAF(context.Background(), e); err == nil {
+		t.Fatal("no error")
+	}
+	if b, _ := os.ReadFile(conf); !strings.Contains(string(b), "id:100003") {
+		t.Errorf("not rolled back:\n%s", b)
+	}
+	f.failOn = ""
+	refresh()
+	if b, _ := os.ReadFile(conf); strings.Contains(string(b), "id:100003") || !strings.Contains(string(b), "SecRuleEngine On") {
+		t.Errorf("not rewritten:\n%s", b)
+	}
+	refresh() // already current: nginx is not reloaded again
+	if n := f.called("systemctl reload nginx.service"); n != 1 {
+		t.Errorf("reloaded %d times", n)
+	}
+}

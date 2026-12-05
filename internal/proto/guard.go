@@ -8,6 +8,7 @@ const (
 	ActGuardControl = "guard.control"
 	ActFail2banSet  = "guard.fail2ban.set"
 	ActWAFSet       = "guard.waf.set"
+	ActWAFState     = "guard.waf.state"
 )
 
 // Guard tools.
@@ -33,10 +34,15 @@ type Fail2banSettings struct {
 	Ignore      []string `json:"ignore"` // addresses that are never banned
 }
 
+// WAFState is what anybody managing a website may know about the web firewall.
+type WAFState struct {
+	Installed bool   `json:"installed"`
+	Mode      string `json:"mode"` // off|detect|block
+}
+
 type WAFSettings struct {
-	Mode          string   `json:"mode"` // off|detect|block
-	ExcludedHosts []string `json:"excluded_hosts"`
-	DisabledRules []int    `json:"disabled_rules"`
+	Mode          string `json:"mode"` // off|detect|block
+	DisabledRules []int  `json:"disabled_rules"`
 }
 
 // GuardTool is what is known about each guard. State is the progress of an installation.

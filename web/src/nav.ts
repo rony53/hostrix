@@ -3,7 +3,7 @@
 import { User } from "./api";
 import { IconName, Tone } from "./components/Icon";
 
-export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "phpversions" | "servernames" | "update" | "status" | "accounts" | "adduser" | "packages" | "resellerpackages" | "domains" | "files" | "databases" | "dns" | "access" | "mail" | "security" | "api" | "apidocs" | "usage" | "protection";
+export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "phpversions" | "servernames" | "update" | "status" | "accounts" | "adduser" | "packages" | "resellerpackages" | "domains" | "files" | "databases" | "dns" | "access" | "mail" | "security" | "api" | "apidocs" | "usage" | "protection" | "waf";
 
 export type DomainTab = "settings" | "ssl" | "redirects" | "php" | "errors" | "protect";
 // What the Domains page should open on when it is reached from a tile.
@@ -13,7 +13,7 @@ export interface Section { title: string; tiles: Tile[] }
 
 export const pageTitles: Record<Page, string> = {
   dashboard: "Dashboard", apps: "Node.js Apps", git: "Git Deploy", backups: "Backups", cron: "Cron Jobs", php: "PHP INI Settings", phpversions: "PHP Versions", servernames: "Server Name and Nameservers", update: "Update Hostrix", status: "Server status", accounts: "Accounts", adduser: "Add new user", packages: "Packages", resellerpackages: "Reseller Packages", domains: "Domains",
-  files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", mail: "E-mail", security: "Password and Security", api: "API and MCP", apidocs: "API Documentation", usage: "Disk and Bandwidth Use", protection: "Server Protection",
+  files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", mail: "E-mail", security: "Password and Security", api: "API and MCP", apidocs: "API Documentation", usage: "Disk and Bandwidth Use", protection: "Server Protection", waf: "ModSecurity",
 };
 
 // Customers manage one hosting account, so their tiles are grouped by what they do with it.
@@ -42,6 +42,7 @@ const customerSections: Section[] = [
     { label: "SSH Keys", page: "access", icon: "key", tone: "orange", words: "sftp shell login keys" },
     { label: "Two-Step Authentication", page: "security", icon: "phone", words: "2fa totp password" },
     { label: "Password Protected Directories", page: "domains", icon: "folderLock", tone: "orange", tab: "protect" },
+    { label: "ModSecurity", page: "waf", icon: "shield", tone: "green", words: "mod security waf web application firewall attack protection" },
     { label: "Custom Error Pages", page: "domains", icon: "alert", tone: "purple", tab: "errors", words: "404" },
   ] },
   { title: "System Info & Files", tiles: [
@@ -69,6 +70,7 @@ export function sectionsFor(role: User["role"]): Section[] {
   out.push({ title: "Websites & Files", tiles: [
     { label: "Domains", page: "domains", icon: "globe", words: "subdomain alias redirect" },
     { label: "SSL Certificates", page: "domains", icon: "lock", words: "tls https letsencrypt wildcard" },
+    { label: "ModSecurity", page: "waf", icon: "shield", tone: "green", words: "mod security waf web application firewall attack protection" },
     { label: "PHP INI Settings", page: "php", icon: "php", words: "version memory limit upload size php.ini" },
     { label: "File Manager", page: "files", icon: "folder", words: "upload edit archive trash" },
     { label: "Node.js Apps", page: "apps", icon: "server", words: "javascript application npm" },

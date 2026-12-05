@@ -231,7 +231,7 @@ func (e *Env) guardStatus(ctx context.Context) (proto.GuardStatus, error) {
 	}
 	w := &st.WAF
 	w.GuardTool = e.guardTool(ctx, proto.ToolModSecurity, "nginx.service")
-	w.Settings = proto.WAFSettings{Mode: "off", ExcludedHosts: []string{}, DisabledRules: []int{}}
+	w.Settings = proto.WAFSettings{Mode: "off", DisabledRules: []int{}}
 	w.Events = []proto.WAFEvent{}
 	if e.installedFile(fwspec.WAFEnableFile) { // as the installer left it, until settings are saved
 		w.Settings = fwspec.DefaultWAF()
@@ -240,6 +240,18 @@ func (e *Env) guardStatus(ctx context.Context) (proto.GuardStatus, error) {
 		w.Events = e.wafEvents()
 	}
 	return st, errors.Join(e.guardSettings(proto.ToolFail2ban, &f.Settings), e.guardSettings(proto.ToolModSecurity, &w.Settings))
+}
+
+// wafState tells whoever manages a website whether there is a web firewall and what it does.
+func wafState(_ context.Context, e *Env, _ json.RawMessage) (any, error) {
+	st := proto.WAFState{Installed: e.installedFile(guardPrograms[proto.ToolModSecurity])}
+	s := proto.WAFSettings{Mode: "off"}
+	if e.installedFile(fwspec.WAFEnableFile) { // as the installer left it, until settings are saved
+		s = fwspec.DefaultWAF()
+	}
+	err := e.guardSettings(proto.ToolModSecurity, &s)
+	st.Mode = s.Mode
+	return st, err
 }
 
 func guardStatusAction(ctx context.Context, e *Env, _ json.RawMessage) (any, error) {
@@ -334,6 +346,50 @@ func fail2banSet(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 	return e.guardStatus(ctx)
 }
 
+// applyWAF writes the web firewall's configuration and makes nginx load it, if nginx accepts it.
+// The caller holds the "web" lock and rolls tx back on failure.
+func (e *Env) applyWAF(ctx context.Context, tx *txn.Tx, s proto.WAFSettings) error {
+	if err := guardfiles.WAF(tx, e.Paths.Root, s); err != nil {
+		return err
+	}
+	c := cmd("nginx", "-t")
+	c.Timeout = 90 * time.Second // loading the rule set takes a few seconds
+	res, err := e.Run.Run(ctx, c)
+	if err != nil {
+		return err
+	}
+	if res.Code != 0 {
+		return perr(proto.CodeInvalid, "nginx refused the configuration: %s", clip(strings.TrimSpace(res.Stderr), 600))
+	}
+	_, err = e.run(ctx, "systemctl", "reload", "nginx.service")
+	return err
+}
+
+// RefreshWAF rewrites the web firewall's configuration when this version writes it differently
+// from the one on disk: an update replaces only the programs.
+func RefreshWAF(ctx context.Context, e *Env) error {
+	defer e.Locks.Lock("web")()
+	if !e.installedFile(guardPrograms[proto.ToolModSecurity]) || !e.installedFile(fwspec.WAFEnableFile) {
+		return nil
+	}
+	s := fwspec.DefaultWAF()
+	if err := e.guardSettings(proto.ToolModSecurity, &s); err != nil {
+		return err
+	}
+	if err := fwspec.ValidateWAF(s); err != nil {
+		return err
+	}
+	old, err := os.ReadFile(filepath.Join(e.Paths.Root, fwspec.WAFConfigFile))
+	if s.Mode == "off" || (err == nil && string(old) == fwspec.WAFConfig(s)) {
+		return nil
+	}
+	tx := &txn.Tx{}
+	if err := e.applyWAF(ctx, tx, s); err != nil {
+		return errors.Join(err, tx.Rollback())
+	}
+	return nil
+}
+
 func wafSet(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	var s proto.WAFSettings
 	if err := decode(raw, &s); err != nil {
@@ -341,9 +397,6 @@ func wafSet(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	}
 	if err := fwspec.ValidateWAF(s); err != nil {
 		return nil, err
-	}
-	if s.ExcludedHosts == nil {
-		s.ExcludedHosts = []string{}
 	}
 	if s.DisabledRules == nil {
 		s.DisabledRules = []int{}
@@ -353,30 +406,12 @@ func wafSet(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		return nil, perr(proto.CodeNotFound, "ModSecurity is not installed")
 	}
 	tx := &txn.Tx{}
-	apply := func() error {
-		if err := guardfiles.WAF(tx, e.Paths.Root, s); err != nil {
-			return err
-		}
-		// loading the rule set takes a few seconds
-		c := cmd("nginx", "-t")
-		c.Timeout = 90 * time.Second
-		res, err := e.Run.Run(ctx, c)
-		if err != nil {
-			return err
-		}
-		if res.Code != 0 {
-			return perr(proto.CodeInvalid, "nginx refused the configuration: %s", clip(strings.TrimSpace(res.Stderr), 600))
-		}
-		if _, err := e.run(ctx, "systemctl", "reload", "nginx.service"); err != nil {
-			return err
-		}
-		return e.saveGuardSettings(proto.ToolModSecurity, s)
+	err := e.applyWAF(ctx, tx, s)
+	if err == nil {
+		err = e.saveGuardSettings(proto.ToolModSecurity, s)
 	}
-	if err := apply(); err != nil {
-		if rerr := tx.Rollback(); rerr != nil {
-			return nil, errors.Join(err, rerr)
-		}
-		return nil, err
+	if err != nil {
+		return nil, errors.Join(err, tx.Rollback())
 	}
 	return e.guardStatus(ctx)
 }

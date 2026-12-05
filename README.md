@@ -281,7 +281,7 @@ Administrators open **Server Manager → Server Protection**. New installs have 
 | **Blocked addresses** | drops everything from an IP address or network | block for 1 hour, 1 day, 1 week or until removed; **Unblock everywhere** also clears Fail2ban and CrowdSec |
 | **Fail2ban** | blocks addresses that keep guessing passwords on SSH, FTP, mail and the panel | install, switch on and off, set the limits (default: 5 failures in 10 minutes blocks for 1 hour), trusted addresses, see and lift bans |
 | **CrowdSec** | blocks addresses with a bad reputation and website scanners | install, switch on and off, see and lift this server's own blocks |
-| **ModSecurity** | checks web requests against the OWASP Core Rule Set | install, choose off / watch only / block, skip a website, switch a rule off, read recent findings |
+| **ModSecurity** | checks web requests against the OWASP Core Rule Set | install, choose off / watch only / block, switch a rule off, read recent findings; switch it off for single websites (see below) |
 
 **The firewall cannot be switched on by mistake for good.** New rules run for 90 seconds and are undone unless you press **Keep these rules**. SSH (the ports `sshd` really uses) and the administrator panel stay open to everyone you have not blocked. Only kept rules are loaded after a reboot. The page refuses to switch the firewall on while ufw is active (`ufw disable` first). If you are ever locked out, use your provider's console:
 
@@ -294,6 +294,7 @@ systemctl disable --now hostrix-firewall; nft delete table inet hostrix
 - Installing from the page needs your password and works on Ubuntu 24.04 only. The packages come from Ubuntu's repositories.
 - **CrowdSec shares data:** the addresses that attack your server are sent to crowdsec.net, and the server receives its list of known bad addresses. You have to agree on the page. Ubuntu ships an older CrowdSec (1.4).
 - **ModSecurity starts in watch only.** Leave it a few days, switch off rules that catch normal visits, then choose **Block attacks**. phpMyAdmin and webmail are not checked.
+- **Each website can be switched off** on the **ModSecurity** page: customers for their own domains, administrators and resellers for the accounts they manage. Aliases follow their domain. Websites are on until someone switches them off. The old "Websites not checked" list is gone because a visitor could abuse it to skip the check on other websites; after updating, websites that were on that list are checked again, so switch them off on the ModSecurity page if they need it.
 - Fail2ban never blocks the server's own addresses. If you installed the mail server after Fail2ban, press **Save settings** once to add the mail jails.
 
 **Ports.** The firewall knows these services. If you use ufw instead, open them yourself (allow your SSH port first):

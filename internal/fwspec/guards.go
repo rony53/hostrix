@@ -2,13 +2,11 @@ package fwspec
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
 )
 
 const maxList = 100
@@ -20,7 +18,7 @@ func DefaultFail2ban() proto.Fail2banSettings {
 
 // DefaultWAF only records: an administrator looks at what it would refuse before it refuses.
 func DefaultWAF() proto.WAFSettings {
-	return proto.WAFSettings{Mode: "detect", ExcludedHosts: []string{}, DisabledRules: []int{}}
+	return proto.WAFSettings{Mode: "detect", DisabledRules: []int{}}
 }
 
 func ValidateFail2ban(s proto.Fail2banSettings) error {
@@ -77,8 +75,6 @@ func Fail2banJail(s proto.Fail2banSettings, jails []string, panelPorts string) s
 	return b.String()
 }
 
-var reHost = regexp.MustCompile(`^([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9-]{2,63}$`)
-
 // Rule ids below 200000 are Hostrix's and the base configuration's own; the OWASP rules use 9xxxxx.
 const minRuleID = 200000
 
@@ -86,13 +82,8 @@ func ValidateWAF(s proto.WAFSettings) error {
 	if s.Mode != "off" && s.Mode != "detect" && s.Mode != "block" {
 		return invalid("mode must be off, detect or block")
 	}
-	if len(s.ExcludedHosts) > maxList || len(s.DisabledRules) > maxList {
-		return invalid("at most %d exceptions of each kind", maxList)
-	}
-	for _, h := range s.ExcludedHosts {
-		if len(h) > 253 || !reHost.MatchString(h) {
-			return fmt.Errorf("%w: %q is not a domain name", validate.ErrInvalid, h)
-		}
+	if len(s.DisabledRules) > maxList {
+		return invalid("at most %d switched-off rules", maxList)
 	}
 	for _, id := range s.DisabledRules {
 		if id < minRuleID || id > 999999 {
@@ -102,7 +93,9 @@ func ValidateWAF(s proto.WAFSettings) error {
 	return nil
 }
 
-// WAFConfig writes the ModSecurity configuration. The audit log keeps no request headers or
+// WAFConfig writes the ModSecurity configuration. A single website is left unchecked in its nginx
+// configuration, never by a rule here: rules see the Host header, which a visitor may set to a name
+// other than the website that answers. The audit log keeps no request headers or
 // bodies, which carry cookies and passwords; the site's name is recorded by a rule of its own.
 func WAFConfig(s proto.WAFSettings) string {
 	engine := "DetectionOnly"
@@ -123,13 +116,6 @@ SecAuditLog %s
 # phpMyAdmin and webmail carry SQL and mail text, which look like attacks
 SecRule SERVER_PORT "@rx ^(?:2095|2096)$" "id:100001,phase:1,pass,nolog,ctl:ruleEngine=Off"
 `, engine, WAFAuditLog)
-	if len(s.ExcludedHosts) > 0 {
-		hosts := make([]string, len(s.ExcludedHosts))
-		for i, h := range s.ExcludedHosts {
-			hosts[i] = regexp.QuoteMeta(h)
-		}
-		fmt.Fprintf(&b, `SecRule REQUEST_HEADERS:Host "@rx ^(?i:%s)(?::[0-9]+)?$" "id:100003,phase:1,pass,nolog,ctl:ruleEngine=Off"`+"\n", strings.Join(hosts, "|"))
-	}
 	b.WriteString(`Include /etc/modsecurity/crs/crs-setup.conf
 Include /etc/modsecurity/crs/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf
 Include /usr/share/modsecurity-crs/rules/*.conf

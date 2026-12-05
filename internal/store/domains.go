@@ -20,23 +20,24 @@ type Domain struct {
 	HotlinkEnabled    bool    `json:"hotlink_enabled"`
 	HotlinkAllowed    string  `json:"hotlink_allowed"`    // JSON array of hosts
 	HotlinkExtensions string  `json:"hotlink_extensions"` // comma separated
+	WAFEnabled        bool    `json:"waf_enabled"`        // checked by the web firewall (ModSecurity)
 	Status            string  `json:"status"`
 	StatusDetail      *string `json:"status_detail"`
 	CreatedAt         string  `json:"created_at"`
 }
 
 const domainCols = `id,user_id,name,type,parent_id,docroot,php_version,force_https,www_mode,hotlink_enabled,hotlink_allowed,
- hotlink_extensions,status,status_detail,created_at`
+ hotlink_extensions,status,status_detail,created_at,waf_off`
 
 func scanDomain(r scanner) (*Domain, error) {
 	var d Domain
-	var fh, hl int
+	var fh, hl, wafOff int
 	err := r.Scan(&d.ID, &d.UserID, &d.Name, &d.Type, &d.ParentID, &d.DocRoot, &d.PHPVersion, &fh, &d.WWWMode, &hl,
-		&d.HotlinkAllowed, &d.HotlinkExtensions, &d.Status, &d.StatusDetail, &d.CreatedAt)
+		&d.HotlinkAllowed, &d.HotlinkExtensions, &d.Status, &d.StatusDetail, &d.CreatedAt, &wafOff)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
-	d.ForceHTTPS, d.HotlinkEnabled = fh == 1, hl == 1
+	d.ForceHTTPS, d.HotlinkEnabled, d.WAFEnabled = fh == 1, hl == 1, wafOff == 0
 	return &d, err
 }
 
@@ -144,8 +145,8 @@ func (s *Store) PHPVersionInUse(ctx context.Context, userID int64, version strin
 func (s *Store) SaveDomain(ctx context.Context, d *Domain) error {
 	return s.Write(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE domains SET docroot=?,php_version=?,force_https=?,www_mode=?,hotlink_enabled=?,hotlink_allowed=?,
-			hotlink_extensions=?,status=?,status_detail=? WHERE id=?`, d.DocRoot, d.PHPVersion, b2i(d.ForceHTTPS), d.WWWMode,
-			b2i(d.HotlinkEnabled), d.HotlinkAllowed, d.HotlinkExtensions, d.Status, d.StatusDetail, d.ID)
+			hotlink_extensions=?,status=?,status_detail=?,waf_off=? WHERE id=?`, d.DocRoot, d.PHPVersion, b2i(d.ForceHTTPS), d.WWWMode,
+			b2i(d.HotlinkEnabled), d.HotlinkAllowed, d.HotlinkExtensions, d.Status, d.StatusDetail, b2i(!d.WAFEnabled), d.ID)
 		if err != nil {
 			return err
 		}

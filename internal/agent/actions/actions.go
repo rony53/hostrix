@@ -233,6 +233,7 @@ func Registry() map[string]Spec {
 		proto.ActGuardControl: {guardControl, "admin"},
 		proto.ActFail2banSet:  {fail2banSet, "admin"},
 		proto.ActWAFSet:       {wafSet, "admin"},
+		proto.ActWAFState:     {wafState, "user"},
 
 		proto.ActUpdateCheck: {updateCheck, "admin"},
 		proto.ActUpdateApply: {updateApply, "admin"},

@@ -107,11 +107,10 @@ export function WAFPanel(props: GuardProps) {
   const tool = props.status.waf;
   const saved = JSON.stringify(tool.settings);
   const [s, setS] = useState<WAFSettings>(tool.settings);
-  const [hosts, setHosts] = useState("");
   const [rules, setRules] = useState("");
-  useEffect(() => { setS(tool.settings); setHosts((tool.settings.excluded_hosts ?? []).join(" ")); setRules((tool.settings.disabled_rules ?? []).join(" ")); }, [saved]);
+  useEffect(() => { setS(tool.settings); setRules((tool.settings.disabled_rules ?? []).join(" ")); }, [saved]);
   const apply = (next: WAFSettings) => props.run(() => protection.setWAF(next));
-  const save = (e: FormEvent) => { e.preventDefault(); apply({ mode: s.mode, excluded_hosts: words(hosts.toLowerCase()), disabled_rules: words(rules).map(Number) }); };
+  const save = (e: FormEvent) => { e.preventDefault(); apply({ mode: s.mode, disabled_rules: words(rules).map(Number) }); };
   const mode = tool.settings.mode;
   const state = tool.installed && tool.state !== "failed" ? { off: "Off", detect: "Watching only", block: "Blocking attacks" }[mode] : undefined;
   const events = tool.events ?? [];
@@ -123,11 +122,10 @@ export function WAFPanel(props: GuardProps) {
             <select id="waf-mode" className="input !w-56" value={s.mode} onChange={(e) => setS({ ...s, mode: e.target.value as WAFSettings["mode"] })}>
               <option value="off">Off</option><option value="detect">Watch only (record, never block)</option><option value="block">Block attacks</option>
             </select></div>
-          <div><label className="label" htmlFor="waf-hosts">Websites not checked</label><input id="waf-hosts" className="input !w-64" value={hosts} placeholder="shop.example.com" onChange={(e) => setHosts(e.target.value)} /></div>
           <div><label className="label" htmlFor="waf-rules">Rules switched off</label><input id="waf-rules" className="input !w-48" value={rules} placeholder="942100" onChange={(e) => setRules(e.target.value)} /></div>
           <button className="btn" disabled={props.busy}>{props.busy ? "Applying…" : "Apply"}</button>
         </div>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Start with watch only for a few days. If normal visits appear below, switch that rule off before you start blocking.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Start with watch only for a few days. If normal visits appear below, switch that rule off before you start blocking. To stop checking one website, use ModSecurity under Websites &amp; Files.</p>
       </form>
       <h3 className="font-medium">Recent findings</h3>
       {events.length === 0 ? <p className="text-sm text-slate-500">Nothing recorded.</p> : (
