@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/store"
-	"github.com/hostrix/hostrix/internal/validate"
-	"github.com/hostrix/hostrix/internal/webspec"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/store"
+	"github.com/ronbd/ronbd/internal/validate"
+	"github.com/ronbd/ronbd/internal/webspec"
 )
 
 const (

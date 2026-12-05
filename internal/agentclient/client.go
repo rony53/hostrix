@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // Caller is what handlers depend on; tests substitute a fake.

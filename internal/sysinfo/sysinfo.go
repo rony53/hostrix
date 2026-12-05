@@ -165,7 +165,7 @@ type Sampler struct {
 	// processes of the last sample and what they add up to per user id
 	procs map[int]proc
 	users map[int]UserUsage
-	root string
+	root  string
 }
 
 func NewSampler() *Sampler { return NewSamplerAt("/proc") }

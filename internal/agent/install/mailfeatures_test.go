@@ -10,18 +10,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/agent/actions"
+	"github.com/ronbd/ronbd/internal/agent/actions"
 )
 
 func TestPostfixIsSetUpForTheMailFeatures(t *testing.T) {
 	main := postfixMain("panel.test")
 	for _, want := range []string{
-		"virtual_alias_maps = proxy:sqlite:/etc/postfix/hostrix-aliases.cf",
-		"authorized_submit_users = root, hostrix-reply\n", // the reply program, and still no hosting account
-		"transport_maps = inline:{ hostrix-reply.invalid=hostrix-reply: }",
-		"check_recipient_access inline:{ hostrix-reply.invalid=reject }", // nobody may write to the reply program
-		"check_recipient_access proxy:sqlite:/etc/postfix/hostrix-restricted.cf",
-		"hostrix-reply_destination_recipient_limit = 1",
+		"virtual_alias_maps = proxy:sqlite:/etc/postfix/ronbd-aliases.cf",
+		"authorized_submit_users = root, ronbd-reply\n", // the reply program, and still no hosting account
+		"transport_maps = inline:{ ronbd-reply.invalid=ronbd-reply: }",
+		"check_recipient_access inline:{ ronbd-reply.invalid=reject }", // nobody may write to the reply program
+		"check_recipient_access proxy:sqlite:/etc/postfix/ronbd-restricted.cf",
+		"ronbd-reply_destination_recipient_limit = 1",
 	} {
 		if !strings.Contains(main, want) {
 			t.Errorf("main.cf lacks %q", want)
@@ -30,10 +30,10 @@ func TestPostfixIsSetUpForTheMailFeatures(t *testing.T) {
 	if strings.Count(main, "authorized_submit_users") != 1 {
 		t.Error("set twice")
 	}
-	if !strings.Contains(replyService, "user=hostrix-reply ") || !strings.Contains(replyService, "autoreply ${sender} ${user}") {
+	if !strings.Contains(replyService, "user=ronbd-reply ") || !strings.Contains(replyService, "autoreply ${sender} ${user}") {
 		t.Error(replyService)
 	}
-	if !strings.Contains(dovecotConf("panel.test"), "!include_try /etc/dovecot/hostrix-sieve.conf") {
+	if !strings.Contains(dovecotConf("panel.test"), "!include_try /etc/dovecot/ronbd-sieve.conf") {
 		t.Error("spam filters are not loaded")
 	}
 }
@@ -65,10 +65,10 @@ func TestAliasQueryKeepsOutOfOtherAccountsClosedLists(t *testing.T) {
 func upgradeRoot(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
-	putIn(t, root, "/etc/postfix/main.cf", "# Managed by Hostrix\nmyhostname = mail.example.com\n# kept\n")
+	putIn(t, root, "/etc/postfix/main.cf", "# Managed by RonBD\nmyhostname = mail.example.com\n# kept\n")
 	putIn(t, root, "/etc/postfix/master.cf", "smtp inet n - y - - smtpd\n")
-	putIn(t, root, "/etc/dovecot/dovecot.conf", "# Managed by Hostrix\nprotocols = imap pop3 lmtp\n")
-	if err := os.MkdirAll(filepath.Join(root, "var/lib/hostrix-mail"), 0o751); err != nil {
+	putIn(t, root, "/etc/dovecot/dovecot.conf", "# Managed by RonBD\nprotocols = imap pop3 lmtp\n")
+	if err := os.MkdirAll(filepath.Join(root, "var/lib/ronbd-mail"), 0o751); err != nil {
 		t.Fatal(err)
 	}
 	return root
@@ -85,16 +85,16 @@ func TestMailUpgrade(t *testing.T) {
 	if err := upgrade(root, f); err != nil {
 		t.Fatal(err, f.calls)
 	}
-	for _, want := range []string{"--no-remove dovecot-sieve", "postconf -e authorized_submit_users = root, hostrix-reply",
-		"postconf -M hostrix-reply/unix=", "postfix check", "doveconf -n", "rspamadm configtest", "systemctl restart postfix.service"} {
+	for _, want := range []string{"--no-remove dovecot-sieve", "postconf -e authorized_submit_users = root, ronbd-reply",
+		"postconf -M ronbd-reply/unix=", "postfix check", "doveconf -n", "rspamadm configtest", "systemctl restart postfix.service"} {
 		if !f.ran(want) {
 			t.Errorf("not run: %s\n%v", want, f.calls)
 		}
 	}
-	if s := readIn(t, root, "/etc/dovecot/dovecot.conf"); strings.Count(s, "!include_try /etc/dovecot/hostrix-sieve.conf") != 1 || !strings.Contains(s, "protocols = imap") {
+	if s := readIn(t, root, "/etc/dovecot/dovecot.conf"); strings.Count(s, "!include_try /etc/dovecot/ronbd-sieve.conf") != 1 || !strings.Contains(s, "protocols = imap") {
 		t.Error(s)
 	}
-	if s := readIn(t, root, "/var/lib/hostrix-mail/features"); strings.TrimSpace(s) != actions.MailFeaturesVersion {
+	if s := readIn(t, root, "/var/lib/ronbd-mail/features"); strings.TrimSpace(s) != actions.MailFeaturesVersion {
 		t.Error(s)
 	}
 	if s := readIn(t, root, "/etc/rspamd/local.d/milter_headers.conf"); !strings.Contains(s, `"remove-headers", "x-spam-level"`) {
@@ -112,7 +112,7 @@ func TestMailUpgradeFailureChangesNothing(t *testing.T) {
 	if readIn(t, root, "/etc/dovecot/dovecot.conf") != before {
 		t.Error("dovecot.conf not restored")
 	}
-	for _, p := range []string{"/var/lib/hostrix-mail/features", "/etc/postfix/hostrix-aliases.cf", "/etc/rspamd/local.d/milter_headers.conf"} {
+	for _, p := range []string{"/var/lib/ronbd-mail/features", "/etc/postfix/ronbd-aliases.cf", "/etc/rspamd/local.d/milter_headers.conf"} {
 		if !gone(root, p) {
 			t.Errorf("left behind: %s", p)
 		}

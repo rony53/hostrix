@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 const (

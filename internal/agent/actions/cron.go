@@ -11,14 +11,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/cronspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/cronspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 const maxCronJobs = 200
 
-func cronUnit(uid, id int64) string { return fmt.Sprintf("hostrix-cron-u%d-%d", uid, id) }
+func cronUnit(uid, id int64) string { return fmt.Sprintf("ronbd-cron-u%d-%d", uid, id) }
 
 type cronFiles struct{ script, service, timer string }
 
@@ -43,14 +43,14 @@ func (e *Env) renderCron(o proto.Owner, j proto.CronJob) (cronFiles, error) {
 	// the log is opened by the script, as the user: a root-opened log path could be redirected
 	// anywhere with a symlink planted in the home
 	f.script = fmt.Sprintf(`#!/bin/sh
-# Managed by Hostrix. Do not edit.
+# Managed by RonBD. Do not edit.
 mkdir -p "$HOME/logs"
 exec >>"$HOME/logs/cron-%d.log" 2>&1
 echo "--- $(date -u '+%%Y-%%m-%%dT%%H:%%M:%%SZ')"
 `, j.ID) + command + "\n"
-	f.service = fmt.Sprintf(`# Managed by Hostrix. Do not edit.
+	f.service = fmt.Sprintf(`# Managed by RonBD. Do not edit.
 [Unit]
-Description=Hostrix scheduled job %[1]d of %[2]s
+Description=RonBD scheduled job %[1]d of %[2]s
 
 [Service]
 Type=oneshot
@@ -67,16 +67,16 @@ PrivateDevices=yes
 ProtectSystem=strict
 TemporaryFileSystem=%[6]s:ro
 BindPaths=%[4]s
-InaccessiblePaths=-/etc/hostrix
+InaccessiblePaths=-/etc/ronbd
 UMask=0027
 `, j.ID, o.Username, o.UID, home, script, e.Paths.HomeBase)
 	var when strings.Builder
 	for _, c := range calendar {
 		when.WriteString("OnCalendar=" + c + "\n")
 	}
-	f.timer = fmt.Sprintf(`# Managed by Hostrix. Do not edit.
+	f.timer = fmt.Sprintf(`# Managed by RonBD. Do not edit.
 [Unit]
-Description=Schedule of Hostrix job %d of %s
+Description=Schedule of RonBD job %d of %s
 
 [Timer]
 %sAccuracySec=1s
@@ -103,7 +103,7 @@ func writeIfChanged(path, content string, mode os.FileMode) (bool, error) {
 
 // installedCron lists the job units that exist for a uid.
 func (e *Env) installedCron(uid int64) []string {
-	matches, _ := filepath.Glob(filepath.Join(e.Paths.SystemdDir, fmt.Sprintf("hostrix-cron-u%d-*.timer", uid)))
+	matches, _ := filepath.Glob(filepath.Join(e.Paths.SystemdDir, fmt.Sprintf("ronbd-cron-u%d-*.timer", uid)))
 	var out []string
 	for _, m := range matches {
 		out = append(out, strings.TrimSuffix(filepath.Base(m), ".timer"))
@@ -115,7 +115,7 @@ func (e *Env) removeCronUnit(ctx context.Context, unit string) error {
 	if _, err := e.run(ctx, "systemctl", "disable", "--now", unit+".timer"); err != nil {
 		return err
 	}
-	script := strings.TrimPrefix(unit, "hostrix-cron-") + ".sh"
+	script := strings.TrimPrefix(unit, "ronbd-cron-") + ".sh"
 	for _, p := range []string{filepath.Join(e.Paths.SystemdDir, unit+".timer"), filepath.Join(e.Paths.SystemdDir, unit+".service"), filepath.Join(e.Paths.CronDir, script)} {
 		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
 			return err
@@ -187,7 +187,7 @@ func cronSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	changed := map[string]bool{}
 	for _, unit := range order {
 		f := wanted[unit]
-		script := filepath.Join(e.Paths.CronDir, strings.TrimPrefix(unit, "hostrix-cron-")+".sh")
+		script := filepath.Join(e.Paths.CronDir, strings.TrimPrefix(unit, "ronbd-cron-")+".sh")
 		for _, w := range []struct {
 			path, content string
 			mode          os.FileMode

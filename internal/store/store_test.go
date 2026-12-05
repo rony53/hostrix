@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hostrix/hostrix/db"
-	"github.com/hostrix/hostrix/internal/audit"
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/db"
+	"github.com/ronbd/ronbd/internal/audit"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 func open(t *testing.T) *store.Store {
@@ -171,7 +171,7 @@ func TestSessionsAndTokens(t *testing.T) {
 	if _, err := s.GetSession(ctx, "abc"); !errors.Is(err, store.ErrNotFound) {
 		t.Error("session must be gone")
 	}
-	id, err := s.CreateAPIToken(ctx, store.APIToken{UserID: u.ID, Name: "ci", TokenHash: "h1", Prefix: "hx_abcd", Scopes: `["*"]`})
+	id, err := s.CreateAPIToken(ctx, store.APIToken{UserID: u.ID, Name: "ci", TokenHash: "h1", Prefix: "rb_abcd", Scopes: `["*"]`})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,7 @@
 package fsjail
 
 import (
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // Do executes one request against the jail. It is the single entry point used by the helper.

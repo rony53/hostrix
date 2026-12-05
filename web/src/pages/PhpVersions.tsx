@@ -85,7 +85,7 @@ export default function PhpVersions() {
           {!cat.repo_added && (
             <label className="flex gap-2 text-sm">
               <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} required />
-              <span>Add the third-party package source <span className="font-mono">ppa:ondrej/php</span> to this server. It is not maintained by Ubuntu or Hostrix.</span>
+              <span>Add the third-party package source <span className="font-mono">ppa:ondrej/php</span> to this server. It is not maintained by Ubuntu or RonBD.</span>
             </label>
           )}
           <div className="flex flex-wrap gap-2">

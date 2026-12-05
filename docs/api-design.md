@@ -1,4 +1,4 @@
-# Hostrix — REST API design
+# RonBD — REST API design
 
 Base path `/api/v1`. How to use it, with examples and the MCP server: [api.md](api.md). An OpenAPI description is planned, not yet written.
 
@@ -14,8 +14,8 @@ Base path `/api/v1`. How to use it, with examples and the MCP server: [api.md](a
 ## Authentication
 | Client | Mechanism |
 |---|---|
-| UI | `__Host-hx_session` cookie (HttpOnly, Secure, SameSite=Strict), server-side session, **CSRF** double-submit header `X-CSRF-Token` required on every non-GET. |
-| API/CLI/MCP | `Authorization: Bearer hx_<256-bit>`; scopes `read`, `write`, `login` (providers: `POST /accounts/{id}/login-url` only), optional expiry. Of `/auth/*` tokens may call only `/auth/me`. The owner can copy a token again from the panel (`POST /auth/tokens/{id}/reveal`, signed-in session only). |
+| UI | `__Host-rb_session` cookie (HttpOnly, Secure, SameSite=Strict), server-side session, **CSRF** double-submit header `X-CSRF-Token` required on every non-GET. |
+| API/CLI/MCP | `Authorization: Bearer rb_<256-bit>`; scopes `read`, `write`, `login` (providers: `POST /accounts/{id}/login-url` only), optional expiry. Of `/auth/*` tokens may call only `/auth/me`. The owner can copy a token again from the panel (`POST /auth/tokens/{id}/reveal`, signed-in session only). |
 | Login link | `POST /accounts/{id}/login-url` (providers for customers; a customer for themselves, session only) returns a single-use link (2 min; a signed-in user may choose up to a year or no expiry) to the customer port; its secret is in the URL fragment and is exchanged with `POST /auth/login-link` for a 30-minute impersonated session. `DELETE` on the same path withdraws the caller's unused links. |
 | 2FA | TOTP (RFC 6238) + 10 single-use recovery codes; admins can require it per role. |
 | Ports | 2087 serves `/admin/*` and `/reseller/*` + user routes for those roles; 2083 serves user routes only. Role is enforced server-side regardless of port. |
@@ -72,7 +72,7 @@ RBAC + ownership: `can(actor, action, resource)` is a single policy function (`i
 
 ```http
 POST /api/v1/domains
-Cookie: __Host-hx_session=…   X-CSRF-Token: …   Idempotency-Key: 7f1…
+Cookie: __Host-rb_session=…   X-CSRF-Token: …   Idempotency-Key: 7f1…
 {"name":"example.com","type":"addon","docroot":"domains/example.com/public_html","php_version":"8.3"}
 
 202 Accepted
@@ -80,12 +80,12 @@ Cookie: __Host-hx_session=…   X-CSRF-Token: …   Idempotency-Key: 7f1…
 ```
 ```http
 422 Unprocessable Entity  (application/problem+json)
-{"type":"urn:hostrix:error:validation","title":"Validation failed","status":422,
+{"type":"urn:ronbd:error:validation","title":"Validation failed","status":422,
  "errors":[{"field":"docroot","code":"path_escape","detail":"must stay inside your home directory"}]}
 ```
 
 ## Webhooks
-Outbound `POST` with `X-Hostrix-Signature: sha256=<hmac>` and `X-Hostrix-Timestamp`; HTTPS targets only; SSRF protection (resolve then block private/link-local/loopback ranges unless admin allow-listed); retries with backoff, tracked in `webhook_deliveries`. Events: `account.*`, `domain.*`, `cert.*`, `backup.*`, `app.deploy.*`.
+Outbound `POST` with `X-RonBD-Signature: sha256=<hmac>` and `X-RonBD-Timestamp`; HTTPS targets only; SSRF protection (resolve then block private/link-local/loopback ranges unless admin allow-listed); retries with backoff, tracked in `webhook_deliveries`. Events: `account.*`, `domain.*`, `cert.*`, `backup.*`, `app.deploy.*`.
 
-## CLI (`hostrixctl`)
-Generated from OpenAPI: `hostrixctl domains add example.com --php 8.3`, `--output json|table`, config in `~/.config/hostrixctl`, token from env `HOSTRIX_TOKEN`. `hostrixctl local {reconcile,doctor,reset-admin,version}` talks to the agent socket and requires root.
+## CLI (`ronbdctl`)
+Generated from OpenAPI: `ronbdctl domains add example.com --php 8.3`, `--output json|table`, config in `~/.config/ronbdctl`, token from env `RONBD_TOKEN`. `ronbdctl local {reconcile,doctor,reset-admin,version}` talks to the agent socket and requires root.

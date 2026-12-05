@@ -43,7 +43,7 @@ managed on the panel's E-mail page.
 - Sign-in: temporary per-mailbox password (chosen). A Dovecot master user was rejected: one secret
   would open every mailbox. Storing mailbox passwords in readable form was rejected.
 - Source: Ubuntu's package (chosen), updated with the server's other packages. A download from the
-  Roundcube project was rejected: Hostrix would have to deliver every security fix itself. The
+  Roundcube project was rejected: RonBD would have to deliver every security fix itself. The
   package is in `universe`, where fixes are not guaranteed; Ubuntu did publish one for
   CVE-2025-49113 (1.6.6+dfsg-2ubuntu0.1).
 

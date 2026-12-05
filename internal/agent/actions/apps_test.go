@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func TestAppSync(t *testing.T) {
@@ -23,7 +23,7 @@ func TestAppSync(t *testing.T) {
 	if err := sync(app); err != nil {
 		t.Fatal(err)
 	}
-	unit := read(filepath.Join(s.Paths.SystemdDir, "hostrix-app-u10000-4.service"))
+	unit := read(filepath.Join(s.Paths.SystemdDir, "ronbd-app-u10000-4.service"))
 	for _, want := range []string{"User=alice", "Slice=user-10000.slice", "SocketBindAllow=tcp:20001", "SocketBindDeny=any", "NoNewPrivileges=yes",
 		"ExecStart=/usr/bin/node " + s.home("alice") + "/apps/api/src/server.js"} {
 		if !strings.Contains(unit, want) {
@@ -55,7 +55,7 @@ func TestAppSync(t *testing.T) {
 	if _, err := s.call(t, appControl, aliceA, proto.AppControlArgs{Owner: alice, ID: 4, Op: "install", Dir: "apps/api"}); err != nil {
 		t.Fatal(err)
 	}
-	if s.f.called("systemd-run --unit=hostrix-npm-u10000-4 --wait") != 1 {
+	if s.f.called("systemd-run --unit=ronbd-npm-u10000-4 --wait") != 1 {
 		t.Errorf("calls: %v", s.f.calls)
 	}
 	if _, err := s.call(t, appControl, aliceA, proto.AppControlArgs{Owner: alice, ID: 4, Op: "stop; reboot"}); err == nil {

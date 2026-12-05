@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func guardEnv(t *testing.T) (*Env, *fakeRunner) {
 	e, f := fwEnv(t)
 	root := e.Paths.Root
-	e.Paths.GuardDir = filepath.Join(root, "var/lib/hostrix-guard")
+	e.Paths.GuardDir = filepath.Join(root, "var/lib/ronbd-guard")
 	e.Plat.ID, e.Plat.VersionID, e.Plat.Family = "ubuntu", "24.04", "debian"
 	return e, f
 }
@@ -41,7 +41,7 @@ func TestGuardInstallRunsInItsOwnUnit(t *testing.T) {
 	if err != nil || st.Fail2ban.State != "queued" {
 		t.Fatalf("%+v %v", st.Fail2ban, err)
 	}
-	if f.called("systemd-run --unit=hostrix-guard-fail2ban --collect") != 1 {
+	if f.called("systemd-run --unit=ronbd-guard-fail2ban --collect") != 1 {
 		t.Errorf("calls: %v", f.calls)
 	}
 	if _, err := guard(t, e, proto.ActGuardInstall, proto.GuardInstallArgs{Tool: "fail2ban"}); err == nil || err.Code != proto.CodeConflict {
@@ -58,8 +58,8 @@ func TestGuardStatusReadsTheTools(t *testing.T) {
 	mustWrite(t, guardFile(e, "usr/bin/fail2ban-client"), "")
 	mustWrite(t, guardFile(e, "usr/bin/cscli"), "")
 	mustWrite(t, guardFile(e, "usr/lib/nginx/modules/ngx_http_modsecurity_module.so"), "")
-	mustWrite(t, guardFile(e, "var/log/hostrix-waf/audit.log"), `half a line
-{"transaction":{"client_ip":"203.0.113.4","time_stamp":"Sat Dec  5 06:30:34 2026","request":{"uri":"/p?q=1"},"response":{"http_code":403},"producer":{"secrules_engine":"Enabled"},"messages":[{"message":"XSS","details":{"ruleId":"941100","data":""}},{"message":"Inbound Anomaly Score Exceeded","details":{"ruleId":"949110","data":""}},{"message":"hostrix-site","details":{"ruleId":"100002","data":"shop.example"}}]}}
+	mustWrite(t, guardFile(e, "var/log/ronbd-waf/audit.log"), `half a line
+{"transaction":{"client_ip":"203.0.113.4","time_stamp":"Sat Dec  5 06:30:34 2026","request":{"uri":"/p?q=1"},"response":{"http_code":403},"producer":{"secrules_engine":"Enabled"},"messages":[{"message":"XSS","details":{"ruleId":"941100","data":""}},{"message":"Inbound Anomaly Score Exceeded","details":{"ruleId":"949110","data":""}},{"message":"ronbd-site","details":{"ruleId":"100002","data":"shop.example"}}]}}
 `)
 	f.output = map[string]string{
 		"systemctl is-active fail2ban.service": "active\n",
@@ -89,7 +89,7 @@ func TestGuardStatusReadsTheTools(t *testing.T) {
 
 func TestWAFModeIsRolledBackWhenNginxRefuses(t *testing.T) {
 	e, f := guardEnv(t)
-	for _, p := range []string{"etc/nginx/hostrix-waf", "etc/nginx/conf.d"} {
+	for _, p := range []string{"etc/nginx/ronbd-waf", "etc/nginx/conf.d"} {
 		if err := os.MkdirAll(guardFile(e, p), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -103,7 +103,7 @@ func TestWAFModeIsRolledBackWhenNginxRefuses(t *testing.T) {
 	if _, err := guard(t, e, proto.ActWAFSet, set); err == nil {
 		t.Fatal("no error")
 	}
-	if _, err := os.Stat(guardFile(e, "etc/nginx/conf.d/10-hostrix-waf.conf")); !os.IsNotExist(err) {
+	if _, err := os.Stat(guardFile(e, "etc/nginx/conf.d/10-ronbd-waf.conf")); !os.IsNotExist(err) {
 		t.Error("the broken configuration stayed")
 	}
 	f.failOn = ""
@@ -111,14 +111,14 @@ func TestWAFModeIsRolledBackWhenNginxRefuses(t *testing.T) {
 	if err != nil || st.WAF.Settings.Mode != "block" {
 		t.Fatalf("%+v %v", st.WAF, err)
 	}
-	b, _ := os.ReadFile(guardFile(e, "etc/nginx/hostrix-waf/main.conf"))
+	b, _ := os.ReadFile(guardFile(e, "etc/nginx/ronbd-waf/main.conf"))
 	if !strings.Contains(string(b), "SecRuleEngine On") || f.called("systemctl reload nginx.service") != 1 {
 		t.Errorf("not applied: %v", f.calls)
 	}
 	if _, err := guard(t, e, proto.ActWAFSet, proto.WAFSettings{Mode: "off"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(guardFile(e, "etc/nginx/conf.d/10-hostrix-waf.conf")); !os.IsNotExist(err) {
+	if _, err := os.Stat(guardFile(e, "etc/nginx/conf.d/10-ronbd-waf.conf")); !os.IsNotExist(err) {
 		t.Error("still switched on")
 	}
 }
@@ -140,14 +140,14 @@ func TestGuardsCanBeSwitchedOffAndOn(t *testing.T) {
 func TestFail2banSettingsAreWritten(t *testing.T) {
 	e, f := guardEnv(t)
 	mustWrite(t, guardFile(e, "usr/bin/fail2ban-client"), "")
-	mustWrite(t, guardFile(e, "etc/fail2ban/jail.d/zz-hostrix.local"), "old")
+	mustWrite(t, guardFile(e, "etc/fail2ban/jail.d/zz-ronbd.local"), "old")
 	mustWrite(t, guardFile(e, "etc/fail2ban/filter.d/x"), "")
 	s := proto.Fail2banSettings{BanMinutes: 120, FindMinutes: 10, MaxRetry: 4}
 	f.failOn = "fail2ban-client -t"
 	if _, err := guard(t, e, proto.ActFail2banSet, s); err == nil {
 		t.Fatal("no error")
 	}
-	if b, _ := os.ReadFile(guardFile(e, "etc/fail2ban/jail.d/zz-hostrix.local")); string(b) != "old" {
+	if b, _ := os.ReadFile(guardFile(e, "etc/fail2ban/jail.d/zz-ronbd.local")); string(b) != "old" {
 		t.Errorf("not restored: %s", b)
 	}
 	f.failOn = ""
@@ -155,7 +155,7 @@ func TestFail2banSettingsAreWritten(t *testing.T) {
 	if err != nil || st.Fail2ban.Settings.BanMinutes != 120 {
 		t.Fatalf("%+v %v", st.Fail2ban, err)
 	}
-	b, _ := os.ReadFile(guardFile(e, "etc/fail2ban/jail.d/zz-hostrix.local"))
+	b, _ := os.ReadFile(guardFile(e, "etc/fail2ban/jail.d/zz-ronbd.local"))
 	if !strings.Contains(string(b), "bantime = 120m") || !strings.Contains(string(b), "port = 2087,2083") {
 		t.Errorf("jail file:\n%s", b)
 	}
@@ -165,7 +165,7 @@ func TestFail2banSettingsAreWritten(t *testing.T) {
 func TestFreshWAFInstallShowsAsWatching(t *testing.T) {
 	e, _ := guardEnv(t)
 	mustWrite(t, guardFile(e, "usr/lib/nginx/modules/ngx_http_modsecurity_module.so"), "")
-	mustWrite(t, guardFile(e, "etc/nginx/conf.d/10-hostrix-waf.conf"), "modsecurity on;")
+	mustWrite(t, guardFile(e, "etc/nginx/conf.d/10-ronbd-waf.conf"), "modsecurity on;")
 	st, err := guard(t, e, proto.ActGuardStatus, struct{}{})
 	if err != nil || st.WAF.Settings.Mode != "detect" {
 		t.Fatalf("%+v %v", st.WAF.Settings, err)
@@ -188,7 +188,7 @@ func TestCustomersCanAskForTheWebFirewallMode(t *testing.T) {
 		t.Errorf("%+v", st)
 	}
 	mustWrite(t, guardFile(e, "usr/lib/nginx/modules/ngx_http_modsecurity_module.so"), "")
-	mustWrite(t, guardFile(e, "etc/nginx/conf.d/10-hostrix-waf.conf"), "modsecurity on;")
+	mustWrite(t, guardFile(e, "etc/nginx/conf.d/10-ronbd-waf.conf"), "modsecurity on;")
 	if st := ask(); !st.Installed || st.Mode != "detect" {
 		t.Errorf("%+v", st)
 	}
@@ -198,7 +198,7 @@ func TestCustomersCanAskForTheWebFirewallMode(t *testing.T) {
 // websites not checked, which a visitor could abuse) must be rewritten when the agent starts.
 func TestWAFConfigIsRewrittenAfterAnUpdate(t *testing.T) {
 	e, f := guardEnv(t)
-	conf := guardFile(e, "etc/nginx/hostrix-waf/main.conf")
+	conf := guardFile(e, "etc/nginx/ronbd-waf/main.conf")
 	refresh := func() {
 		t.Helper()
 		if err := RefreshWAF(context.Background(), e); err != nil {
@@ -210,7 +210,7 @@ func TestWAFConfigIsRewrittenAfterAnUpdate(t *testing.T) {
 		t.Fatalf("calls: %v", f.calls)
 	}
 	mustWrite(t, guardFile(e, "usr/lib/nginx/modules/ngx_http_modsecurity_module.so"), "")
-	mustWrite(t, guardFile(e, "etc/nginx/conf.d/10-hostrix-waf.conf"), "modsecurity on;")
+	mustWrite(t, guardFile(e, "etc/nginx/conf.d/10-ronbd-waf.conf"), "modsecurity on;")
 	mustWrite(t, conf, "SecRule REQUEST_HEADERS:Host \"@rx ^a$\" \"id:100003\"\n")
 	mustWrite(t, filepath.Join(e.Paths.GuardDir, "modsecurity.settings"), `{"mode":"block","excluded_hosts":["a.test"],"disabled_rules":[]}`)
 

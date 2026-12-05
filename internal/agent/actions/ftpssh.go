@@ -9,12 +9,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/svcspec"
-	"github.com/hostrix/hostrix/internal/validate"
-	"github.com/hostrix/hostrix/internal/webspec"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/svcspec"
+	"github.com/ronbd/ronbd/internal/validate"
+	"github.com/ronbd/ronbd/internal/webspec"
 )
 
 // ---- FTP (Pure-FTPd virtual users, PureDB) ----
@@ -151,12 +151,12 @@ func (e *Env) removeAccountFTP(ctx context.Context, uid int64) []string {
 // ---- SSH keys, SFTP chroot, jailed shell ----
 
 const (
-	sftpGroup  = "hostrix-sftp"
-	shellGroup = "hostrix-shell"
+	sftpGroup  = "ronbd-sftp"
+	shellGroup = "ronbd-shell"
 )
 
 func mountUnitName(user string) string {
-	return fmt.Sprintf(`srv-hostrix\x2dsftp-%s-home.mount`, user)
+	return fmt.Sprintf(`srv-ronbd\x2dsftp-%s-home.mount`, user)
 }
 
 func sshSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
@@ -209,7 +209,7 @@ func sshSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		}
 	}
 	unit := mountUnitName(user)
-	unitBody := fmt.Sprintf("# Managed by Hostrix\n[Unit]\nDescription=SFTP jail for %s\n\n[Mount]\nWhat=%s\nWhere=%s\nType=none\nOptions=bind\n\n[Install]\nWantedBy=multi-user.target\n",
+	unitBody := fmt.Sprintf("# Managed by RonBD\n[Unit]\nDescription=SFTP jail for %s\n\n[Mount]\nWhat=%s\nWhere=%s\nType=none\nOptions=bind\n\n[Install]\nWantedBy=multi-user.target\n",
 		user, e.home(user), filepath.Join(jail, "home"))
 	if err := txn.WriteFileAtomic(filepath.Join(e.Paths.SystemdDir, unit), []byte(unitBody), 0o644); err != nil {
 		return nil, err

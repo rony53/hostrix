@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func TestGitDeploy(t *testing.T) {
@@ -35,11 +35,11 @@ func TestGitDeploy(t *testing.T) {
 	if _, err := s.call(t, gitDeploy, aliceA, good); err != nil {
 		t.Fatal(err)
 	}
-	if s.f.called("systemd-run --unit=hostrix-git-u10000-3-") != 4 {
+	if s.f.called("systemd-run --unit=ronbd-git-u10000-3-") != 4 {
 		t.Errorf("calls: %v", s.f.calls)
 	}
 	all := strings.Join(s.f.calls, "\n")
-	for _, want := range []string{"User=alice", "--git-dir=" + s.home("alice") + "/.hostrix-git-3", "GIT_ALLOW_PROTOCOL=https:ssh",
+	for _, want := range []string{"User=alice", "--git-dir=" + s.home("alice") + "/.ronbd-git-3", "GIT_ALLOW_PROTOCOL=https:ssh",
 		"fetch --depth=1 --no-tags git@github.com:a/b.git refs/heads/main"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in %s", want, all)

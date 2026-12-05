@@ -1,7 +1,7 @@
 package actions
 
 // Git deployments run git as the account inside the same sandbox as its applications. The
-// repository metadata lives in ~/.hostrix-git-<id>, never inside the checked out folder, so it cannot
+// repository metadata lives in ~/.ronbd-git-<id>, never inside the checked out folder, so it cannot
 // be downloaded from a website. The SSH key reaches git as a systemd credential.
 
 import (
@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/gitspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/gitspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 func (e *Env) gitKeyPath(uid, id int64) string {
@@ -56,12 +56,12 @@ func gitDeploy(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	home := filepath.Join(e.Paths.HomeBase, a.Owner.Username)
-	gitDir := "--git-dir=" + filepath.Join(home, fmt.Sprintf(".hostrix-git-%d", a.ID)) // directly in the home: git init makes one level
+	gitDir := "--git-dir=" + filepath.Join(home, fmt.Sprintf(".ronbd-git-%d", a.ID)) // directly in the home: git init makes one level
 	workTree := "--work-tree=" + filepath.Join(home, dir)
 	step := func(name string, limit time.Duration, args ...string) (execx.Result, error) {
-		unit := fmt.Sprintf("hostrix-git-u%d-%d-%s", a.Owner.UID, a.ID, name)
+		unit := fmt.Sprintf("ronbd-git-u%d-%d-%s", a.Owner.UID, a.ID, name)
 		ssh := "ssh -i /run/credentials/" + unit + ".service/key -o IdentitiesOnly=yes -o BatchMode=yes" +
-			" -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=" + filepath.Join(home, ".hostrix-known-hosts")
+			" -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=" + filepath.Join(home, ".ronbd-known-hosts")
 		run := []string{"--unit=" + unit, "--wait", "--collect", "--pipe", "--quiet",
 			fmt.Sprintf("--property=RuntimeMaxSec=%d", int(limit.Seconds())), "--property=WorkingDirectory=" + home,
 			"--property=LoadCredential=key:" + key, "--setenv=HOME=" + home, "--setenv=GIT_SSH_COMMAND=" + ssh,

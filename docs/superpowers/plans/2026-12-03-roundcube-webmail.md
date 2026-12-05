@@ -14,7 +14,7 @@
 
 - Ubuntu 24.04 only. Packages without recommends; apt runs with `--no-remove`.
 - Port 2095. Token valid 60 seconds. Temporary password valid at most 8 hours.
-- User `hostrix-webmail`. Root-written state lives in `/var/lib/hostrix-webmail` (root owned), never below `/var/lib/hostrix`.
+- User `ronbd-webmail`. Root-written state lives in `/var/lib/ronbd-webmail` (root owned), never below `/var/lib/ronbd`.
 - No master password. Mailbox passwords are neither read nor changed.
 - One-click: only the owning hosting account; cookie sessions only; never while impersonating.
 - `--force` keeps the Roundcube database and its encryption key.
@@ -22,10 +22,10 @@
 
 ## Review Focus
 
-- Panel cookies (`__Host-hx_session`, `__Host-hx_user`) reach port 2095 because cookies ignore ports: nginx must not pass them to Roundcube's PHP (Task 4, checked in Task 8).
+- Panel cookies (`__Host-rb_session`, `__Host-rb_user`) reach port 2095 because cookies ignore ports: nginx must not pass them to Roundcube's PHP (Task 4, checked in Task 8).
 - A temporary password used from another address must be refused, for IMAP and for sending (Tasks 1, 8).
 - A mailbox suspended, deleted or given a new password while a webmail session is open loses access (Task 2).
-- The `hostrix-webmail` user plants a link in the token folder: root must not write or chown through it (Task 3).
+- The `ronbd-webmail` user plants a link in the token folder: root must not write or chown through it (Task 3).
 - Webmail setup fails on a server with working mail: mail keeps working and the button allows a retry (Tasks 4, 5).
 
 ---
@@ -34,13 +34,13 @@
 
 **Files:** Create `test/webmail/prove.sh`.
 
-- [ ] In a throwaway `hostrix-it-ubuntu24` container install the mail packages and `roundcube-core roundcube-sqlite3` without recommends, with a hand-written SQLite mail database, the second `passdb` below and the Hostrix Dovecot settings.
+- [ ] In a throwaway `ronbd-it-ubuntu24` container install the mail packages and `roundcube-core roundcube-sqlite3` without recommends, with a hand-written SQLite mail database, the second `passdb` below and the RonBD Dovecot settings.
 
 ```
-# /etc/dovecot/hostrix-webmail.conf, included after the main passdb
+# /etc/dovecot/ronbd-webmail.conf, included after the main passdb
 passdb {
   driver = sql
-  args = /etc/dovecot/hostrix-webmail-sql.conf.ext
+  args = /etc/dovecot/ronbd-webmail-sql.conf.ext
 }
 # password_query
 SELECT m.address AS user, w.password, '127.0.0.1,::1' AS allow_nets
@@ -68,7 +68,7 @@ WHERE m.address = '%u' AND m.login = 1 AND w.expires > CAST(strftime('%%s','now'
 
 **Interfaces:**
 - `proto.ActWebmailLogin = "webmail.login"` (role "user"), `WebmailLoginArgs{Owner Owner; Address string}`, `WebmailLoginResult{Token string; ExpiresIn int}`
-- `Paths.WebmailDir = "/var/lib/hostrix-webmail"`, `Paths.WebmailUser = "hostrix-webmail"`
+- `Paths.WebmailDir = "/var/lib/ronbd-webmail"`, `Paths.WebmailUser = "ronbd-webmail"`
 - Token file `WebmailDir/sso/<43-char token>`, mode 0600, owner webmail user: `{"user","pass","exp"}`
 
 - [ ] Failing tests: `TestWebmailLoginIssuesTokenForOwnMailbox` (row holds a hash that matches the token file's password, expiry within 8 h, token expiry within 60 s, password absent from the result); `TestWebmailLoginRefusesForeignSuspendedAndUnknownMailbox` (nothing written); `TestWebmailLoginDoesNotFollowPlantedLinks`; `TestWebmailLoginRemovesStaleTokensAndExpiredRows`; `TestWebmailLoginWithoutWebmail` (`CodeNotFound`).
@@ -76,27 +76,27 @@ WHERE m.address = '%u' AND m.login = 1 AND w.expires > CAST(strftime('%%s','now'
 
 ### Task 4: Installer
 
-**Files:** Create `internal/agent/install/webmail.go`, `webmail/hostrix_sso.php`, `webmail_test.go`; modify `mail.go` (`dovecotConf` adds `!include_try /etc/dovecot/hostrix-webmail.conf`).
+**Files:** Create `internal/agent/install/webmail.go`, `webmail/ronbd_sso.php`, `webmail_test.go`; modify `mail.go` (`dovecotConf` adds `!include_try /etc/dovecot/ronbd-webmail.conf`).
 
 **Interfaces:**
-- `install.InstallWebmail(ctx context.Context, o MailOptions) error` (`Host` unused); requires a Hostrix mail server.
+- `install.InstallWebmail(ctx context.Context, o MailOptions) error` (`Host` unused); requires a RonBD mail server.
 - `(in *installer) webmailConfigure(ctx) error`
 
-Contents: packages (names from Task 1, preseed `roundcube/dbconfig-install false`); user; PHP 8.3 pool with its own socket, `open_basedir`, session and upload folders; SQLite created once, `updatedb.sh` on later runs; `des_key` generated once into `WebmailDir/des.key`; `config.inc.php` (IMAP `localhost:143`, SMTP `tls://localhost:587` with the user's own credentials, no certificate check on loopback, `login_rate_limit`, plugin `hostrix_sso`, installer off); existing `dovecot.conf` gets the include once; nginx `00-webmail.conf`.
+Contents: packages (names from Task 1, preseed `roundcube/dbconfig-install false`); user; PHP 8.3 pool with its own socket, `open_basedir`, session and upload folders; SQLite created once, `updatedb.sh` on later runs; `des_key` generated once into `WebmailDir/des.key`; `config.inc.php` (IMAP `localhost:143`, SMTP `tls://localhost:587` with the user's own credentials, no certificate check on loopback, `login_rate_limit`, plugin `ronbd_sso`, installer off); existing `dovecot.conf` gets the include once; nginx `00-webmail.conf`.
 
-- nginx: `limit_req` only for `POST` login requests; `fastcgi_param HTTP_COOKIE` set from a `map` that removes every `__Host-hx_` cookie; deny `config`, `temp`, `logs`, `SQL`, `bin`, `installer`, dot files.
-- Plugin: on `POST` with `_hostrix_token`, reject `Sec-Fetch-Site: cross-site`, consume the file by atomic `rename`, check `exp`, set credentials in the `authenticate` hook.
+- nginx: `limit_req` only for `POST` login requests; `fastcgi_param HTTP_COOKIE` set from a `map` that removes every `__Host-rb_` cookie; deny `config`, `temp`, `logs`, `SQL`, `bin`, `installer`, dot files.
+- Plugin: on `POST` with `_ronbd_token`, reject `Sec-Fetch-Site: cross-site`, consume the file by atomic `rename`, check `exp`, set credentials in the `authenticate` hook.
 
-- [ ] Failing tests (`Root` mode, fake runner): `TestWebmailConfigKeepsKeyAndDatabaseOnRerun`; `TestWebmailVhostStripsPanelCookiesAndDeniesInternals`; `TestDovecotIncludeAddedOnce`; `TestWebmailNeedsHostrixMail` (error, nothing written); `TestWebmailFailureRestoresDovecot` (a failing `doveconf -n` leaves the previous files and the fake runner sees no mail service stopped).
+- [ ] Failing tests (`Root` mode, fake runner): `TestWebmailConfigKeepsKeyAndDatabaseOnRerun`; `TestWebmailVhostStripsPanelCookiesAndDeniesInternals`; `TestDovecotIncludeAddedOnce`; `TestWebmailNeedsRonBDMail` (error, nothing written); `TestWebmailFailureRestoresDovecot` (a failing `doveconf -n` leaves the previous files and the fake runner sees no mail service stopped).
 - [ ] Implement; run → PASS. Commit.
 
 ### Task 5: Install from the panel and from the command line
 
-**Files:** Modify `actions/webmail.go`, `actions.go`, `cmd/hostrix-agent/main_linux.go`, `install/install.go`, `install/mail.go`.
+**Files:** Modify `actions/webmail.go`, `actions.go`, `cmd/ronbd-agent/main_linux.go`, `install/install.go`, `install/mail.go`.
 
 **Interfaces:**
 - `ActWebmailStatus = "webmail.status"` → `WebmailStatusResult{Supported bool; State, Message string}`; `ActWebmailInstall = "webmail.install"` (admin)
-- Unit `hostrix-webmail-install`, subcommand `webmail-install`, record `actions.WebmailRecord = "webmail"` in `MailStateDir`, same `lockInstalls()`
+- Unit `ronbd-webmail-install`, subcommand `webmail-install`, record `actions.WebmailRecord = "webmail"` in `MailStateDir`, same `lockInstalls()`
 
 - [ ] Failing tests: `TestWebmailInstallStartRunsItsOwnUnit`; refused when mail is absent, unsupported system, already running or done; `TestWebmailStatusReportsDeadInstallAsFailed`.
 - [ ] `mail-install` and `install --mail` run the webmail step after mail succeeds; its failure is recorded as webmail "failed" and leaves mail done. `install --force` on a server with webmail configures it again. `install --mail` sets `webmail.enabled` on success. Run → PASS. Commit.
@@ -118,12 +118,12 @@ Contents: packages (names from Task 1, preseed `roundcube/dbconfig-install false
 
 **Files:** Modify `web/src/pages/Mail.tsx`, `web/src/components/MailSetup.tsx`, `web/src/api.ts`, `web/src/api4.ts`.
 
-- [ ] E-mail page: "Webmail: https://host:2095" line; **Open webmail** per active mailbox when `one_click`, posting `_hostrix_token` in a form to a new tab; administrators see **Install webmail** with password, progress and retry while it is missing.
+- [ ] E-mail page: "Webmail: https://host:2095" line; **Open webmail** per active mailbox when `one_click`, posting `_ronbd_token` in a form to a new tab; administrators see **Install webmail** with password, progress and retry while it is missing.
 - [ ] Run `npm run build` (no type errors) and check both states in the browser against a mock API. Commit.
 
 ### Task 8: End to end and documents
 
 **Files:** Modify `test/webmail/prove.sh`, `README.md`, `docs/architecture.md`.
 
-- [ ] Replace the hand-written setup in `prove.sh` with a real `hostrix-agent install --mail`; check: login page on 2095, password sign-in, token sign-in once and refused the second time, a message sent and received, panel cookies absent in PHP, temporary password refused from the network address, `install --force --mail` keeps `des.key` and the database.
+- [ ] Replace the hand-written setup in `prove.sh` with a real `ronbd-agent install --mail`; check: login page on 2095, password sign-in, token sign-in once and refused the second time, a message sent and received, panel cookies absent in PHP, temporary password refused from the network address, `install --force --mail` keeps `des.key` and the database.
 - [ ] README: port 2095 in the firewall line and table, how to add webmail, remove "webmail" from "Not built yet". Run all tests (`-race` as root, unprivileged, `go vet`). Commit.

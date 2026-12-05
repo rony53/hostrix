@@ -3,8 +3,8 @@ package api
 import (
 	"net/http"
 
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func (rt *router) serverStats(w http.ResponseWriter, r *http.Request, p *principal) {

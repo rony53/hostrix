@@ -1,12 +1,12 @@
-# Hostrix — Security model
+# RonBD — Security model
 
 ## 1. Trust boundaries
 
 ```
  Internet ──► [Nginx tenant sites]            tenant code (untrusted)  ── runs as tenant uid
- Internet ──► [hostrix-api :2087/:2083]       semi-trusted (parses hostile input; non-root)
+ Internet ──► [ronbd-api :2087/:2083]       semi-trusted (parses hostile input; non-root)
                     │ Unix socket
-              [hostrix-agent]                  TRUSTED (root, tiny, whitelist)
+              [ronbd-agent]                  TRUSTED (root, tiny, whitelist)
                     │
               OS services / tenant homes
 ```
@@ -55,21 +55,21 @@
 | R26 | **SQL to code execution** via client commands in a dump or console (`\!`, `system`, `pager`, `source`). | The agent uses the Go driver only; the `mariadb` binary is not in the exec allowlist. Imports run as a throw-away one-schema user, so `GRANT`/`CREATE USER` inside a dump fails. Verified for real. | `mariadb-dump`/`mariadb-check` still run as root with a fixed argv. |
 | R27 | **Privilege escalation through grants** (`GRANT OPTION`, `FILE`, `SUPER`, wildcard schema). | Closed privilege allowlist; identifiers must carry the account prefix; schema names are escaped for `GRANT`; `LOAD_FILE`, `CREATE DATABASE`, reading `mysql.*` verified to fail. | A MariaDB privilege bug. |
 | R28 | **Password exposure** (DB/FTP). | DB passwords reach the agent only as native hashes; FTP as bcrypt; neither is logged or journaled (asserted); API responses never contain them. | The API process briefly holds the cleartext it just received. |
-| R29 | **SSO token theft/replay.** | 60 s TTL, single use (atomic `rename`), POST only (never in a URL, history or logs), `Secure; HttpOnly; SameSite=Strict` cookie, token files readable by `hostrix-pma` only, expired users reaped, route refuses API-token callers. | An attacker who can already read the user's browser memory. |
+| R29 | **SSO token theft/replay.** | 60 s TTL, single use (atomic `rename`), POST only (never in a URL, history or logs), `Secure; HttpOnly; SameSite=Strict` cookie, token files readable by `ronbd-pma` only, expired users reaped, route refuses API-token callers. | An attacker who can already read the user's browser memory. |
 | R30 | **Cross-tenant DNS** (editing another zone, hijacking `_acme-challenge`). | Zone ownership recorded per account and checked on every call; user-role actors may act only on their own account (agent-side check); system-managed records are read-only; ACME TXT is preserved by sync. | Addon-domain ownership is not verified (R14). |
 | R31 | **DNS amplification / open services.** | PowerDNS API on loopback with a key; zone transfers refused unless the admin adds a secondary; MariaDB not publicly reachable unless an admin enables it and the customer whitelists IPv4s. | Authoritative DNS is a public service by nature; rate limiting is a Phase 7 firewall task. |
-| R32 | **SSH escape / lateral movement.** | Key-only auth; keys in root-owned files with no options accepted from users; SFTP chroot + `internal-sftp` + no forwarding; shell opt-in and bubblewrap-jailed (other homes and `/etc/hostrix` invisible); suspension revokes access. | Jailed shell shares the host network and kernel (see architecture 11d). |
+| R32 | **SSH escape / lateral movement.** | Key-only auth; keys in root-owned files with no options accepted from users; SFTP chroot + `internal-sftp` + no forwarding; shell opt-in and bubblewrap-jailed (other homes and `/etc/ronbd` invisible); suspension revokes access. | Jailed shell shares the host network and kernel (see architecture 11d). |
 | R33 | **FTP downgrade / cleartext logins.** | `TLS 2` (refuse plain connections), unix/PAM auth removed, chroot per account. Real-system verification pending. | `home_subdir` symlink swap (TOCTOU) by the tenant stays inside the tenant's own tree. |
 
 ### Scheduled jobs
 
 | ID | Risk | Mitigation | Residual |
 |---|---|---|---|
-| R34 | **Scheduled jobs give a customer command execution**, even without shell access. | Each job runs as the account's user with `NoNewPrivileges`, `ProtectSystem=strict`, an empty `/home` apart from its own, no `/etc/hostrix`, inside the account's cgroup slice, for at most one hour; the command is written only to a root-owned script, never into a unit file; logs are opened by the user, not root; suspension and deletion remove the jobs. | The job has network access and shares the kernel, like PHP sites. |
+| R34 | **Scheduled jobs give a customer command execution**, even without shell access. | Each job runs as the account's user with `NoNewPrivileges`, `ProtectSystem=strict`, an empty `/home` apart from its own, no `/etc/ronbd`, inside the account's cgroup slice, for at most one hour; the command is written only to a root-owned script, never into a unit file; logs are opened by the user, not root; suspension and deletion remove the jobs. | The job has network access and shares the kernel, like PHP sites. |
 
 | ID | Risk | Mitigation | Residual |
 |---|---|---|---|
-| R35 | **Long-running customer applications** (Node.js) and `npm install` execute customer and third-party code. | Same sandbox as scheduled jobs; the service may only listen on its assigned port; environment values are encrypted at rest and kept in root-only files; `npm install` runs as the customer with a time limit. | Other local processes can connect to the port on 127.0.0.1; an application may bind all interfaces on its port, so keep 20000-29999 closed in the firewall (the Hostrix firewall closes them when on). |
+| R35 | **Long-running customer applications** (Node.js) and `npm install` execute customer and third-party code. | Same sandbox as scheduled jobs; the service may only listen on its assigned port; environment values are encrypted at rest and kept in root-only files; `npm install` runs as the customer with a time limit. | Other local processes can connect to the port on 127.0.0.1; an application may bind all interfaces on its port, so keep 20000-29999 closed in the firewall (the RonBD firewall closes them when on). |
 | R36 | **Git deploy and its webhook**: an unauthenticated endpoint can start a deployment, and repository content ends up on a website. | The delivery must carry a valid HMAC or token for that deployment's random secret; only the branch name is read from it; git runs as the customer in the sandbox with HTTPS/SSH only; repository metadata is kept outside the web root; deploy keys and secrets are encrypted at rest; requests are rate limited and pushes are coalesced. | The first SSH connection trusts the server's host key; a GitLab token is replayable if the delivery is sent without TLS verification and intercepted. |
 
 ### API, login links and MCP
@@ -78,7 +78,7 @@
 |---|---|---|---|
 | R37 | **Login link theft or misuse** (a URL that signs in without password or 2FA). | Needs a token with the separate `login` scope, a provider's session, or the customer's own session for their own account; customer accounts only; resellers need the right to sign in as customers; single use, 2 minutes by default (longer or without expiry only from a signed-in session), listed and deletable by whoever made it, removed on password change or reset, two-factor activation and suspension, the maker's right checked again when used, hashed at rest, secret in the fragment (never in server logs); exchange refuses cross-origin requests; the session is impersonated, 30 minutes, audited with both names, and cannot touch password, 2FA or tokens. | Whoever sees the link first can use it, for a link without expiry at any later time. A stolen `login` token reaches every customer of its owner. |
 | R38 | **Prompt injection through MCP**: text in a customer's files or records instructs the connected assistant. | MCP adds no rights: each tool call is an API request with the user's token, so ownership, scopes, validation and audit apply; sign-in and token endpoints are not reachable; browser cookies are not accepted; destructive tools are marked. | Within the token's rights the assistant can do harm; use read-only tokens and client-side confirmation. |
-| R39 | **Usage collection reads tenant-controlled trees and logs as root.** | The walk is confined with `os.Root` and follows no symlinks; log names come from validated domains in a root-owned folder; only sizes are returned; one run per account at a time. | A very large home takes long to measure. Web logs are not rotated by Hostrix. |
+| R39 | **Usage collection reads tenant-controlled trees and logs as root.** | The walk is confined with `os.Root` and follows no symlinks; log names come from validated domains in a root-owned folder; only sizes are returned; one run per account at a time. | A very large home takes long to measure. Web logs are not rotated by RonBD. |
 | R40 | **API tokens can be copied again**, so a usable form of each is stored. | Encrypted (AES-GCM) with the panel key and bound to its row; requests are still checked against the hash; only the owner's signed-in session may read it, never an API token or an impersonated session; each reading is audited. | Whoever holds the owner's session, or both the database and the panel key, can read the tokens. |
 
 ### Server protection
@@ -87,7 +87,7 @@ All of it is for administrators in a browser session (API tokens are refused), c
 
 | ID | Risk | Mitigation | Residual |
 |---|---|---|---|
-| R41 | **A firewall change locks everyone out**, or the rules are abused to cut off the server. | New rules are undone after 90 s unless confirmed (the undo timer is created before they load); only confirmed rules load at boot; SSH ports reported by `sshd -T` and the administrator panel port are always opened; loopback, the requester's own address and very large networks cannot be blocked; if restoring fails the Hostrix table is removed. Hostrix owns only `table inet hostrix`; it refuses to run beside an active ufw. | The confirmation can travel over an already open connection, so it does not prove that new connections work. Failing open leaves the server unfiltered. |
+| R41 | **A firewall change locks everyone out**, or the rules are abused to cut off the server. | New rules are undone after 90 s unless confirmed (the undo timer is created before they load); only confirmed rules load at boot; SSH ports reported by `sshd -T` and the administrator panel port are always opened; loopback, the requester's own address and very large networks cannot be blocked; if restoring fails the RonBD table is removed. RonBD owns only `table inet ronbd`; it refuses to run beside an active ufw. | The confirmation can travel over an already open connection, so it does not prove that new connections work. Failing open leaves the server unfiltered. |
 | R42 | **Fail2ban bans the wrong address**, or a visitor forges log lines to get others banned. | The panel writes one fixed log line holding only the peer address; the filter reads only the panel service's journal; trusted addresses can be listed; bans are visible and can be lifted. | People behind one shared address share a ban. |
 | R43 | **CrowdSec sends data to a third party** and acts on its list. | Not installed by default; installing needs the password and an explicit consent; the page can unblock and switch it off. | crowdsec.net learns which addresses attacked the server. A wrong list entry blocks a real visitor. Ubuntu's 1.4 packages are old (`universe`). |
 | R44 | **The web firewall breaks websites or records secrets.** | Starts in detection only; every change must pass `nginx -t` or is rolled back; per-rule exceptions; each website can be switched off in its own nginx server blocks, never by a rule that trusts the Host header (R46); an update rewrites an older configuration; the audit log keeps no request headers or bodies and is rotated. | The logged request address can hold tokens from query strings. Requests nginx answers itself (unknown host names, redirects) are not inspected. Packages are from `universe`. |
@@ -98,10 +98,10 @@ All of it is for administrators in a browser session (API tokens are refused), c
 
 | ID | Risk | Mitigation | Residual |
 |---|---|---|---|
-| R47 | **Automatic replies need to send mail without a mailbox sign-in**, which hosting accounts must not be able to do. | Dovecot's own vacation action would send as the customer's user and is not used. A separate program run by Postfix as the user `hostrix-reply` composes the reply from root-written text; only `root` and that user may submit locally; its internal address cannot be written to from outside or by signed-in senders; replies have an empty envelope sender and are marked automatic; bounces, lists, automatic and spam mail are not answered; one reply per sender and interval. | A forged sender address receives the reply (backscatter), at most once per interval. |
+| R47 | **Automatic replies need to send mail without a mailbox sign-in**, which hosting accounts must not be able to do. | Dovecot's own vacation action would send as the customer's user and is not used. A separate program run by Postfix as the user `ronbd-reply` composes the reply from root-written text; only `root` and that user may submit locally; its internal address cannot be written to from outside or by signed-in senders; replies have an empty envelope sender and are marked automatic; bounces, lists, automatic and spam mail are not answered; one reply per sender and interval. | A forged sender address receives the reply (backscatter), at most once per interval. |
 | R48 | **A forwarder, list or reply is used to reach other people's addresses** or to loop mail. | Addresses follow a closed grammar (no pipes, files or includes) and counts are limited; a members-only list is checked at SMTP time, another account's aliases are not expanded into it, and no automatic reply is sent to it; Postfix detects forwarding loops. | "Signed in" means any mailbox of this server, not only members. Anyone may write to an open list. Forwarding to outside addresses passes incoming spam on and can harm the server's reputation. |
 | R49 | **A spam filter script is injected** or reads another account's rules. | Customers choose only an action, a level and addresses; the script is built from validated values, compiled by root, and readable by the owning account's group only; a score header written by the sender is removed. | Sender lists match the From header, which can be forged. |
-| R50 | **Updating an installed mail server** runs packages and rewrites settings as root. | Administrators only, with the password, from a signed-in browser; only a Hostrix-managed server; apt may not remove packages; changed files are put back if a check or restart fails. | The added package stays installed after a failed update. |
+| R50 | **Updating an installed mail server** runs packages and rewrites settings as root. | Administrators only, with the password, from a signed-in browser; only a RonBD-managed server; apt may not remove packages; changed files are put back if a check or restart fails. | The added package stays installed after a failed update. |
 
 ## 3. Input validation policy
 - Validate at the edge (JSON schema from OpenAPI) **and** again in the agent action's `Validate` (never trust the caller).
@@ -113,7 +113,7 @@ All of it is for administrators in a browser session (API tokens are refused), c
 User=root
 NoNewPrivileges=no   # needs setuid() to drop to tenant uids; compensated below
 CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_KILL CAP_NET_BIND_SERVICE   # CAP_SYS_ADMIN only if quota/bwrap prove to need it; decided in Phase 2
-ProtectSystem=strict   ReadWritePaths=/etc /var/lib/hostrix /home /var/spool /run …
+ProtectSystem=strict   ReadWritePaths=/etc /var/lib/ronbd /home /var/spool /run …
 ProtectHome=no   PrivateTmp=yes   ProtectKernelModules=yes   RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 SystemCallFilter=@system-service   MemoryDenyWriteExecute=yes   LockPersonality=yes
 ```

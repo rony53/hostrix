@@ -1,6 +1,6 @@
 //go:build linux
 
-// hostrix-agent is the root daemon that executes whitelisted system actions.
+// ronbd-agent is the root daemon that executes whitelisted system actions.
 package main
 
 import (
@@ -19,21 +19,21 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/actions"
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/helper"
-	"github.com/hostrix/hostrix/internal/agent/install"
-	"github.com/hostrix/hostrix/internal/agent/jailshell"
-	"github.com/hostrix/hostrix/internal/agent/platform"
-	"github.com/hostrix/hostrix/internal/agent/server"
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/autoreply"
-	"github.com/hostrix/hostrix/internal/config"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/mailspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/selfupdate"
-	"github.com/hostrix/hostrix/internal/version"
+	"github.com/ronbd/ronbd/internal/agent/actions"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/helper"
+	"github.com/ronbd/ronbd/internal/agent/install"
+	"github.com/ronbd/ronbd/internal/agent/jailshell"
+	"github.com/ronbd/ronbd/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/agent/server"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/autoreply"
+	"github.com/ronbd/ronbd/internal/config"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/mailspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/selfupdate"
+	"github.com/ronbd/ronbd/internal/version"
 )
 
 func main() {
@@ -72,7 +72,7 @@ func main() {
 	case "version":
 		fmt.Println(version.String())
 	default:
-		fmt.Fprintf(os.Stderr, "usage: hostrix-agent [serve|install|version] [flags]\n")
+		fmt.Fprintf(os.Stderr, "usage: ronbd-agent [serve|install|version] [flags]\n")
 		os.Exit(2)
 	}
 	if err != nil {
@@ -84,7 +84,7 @@ func main() {
 
 func serve(log *slog.Logger, args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
-	cfgPath := fs.String("config", "/etc/hostrix/hostrix.toml", "path to hostrix.toml")
+	cfgPath := fs.String("config", "/etc/ronbd/ronbd.toml", "path to ronbd.toml")
 	_ = fs.Parse(args)
 	if os.Geteuid() != 0 {
 		return fmt.Errorf("the agent must run as root")
@@ -109,21 +109,21 @@ func serve(log *slog.Logger, args []string) error {
 		return err
 	}
 	allowed := map[uint32]bool{0: true}
-	if u, err := user.Lookup("hostrix"); err == nil {
+	if u, err := user.Lookup("ronbd"); err == nil {
 		if id, err := strconv.ParseUint(u.Uid, 10, 32); err == nil {
 			allowed[uint32(id)] = true
 		}
 	} else {
-		return fmt.Errorf("system user 'hostrix' missing: %w", err)
+		return fmt.Errorf("system user 'ronbd' missing: %w", err)
 	}
 	env := actions.NewEnv(plat, txn.NewJournal(filepath.Join(jdir, "journal.jsonl")))
 	env.Paths.PanelCert, env.Paths.PanelKey = cfg.API.TLSCert, cfg.API.TLSKey
 	env.AdminPort, env.UserPort = listenPort(cfg.API.AdminListen, 2087), listenPort(cfg.API.UserListen, 2083)
 	srv := &server.Server{Env: env, Registry: actions.Registry(),
-		Key: key[:], Socket: cfg.Agent.Socket, SocketGroup: "hostrix", AllowedUIDs: allowed, Log: log}
+		Key: key[:], Socket: cfg.Agent.Socket, SocketGroup: "ronbd", AllowedUIDs: allowed, Log: log}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	log.Info("hostrix-agent starting", "version", version.String(), "os", plat.ID+" "+plat.VersionID)
+	log.Info("ronbd-agent starting", "version", version.String(), "os", plat.ID+" "+plat.VersionID)
 	go func() { // not waited for: loading the rule set takes a few seconds
 		if err := actions.RefreshWAF(ctx, env); err != nil {
 			log.Error("web firewall configuration not refreshed", "err", err)
@@ -148,7 +148,7 @@ func listenPort(addr string, fallback int) int {
 // firewallRevertCmd undoes a firewall change that was not confirmed in time.
 func firewallRevertCmd(args []string) error {
 	fs := flag.NewFlagSet("firewall-revert", flag.ExitOnError)
-	cfgPath := fs.String("config", "/etc/hostrix/hostrix.toml", "path to hostrix.toml")
+	cfgPath := fs.String("config", "/etc/ronbd/ronbd.toml", "path to ronbd.toml")
 	_ = fs.Parse(args)
 	if os.Geteuid() != 0 {
 		return fmt.Errorf("firewall-revert must run as root")
@@ -172,7 +172,7 @@ func applyUpdate(args []string) error {
 	fs := flag.NewFlagSet("apply-update", flag.ExitOnError)
 	staged := fs.String("staged", "", "directory with the verified new binaries")
 	to := fs.String("version", "", "version being installed")
-	cfgPath := fs.String("config", "/etc/hostrix/hostrix.toml", "path to hostrix.toml")
+	cfgPath := fs.String("config", "/etc/ronbd/ronbd.toml", "path to ronbd.toml")
 	_ = fs.Parse(args)
 	paths := actions.DefaultPaths()
 	if os.Geteuid() != 0 || *staged != filepath.Join(paths.UpdateDir, "staged") {
@@ -202,7 +202,7 @@ func panelHealthy(ctx context.Context, cfg config.Config) error {
 	for i := 0; i < 45; i++ {
 		time.Sleep(2 * time.Second)
 		ok := true
-		for _, unit := range []string{"hostrix-agent.service", "hostrix-api.service"} {
+		for _, unit := range []string{"ronbd-agent.service", "ronbd-api.service"} {
 			res, err := (execx.OS{}).Run(ctx, execx.Cmd{Bin: "systemctl", Args: []string{"is-active", unit}})
 			ok = ok && err == nil && res.Code == 0
 		}
@@ -418,7 +418,7 @@ func webmailInstallCmd(args []string) error {
 func guardInstallCmd(args []string) error {
 	fs := flag.NewFlagSet("guard-install", flag.ExitOnError)
 	tool := fs.String("tool", "", "fail2ban, crowdsec or modsecurity")
-	cfgPath := fs.String("config", "/etc/hostrix/hostrix.toml", "path to hostrix.toml")
+	cfgPath := fs.String("config", "/etc/ronbd/ronbd.toml", "path to ronbd.toml")
 	_ = fs.Parse(args)
 	if os.Geteuid() != 0 || !slices.Contains([]string{proto.ToolFail2ban, proto.ToolCrowdSec, proto.ToolModSecurity}, *tool) {
 		return fmt.Errorf("guard-install is started by the agent only")
@@ -459,11 +459,11 @@ func guardInstallCmd(args []string) error {
 func installCmd(args []string) error {
 	fs := flag.NewFlagSet("install", flag.ExitOnError)
 	dry := fs.Bool("dry-run", false, "print what would be done without changing anything")
-	force := fs.Bool("force", false, "reinstall over an existing installation (keys, hostrix.toml and certificates are kept)")
+	force := fs.Bool("force", false, "reinstall over an existing installation (keys, ronbd.toml and certificates are kept)")
 	host := fs.String("hostname", "", "public hostname for the panel certificate (default: system hostname)")
 	noDNS := fs.Bool("no-dns", false, "do not enable DNS hosting automatically")
 	mail := fs.Bool("mail", false, "also set up the mail server (Postfix, Dovecot, Rspamd; Ubuntu only)")
-	binDir := fs.String("bin-dir", "", "directory containing hostrix-api, hostrix-agent, hostrixctl (default: next to this binary)")
+	binDir := fs.String("bin-dir", "", "directory containing ronbd-api, ronbd-agent, ronbdctl (default: next to this binary)")
 	_ = fs.Parse(args)
 	return install.Run(context.Background(), install.Options{DryRun: *dry, Force: *force, Hostname: *host, BinDir: *binDir, NoDNS: *noDNS, Mail: *mail, Out: os.Stdout})
 }

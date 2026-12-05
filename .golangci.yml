@@ -22,9 +22,9 @@ linters:
             - "!**/*_test.go"
           deny:
             # "$" matches the package itself only, so the client (internal/agentclient) stays allowed
-            - pkg: github.com/hostrix/hostrix/internal/agent$
+            - pkg: github.com/ronbd/ronbd/internal/agent$
               desc: the API and the agent share only internal/proto
-            - pkg: github.com/hostrix/hostrix/internal/agent/
+            - pkg: github.com/ronbd/ronbd/internal/agent/
               desc: the API and the agent share only internal/proto
     gosec:
       excludes:

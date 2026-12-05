@@ -11,11 +11,11 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
-// Selector is the DKIM selector Hostrix publishes keys under.
-const Selector = "hostrix"
+// Selector is the DKIM selector RonBD publishes keys under.
+const Selector = "ronbd"
 
 func bad(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", validate.ErrInvalid, fmt.Sprintf(format, a...))

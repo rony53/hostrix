@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // newJail creates <tmp>/home (the jail) and <tmp>/outside (a sensitive area next to it).
@@ -88,7 +88,7 @@ func TestSymlinkEscapesAreBlocked(t *testing.T) {
 	if err := j.Put("dir/evil.txt", "abcdefgh", 0, []byte("x"), true); err == nil {
 		t.Error("Put through escaping symlink dir succeeded")
 	}
-	if _, err := os.Stat(filepath.Join(outside, ".hx-upload-abcdefgh")); err == nil {
+	if _, err := os.Stat(filepath.Join(outside, ".rb-upload-abcdefgh")); err == nil {
 		t.Error("file was written outside the jail")
 	}
 	if err := j.Mkdir("dir/newdir", false); err == nil {
@@ -158,7 +158,7 @@ func TestUploadChunksCommitAndModePreserved(t *testing.T) {
 	if err := j.Abort("up/b.txt", "upload04"); err != nil {
 		t.Fatal(err)
 	}
-	if left, _ := filepath.Glob(filepath.Join(home, "up", ".hx-upload-*")); len(left) != 0 {
+	if left, _ := filepath.Glob(filepath.Join(home, "up", ".rb-upload-*")); len(left) != 0 {
 		t.Errorf("temp files left: %v", left)
 	}
 	if err := j.Put("up/c.txt", "../../etc", 0, []byte("x"), false); err == nil {

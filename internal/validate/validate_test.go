@@ -12,7 +12,7 @@ func TestUsername(t *testing.T) {
 			t.Errorf("Username(%q) = %v, want nil", s, err)
 		}
 	}
-	bad := []string{"", "ab", "Alice", "1abc", "a-b", "a_b", "root", "hostrix", "abcdefghijklmnopqrstuvwxy", "a b", "a\x00b", "../x"}
+	bad := []string{"", "ab", "Alice", "1abc", "a-b", "a_b", "root", "ronbd", "abcdefghijklmnopqrstuvwxy", "a b", "a\x00b", "../x"}
 	for _, s := range bad {
 		err := Username(s)
 		if err == nil || !errors.Is(err, ErrInvalid) {

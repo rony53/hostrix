@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/actions"
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/web"
+	"github.com/ronbd/ronbd/internal/agent/actions"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/web"
 )
 
-// webStack wires nginx and PHP-FPM to Hostrix: global include + default servers, per-domain
+// webStack wires nginx and PHP-FPM to RonBD: global include + default servers, per-domain
 // config directories, removal of the distro's default site and default PHP pool.
 func (in *installer) webStack(ctx context.Context) error {
 	paths := actions.DefaultPaths()
@@ -35,7 +35,7 @@ func (in *installer) webStack(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(in.path("/etc/nginx/conf.d/00-hostrix.conf"), []byte(base), 0o644); err != nil {
+	if err := os.WriteFile(in.path("/etc/nginx/conf.d/00-ronbd.conf"), []byte(base), 0o644); err != nil {
 		return err
 	}
 	// the distro's default site would also claim port 80 as default_server
@@ -48,7 +48,7 @@ func (in *installer) webStack(ctx context.Context) error {
 		pools = append(pools, more...)
 	}
 	for _, p := range pools {
-		if err := os.Rename(p, p+".disabled-by-hostrix"); err != nil {
+		if err := os.Rename(p, p+".disabled-by-ronbd"); err != nil {
 			return err
 		}
 	}
@@ -63,9 +63,9 @@ func (in *installer) webStack(ctx context.Context) error {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
-		socket := sockDir + "/hostrix-idle.sock"
+		socket := sockDir + "/ronbd-idle.sock"
 		if v != "system" { // each PHP-FPM version is its own server and needs its own socket
-			socket = sockDir + "/hostrix-idle-" + v + ".sock"
+			socket = sockDir + "/ronbd-idle-" + v + ".sock"
 		}
 		if err := writeIdlePool(dir, socket); err != nil {
 			return err
@@ -104,8 +104,8 @@ func (in *installer) webStack(ctx context.Context) error {
 
 // writeIdlePool adds the inert pool that keeps a PHP-FPM version startable.
 func writeIdlePool(dir, socket string) error {
-	idle := fmt.Sprintf("; Managed by Hostrix: keeps PHP-FPM startable when no tenant pools exist.\n[hostrix-idle]\nuser = nobody\n"+
+	idle := fmt.Sprintf("; Managed by RonBD: keeps PHP-FPM startable when no tenant pools exist.\n[ronbd-idle]\nuser = nobody\n"+
 		"listen = %s\nlisten.owner = root\nlisten.group = root\nlisten.mode = 0600\n"+
 		"pm = ondemand\npm.max_children = 1\n", socket)
-	return os.WriteFile(filepath.Join(dir, "00-hostrix-idle.conf"), []byte(idle), 0o644)
+	return os.WriteFile(filepath.Join(dir, "00-ronbd-idle.conf"), []byte(idle), 0o644)
 }

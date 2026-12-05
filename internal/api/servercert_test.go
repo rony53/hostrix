@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/certs"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/certs"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 const certPath = "/api/v1/server/certificate"

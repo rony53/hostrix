@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hostrix/hostrix/db"
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/db"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 func TestDNSDefaults(t *testing.T) {

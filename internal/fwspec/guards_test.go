@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func TestFail2banSettings(t *testing.T) {
@@ -22,9 +22,9 @@ func TestFail2banSettings(t *testing.T) {
 			t.Errorf("accepted %+v", s)
 		}
 	}
-	out := Fail2banJail(good, []string{"sshd", "hostrix-panel"}, "2087,2083")
+	out := Fail2banJail(good, []string{"sshd", "ronbd-panel"}, "2087,2083")
 	for _, want := range []string{"bantime = 60m", "findtime = 10m", "maxretry = 5", "ignoreip = 127.0.0.1/8 ::1 198.51.100.7/32 2001:db8::/48",
-		"[sshd]\nenabled = true", "[hostrix-panel]\nenabled = true\nfilter = hostrix-panel\nport = 2087,2083"} {
+		"[sshd]\nenabled = true", "[ronbd-panel]\nenabled = true\nfilter = ronbd-panel\nport = 2087,2083"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
@@ -42,7 +42,7 @@ func TestWAFSettings(t *testing.T) {
 	for _, s := range []proto.WAFSettings{
 		{Mode: "on"},
 		{Mode: "block", DisabledRules: []int{0}},
-		{Mode: "block", DisabledRules: []int{100001}}, // Hostrix's own rules
+		{Mode: "block", DisabledRules: []int{100001}}, // RonBD's own rules
 	} {
 		if ValidateWAF(s) == nil {
 			t.Errorf("accepted %+v", s)

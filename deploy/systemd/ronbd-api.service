@@ -1,14 +1,14 @@
 [Unit]
-Description=Hostrix panel API (unprivileged)
-After=network-online.target hostrix-agent.service
+Description=RonBD panel API (unprivileged)
+After=network-online.target ronbd-agent.service
 Wants=network-online.target
-Requires=hostrix-agent.service
+Requires=ronbd-agent.service
 
 [Service]
 Type=simple
-User=hostrix
-Group=hostrix
-ExecStart=/usr/local/hostrix/bin/hostrix-api --config /etc/hostrix/hostrix.toml
+User=ronbd
+Group=ronbd
+ExecStart=/usr/local/ronbd/bin/ronbd-api --config /etc/ronbd/ronbd.toml
 Restart=on-failure
 RestartSec=2
 
@@ -33,7 +33,7 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
-ReadWritePaths=/var/lib/hostrix /var/log/hostrix
+ReadWritePaths=/var/lib/ronbd /var/log/ronbd
 UMask=0077
 
 [Install]

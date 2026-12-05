@@ -14,61 +14,61 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/mdb"
-	"github.com/hostrix/hostrix/internal/agent/platform"
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/selfupdate"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/mdb"
+	"github.com/ronbd/ronbd/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/selfupdate"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 // Paths are overridable so tests can run against temp directories.
 type Paths struct {
 	HomeBase    string // /home
 	SystemdDir  string // /etc/systemd/system
-	VhostDir    string // /etc/nginx/hostrix.d
-	CertDir     string // /etc/hostrix/certs
-	HtpasswdDir string // /etc/nginx/hostrix-auth
-	LogDir      string // /var/log/hostrix-web
-	AcmeWebroot string // /var/lib/hostrix/acme-webroot
+	VhostDir    string // /etc/nginx/ronbd.d
+	CertDir     string // /etc/ronbd/certs
+	HtpasswdDir string // /etc/nginx/ronbd-auth
+	LogDir      string // /var/log/ronbd-web
+	AcmeWebroot string // /var/lib/ronbd/acme-webroot
 	Root        string // filesystem root prefix for PHP discovery ("" in production)
 
 	// Phase 4
-	PMADir         string // /var/lib/hostrix/pma  (single-sign-on tokens for phpMyAdmin)
-	PMAUser        string // hostrix-pma
+	PMADir         string // /var/lib/ronbd/pma  (single-sign-on tokens for phpMyAdmin)
+	PMAUser        string // ronbd-pma
 	MariaDBConfDir string // /etc/mysql/mariadb.conf.d
 	PDNSConfDir    string // /etc/powerdns/pdns.d
 	PDNSAPI        string // http://127.0.0.1:8081
-	PDNSKeyFile    string // /etc/hostrix/pdns-api.key
+	PDNSKeyFile    string // /etc/ronbd/pdns-api.key
 	FTPPasswd      string // /etc/pure-ftpd/pureftpd.passwd
 	FTPPDB         string // /etc/pure-ftpd/pureftpd.pdb
-	SSHKeysDir     string // /etc/ssh/hostrix-keys
-	SFTPRoot       string // /srv/hostrix-sftp
+	SSHKeysDir     string // /etc/ssh/ronbd-keys
+	SFTPRoot       string // /srv/ronbd-sftp
 
-	CronDir string // /var/lib/hostrix-cron: job scripts
-	AppDir  string // /var/lib/hostrix-apps: application environment files
-	GitDir  string // /var/lib/hostrix-git: deploy keys
+	CronDir string // /var/lib/ronbd-cron: job scripts
+	AppDir  string // /var/lib/ronbd-apps: application environment files
+	GitDir  string // /var/lib/ronbd-git: deploy keys
 
 	// Phase 5
-	MailDB        string // /var/lib/hostrix-mail/mail.db: what postfix and dovecot read
-	DKIMDir       string // /var/lib/hostrix-mail/dkim: signing keys read by rspamd
+	MailDB        string // /var/lib/ronbd-mail/mail.db: what postfix and dovecot read
+	DKIMDir       string // /var/lib/ronbd-mail/dkim: signing keys read by rspamd
 	ReplyDir      string // automatic replies, read by the reply program
 	SieveDir      string // delivery filters, read by dovecot
 	MailFeatures  string // present once the mail server is set up for forwarders, replies, filters and lists
 	ReplyStateDir string // when the reply program last answered each sender
 
-	WebmailDir  string // /var/lib/hostrix-webmail (root owned): Roundcube's database, key and sign-in tokens
-	WebmailUser string // hostrix-webmail
+	WebmailDir  string // /var/lib/ronbd-webmail (root owned): Roundcube's database, key and sign-in tokens
+	WebmailUser string // ronbd-webmail
 
-	FirewallDir  string // /var/lib/hostrix-firewall (root only): rules, blocks and pending changes
-	FirewallFile string // /etc/hostrix/firewall.nft: loaded at boot
-	GuardDir     string // /var/lib/hostrix-guard (root only): settings and install progress of the guards
+	FirewallDir  string // /var/lib/ronbd-firewall (root only): rules, blocks and pending changes
+	FirewallFile string // /etc/ronbd/firewall.nft: loaded at boot
+	GuardDir     string // /var/lib/ronbd-guard (root only): settings and install progress of the guards
 
 	// Self-update
-	PHPStateDir string // /var/lib/hostrix-php (root only, outside the API user's directory): PHP install progress
+	PHPStateDir string // /var/lib/ronbd-php (root only, outside the API user's directory): PHP install progress
 
-	MailStateDir string // /var/lib/hostrix-mail-setup (root only): progress of a mail server install
+	MailStateDir string // /var/lib/ronbd-mail-setup (root only): progress of a mail server install
 
 	PanelCert  string // certificate of the panel, phpMyAdmin and webmail
 	PanelKey   string
@@ -76,29 +76,29 @@ type Paths struct {
 	MailTLSDir string // tls.crt and tls.key of Postfix and Dovecot
 
 	UpdateURL string // releases page of the project repository
-	UpdateDir string // /var/lib/hostrix/updates (root only)
-	BinDir    string // /usr/local/hostrix/bin
+	UpdateDir string // /var/lib/ronbd/updates (root only)
+	BinDir    string // /usr/local/ronbd/bin
 }
 
 func DefaultPaths() Paths {
-	return Paths{HomeBase: "/home", SystemdDir: "/etc/systemd/system", VhostDir: "/etc/nginx/hostrix.d", //nolint:gosec // G101: file system paths, not credentials
+	return Paths{HomeBase: "/home", SystemdDir: "/etc/systemd/system", VhostDir: "/etc/nginx/ronbd.d", //nolint:gosec // G101: file system paths, not credentials
 		// htpasswd files live under /etc/nginx because nginx workers (not root) read them per request and
-		// /etc/hostrix is closed to the web user; certificates are read by the nginx master only.
-		CertDir: "/etc/hostrix/certs", HtpasswdDir: "/etc/nginx/hostrix-auth", LogDir: "/var/log/hostrix-web",
-		AcmeWebroot: "/var/lib/hostrix/acme-webroot",
-		PMADir:      "/var/lib/hostrix/pma", PMAUser: "hostrix-pma", MariaDBConfDir: "/etc/mysql/mariadb.conf.d",
-		PDNSConfDir: "/etc/powerdns/pdns.d", PDNSAPI: "http://127.0.0.1:8081", PDNSKeyFile: "/etc/hostrix/pdns-api.key",
+		// /etc/ronbd is closed to the web user; certificates are read by the nginx master only.
+		CertDir: "/etc/ronbd/certs", HtpasswdDir: "/etc/nginx/ronbd-auth", LogDir: "/var/log/ronbd-web",
+		AcmeWebroot: "/var/lib/ronbd/acme-webroot",
+		PMADir:      "/var/lib/ronbd/pma", PMAUser: "ronbd-pma", MariaDBConfDir: "/etc/mysql/mariadb.conf.d",
+		PDNSConfDir: "/etc/powerdns/pdns.d", PDNSAPI: "http://127.0.0.1:8081", PDNSKeyFile: "/etc/ronbd/pdns-api.key",
 		FTPPasswd: "/etc/pure-ftpd/pureftpd.passwd", FTPPDB: "/etc/pure-ftpd/pureftpd.pdb",
-		SSHKeysDir: "/etc/ssh/hostrix-keys", SFTPRoot: "/srv/hostrix-sftp",
-		CronDir: "/var/lib/hostrix-cron", AppDir: "/var/lib/hostrix-apps", GitDir: "/var/lib/hostrix-git",
-		MailDB: "/var/lib/hostrix-mail/mail.db", DKIMDir: "/var/lib/hostrix-mail/dkim",
-		ReplyDir: "/var/lib/hostrix-mail/replies", SieveDir: "/var/lib/hostrix-mail/sieve", MailFeatures: "/var/lib/hostrix-mail/features",
-		ReplyStateDir: "/var/lib/hostrix-reply",
-		WebmailDir:    "/var/lib/hostrix-webmail", WebmailUser: "hostrix-webmail",
-		PanelCert: "/etc/hostrix/tls/panel.crt", PanelKey: "/etc/hostrix/tls/panel.key",
-		FTPCert: "/etc/ssl/private/pure-ftpd.pem", MailTLSDir: "/etc/hostrix/mail",
-		FirewallDir: "/var/lib/hostrix-firewall", FirewallFile: "/etc/hostrix/firewall.nft", GuardDir: "/var/lib/hostrix-guard",
-		PHPStateDir: "/var/lib/hostrix-php", MailStateDir: "/var/lib/hostrix-mail-setup", UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
+		SSHKeysDir: "/etc/ssh/ronbd-keys", SFTPRoot: "/srv/ronbd-sftp",
+		CronDir: "/var/lib/ronbd-cron", AppDir: "/var/lib/ronbd-apps", GitDir: "/var/lib/ronbd-git",
+		MailDB: "/var/lib/ronbd-mail/mail.db", DKIMDir: "/var/lib/ronbd-mail/dkim",
+		ReplyDir: "/var/lib/ronbd-mail/replies", SieveDir: "/var/lib/ronbd-mail/sieve", MailFeatures: "/var/lib/ronbd-mail/features",
+		ReplyStateDir: "/var/lib/ronbd-reply",
+		WebmailDir:    "/var/lib/ronbd-webmail", WebmailUser: "ronbd-webmail",
+		PanelCert: "/etc/ronbd/tls/panel.crt", PanelKey: "/etc/ronbd/tls/panel.key",
+		FTPCert: "/etc/ssl/private/pure-ftpd.pem", MailTLSDir: "/etc/ronbd/mail",
+		FirewallDir: "/var/lib/ronbd-firewall", FirewallFile: "/etc/ronbd/firewall.nft", GuardDir: "/var/lib/ronbd-guard",
+		PHPStateDir: "/var/lib/ronbd-php", MailStateDir: "/var/lib/ronbd-mail-setup", UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/ronbd/updates", BinDir: "/usr/local/ronbd/bin"}
 }
 
 // HelperFunc runs a file-manager request as the tenant uid and returns the helper's stdout.

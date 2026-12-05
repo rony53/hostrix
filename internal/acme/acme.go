@@ -22,9 +22,9 @@ import (
 
 	xacme "golang.org/x/crypto/acme"
 
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/store"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/store"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 const DefaultDirectory = "https://acme-v02.api.letsencrypt.org/directory"
@@ -82,14 +82,14 @@ func (i *Issuer) account(ctx context.Context, cfg Config) (*xacme.Client, error)
 		if key, err = x509.ParseECPrivateKey(der); err != nil {
 			return nil, err
 		}
-		return &xacme.Client{Key: key, DirectoryURL: cfg.DirectoryURL, HTTPClient: hc, UserAgent: "hostrix"}, nil
+		return &xacme.Client{Key: key, DirectoryURL: cfg.DirectoryURL, HTTPClient: hc, UserAgent: "ronbd"}, nil
 	case !errors.Is(err, store.ErrNotFound):
 		return nil, err
 	}
 	if key, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader); err != nil {
 		return nil, err
 	}
-	cl := &xacme.Client{Key: key, DirectoryURL: cfg.DirectoryURL, HTTPClient: hc, UserAgent: "hostrix"}
+	cl := &xacme.Client{Key: key, DirectoryURL: cfg.DirectoryURL, HTTPClient: hc, UserAgent: "ronbd"}
 	if _, err := cl.Register(ctx, &xacme.Account{Contact: []string{"mailto:" + cfg.Email}}, xacme.AcceptTOS); err != nil && !errors.Is(err, xacme.ErrAccountAlreadyExists) {
 		return nil, fmt.Errorf("ACME account registration failed: %w", err)
 	}

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func TestCronSync(t *testing.T) {
@@ -22,7 +22,7 @@ func TestCronSync(t *testing.T) {
 	if err := sync(proto.CronJob{ID: 1, Schedule: "0 3 * * *", Command: `echo "100%" $HOME`}, proto.CronJob{ID: 2, Schedule: "*/5 * * * *", Command: "true"}); err != nil {
 		t.Fatal(err)
 	}
-	unit := filepath.Join(s.Paths.SystemdDir, "hostrix-cron-u10000-1")
+	unit := filepath.Join(s.Paths.SystemdDir, "ronbd-cron-u10000-1")
 	service, timer := read(unit+".service"), read(unit+".timer")
 	for _, want := range []string{"User=alice", "Slice=user-10000.slice", "NoNewPrivileges=yes", "TemporaryFileSystem=", "BindPaths=" + s.home("alice")} {
 		if !strings.Contains(service, want) {
@@ -39,14 +39,14 @@ func TestCronSync(t *testing.T) {
 	if st, err := os.Stat(script); err != nil || st.Mode().Perm() != 0o640 {
 		t.Errorf("script mode: %v %v", st, err)
 	}
-	if s.f.called("systemctl enable --now hostrix-cron-u10000-2.timer") != 1 {
+	if s.f.called("systemctl enable --now ronbd-cron-u10000-2.timer") != 1 {
 		t.Errorf("calls: %v", s.f.calls)
 	}
 	// a job that is no longer wanted disappears
 	if err := sync(proto.CronJob{ID: 2, Schedule: "*/5 * * * *", Command: "true"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(unit + ".timer"); !os.IsNotExist(err) || s.f.called("systemctl disable --now hostrix-cron-u10000-1.timer") != 1 {
+	if _, err := os.Stat(unit + ".timer"); !os.IsNotExist(err) || s.f.called("systemctl disable --now ronbd-cron-u10000-1.timer") != 1 {
 		t.Errorf("job 1 not removed: %v", s.f.calls)
 	}
 	// anything invalid changes nothing

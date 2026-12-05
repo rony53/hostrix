@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/execx"
 )
 
 func TestNewer(t *testing.T) {
@@ -43,7 +43,7 @@ func TestManifestAndSigners(t *testing.T) {
 			t.Errorf("accepted %s", bad)
 		}
 	}
-	if Configured("# ssh-ed25519 commented\n\n") || !Configured(`releases@hostrix namespaces="hostrix-release" ssh-ed25519 AAAA`) {
+	if Configured("# ssh-ed25519 commented\n\n") || !Configured(`releases@ronbd namespaces="ronbd-release" ssh-ed25519 AAAA`) {
 		t.Error("Configured is wrong")
 	}
 }
@@ -65,19 +65,19 @@ func archive(entries map[string]string, link string) *bytes.Buffer {
 }
 
 func TestExtract(t *testing.T) {
-	good := map[string]string{"hostrix-api": "A", "hostrix-agent": "B", "hostrixctl": "C"}
+	good := map[string]string{"ronbd-api": "A", "ronbd-agent": "B", "ronbdctl": "C"}
 	d := t.TempDir()
 	if err := Extract(archive(good, ""), d); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(d, "hostrix-agent")); string(b) != "B" {
+	if b, _ := os.ReadFile(filepath.Join(d, "ronbd-agent")); string(b) != "B" {
 		t.Error("content")
 	}
 	bad := map[string]*bytes.Buffer{
-		"missing":   archive(map[string]string{"hostrix-api": "A"}, ""),
+		"missing":   archive(map[string]string{"ronbd-api": "A"}, ""),
 		"traversal": archive(map[string]string{"../evil": "A"}, ""),
-		"extra":     archive(map[string]string{"hostrix-api": "A", "other": "B"}, ""),
-		"symlink":   archive(good, "hostrix-link"),
+		"extra":     archive(map[string]string{"ronbd-api": "A", "other": "B"}, ""),
+		"symlink":   archive(good, "ronbd-link"),
 	}
 	for name, a := range bad {
 		if err := Extract(a, t.TempDir()); err == nil {
@@ -117,10 +117,10 @@ func TestApplySuccess(t *testing.T) {
 	if err := a.Do(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if read(filepath.Join(a.BinDir, "hostrix-api")) != "new" || ReadStatus(a.StatusPath).State != "success" {
+	if read(filepath.Join(a.BinDir, "ronbd-api")) != "new" || ReadStatus(a.StatusPath).State != "success" {
 		t.Error("not installed")
 	}
-	want := "systemctl stop hostrix-api.service,systemctl stop hostrix-agent.service,systemctl start hostrix-agent.service,systemctl start hostrix-api.service"
+	want := "systemctl stop ronbd-api.service,systemctl stop ronbd-agent.service,systemctl start ronbd-agent.service,systemctl start ronbd-api.service"
 	if got := strings.Join(f.calls, ","); got != want {
 		t.Errorf("calls: %s", got)
 	}
@@ -136,7 +136,7 @@ func TestApplyRollsBack(t *testing.T) {
 	if err := a.Do(context.Background()); err == nil {
 		t.Fatal("expected failure")
 	}
-	if read(filepath.Join(a.BinDir, "hostrix-api")) != "old" || read(a.DB) != "db-old" {
+	if read(filepath.Join(a.BinDir, "ronbd-api")) != "old" || read(a.DB) != "db-old" {
 		t.Error("not rolled back")
 	}
 	if _, err := os.Stat(a.DB + "-wal"); !os.IsNotExist(err) {

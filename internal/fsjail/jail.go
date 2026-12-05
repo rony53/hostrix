@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // Error carries a stable code the API maps to HTTP statuses.

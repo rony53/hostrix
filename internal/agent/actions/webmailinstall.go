@@ -10,25 +10,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/mailspec"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/mailspec"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // WebmailRecord is the name of webmail's progress record, kept beside the mail server's.
 const WebmailRecord = "webmail"
 
-const webmailUnit = "hostrix-webmail-install"
+const webmailUnit = "ronbd-webmail-install"
 
-// ErrForeignRoundcube is why Hostrix does not touch a Roundcube it did not set up.
-var ErrForeignRoundcube = errors.New("Roundcube is already in use on this server and was not set up by Hostrix; it is left alone") //nolint:staticcheck // ST1005: Roundcube is a product name
+// ErrForeignRoundcube is why RonBD does not touch a Roundcube it did not set up.
+var ErrForeignRoundcube = errors.New("Roundcube is already in use on this server and was not set up by RonBD; it is left alone") //nolint:staticcheck // ST1005: Roundcube is a product name
 
-// ForeignRoundcube returns ErrForeignRoundcube if the settings in conf were not written by Hostrix
-// and Hostrix never started on webmail here (webmailDir is absent). After a failed attempt of its
+// ForeignRoundcube returns ErrForeignRoundcube if the settings in conf were not written by RonBD
+// and RonBD never started on webmail here (webmailDir is absent). After a failed attempt of its
 // own, the package's default settings are in place but so is webmailDir.
 func ForeignRoundcube(conf, webmailDir string) error {
 	b, err := os.ReadFile(conf)
-	if os.IsNotExist(err) || (err == nil && strings.Contains(string(b), "Managed by Hostrix")) {
+	if os.IsNotExist(err) || (err == nil && strings.Contains(string(b), "Managed by RonBD")) {
 		return nil
 	}
 	if err != nil {
@@ -46,7 +46,7 @@ func webmailStatus(ctx context.Context, e *Env, _ json.RawMessage) (any, error) 
 	return res, nil
 }
 
-// webmailInstallStart adds webmail to a server whose mail server Hostrix set up.
+// webmailInstallStart adds webmail to a server whose mail server RonBD set up.
 func webmailInstallStart(ctx context.Context, e *Env, _ json.RawMessage) (any, error) {
 	if !mailspec.PanelInstallSupported(e.Plat.ID, e.Plat.VersionID) {
 		return nil, perr(proto.CodeInvalid, "webmail is supported on Ubuntu 24.04 only")
@@ -61,8 +61,8 @@ func webmailInstallStart(ctx context.Context, e *Env, _ json.RawMessage) (any, e
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	if _, serr := os.Stat(e.Paths.MailDB); serr != nil || !strings.HasPrefix(string(dovecot), "# Managed by Hostrix") {
-		return nil, perr(proto.CodeConflict, "webmail needs the mail server that Hostrix sets up; install that first")
+	if _, serr := os.Stat(e.Paths.MailDB); serr != nil || !strings.HasPrefix(string(dovecot), "# Managed by RonBD") {
+		return nil, perr(proto.CodeConflict, "webmail needs the mail server that RonBD sets up; install that first")
 	}
 	switch state, _ := e.installProgress(ctx, e.Paths.MailStateDir, WebmailRecord, webmailUnit); state {
 	case "queued", "installing":
@@ -87,7 +87,7 @@ func QueueWebmail(ctx context.Context, run execx.Runner, p Paths) error {
 		return err
 	}
 	res, err := run.Run(ctx, execx.Cmd{Bin: "systemd-run", Timeout: time.Minute,
-		Args: []string{"--unit=" + webmailUnit, "--collect", filepath.Join(p.BinDir, "hostrix-agent"), "webmail-install"}})
+		Args: []string{"--unit=" + webmailUnit, "--collect", filepath.Join(p.BinDir, "ronbd-agent"), "webmail-install"}})
 	if err == nil && res.Code != 0 {
 		err = fmt.Errorf("systemd-run failed: %s", strings.TrimSpace(res.Stderr))
 	}

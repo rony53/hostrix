@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func newAccount(name, domain string, pkg int64) map[string]any {

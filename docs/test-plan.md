@@ -1,4 +1,4 @@
-# Hostrix — Test plan (through Phase 4)
+# RonBD — Test plan (through Phase 4)
 
 ## Layers
 | Layer | What | Where | Run |
@@ -33,7 +33,7 @@
 - phpMyAdmin SSO: GET refused, malformed token refused, valid token gives 303 with a `Secure; HttpOnly; SameSite=Strict` cookie, the tenant's schema is listed, second use of the token gives 403, no token files linger.
 - PowerDNS: authoritative answers (A/CNAME/MX/TXT/NS) from the template, subdomain and alias zones, record add/delete visible immediately, long TXT chunking, CNAME conflicts refused, DNSSEC on/off with DS, API refuses anonymous callers, AXFR refused; **Pebble resolves through our PowerDNS**, so HTTP-01 and the **wildcard DNS-01** certificate are validated end to end.
 - FTP over TLS: upload owned by the tenant uid, chroot, wrong password and plain-text login refused, disabled account refused, password stored as bcrypt only.
-- SSH/SFTP: key login, chrooted SFTP (cannot reach `/etc`), password auth refused, forwarding refused, no shell by default, customers cannot grant themselves a shell, the jailed shell runs as the tenant uid and sees neither other tenants nor `/etc/hostrix`, a revoked key stops working, a generated private key is never stored.
+- SSH/SFTP: key login, chrooted SFTP (cannot reach `/etc`), password auth refused, forwarding refused, no shell by default, customers cannot grant themselves a shell, the jailed shell runs as the tenant uid and sees neither other tenants nor `/etc/ronbd`, a revoked key stops working, a generated private key is never stored.
 - Suspension revokes FTP and SSH and unsuspension restores them; deleting the account removes databases, DB users, zones, FTP logins, keys and the SFTP jail.
 
 ## Bugs the real-system tests found (none were visible to unit tests)

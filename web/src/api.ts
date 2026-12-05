@@ -1,4 +1,4 @@
-// Thin typed client for the Hostrix REST API (cookie session + CSRF header).
+// Thin typed client for the RonBD REST API (cookie session + CSRF header).
 export interface User {
   id: number; username: string; email: string; role: "admin" | "reseller" | "user";
   parent_id: number | null; package_id: number | null; status: string; suspend_reason: string | null;

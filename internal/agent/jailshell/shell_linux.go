@@ -1,7 +1,7 @@
 //go:build linux
 
 // Package jailshell is the forced command for SSH users that have "jailed shell" access
-// (`hostrix-agent shell`, started by sshd as the user, never as root). It re-executes the session
+// (`ronbd-agent shell`, started by sshd as the user, never as root). It re-executes the session
 // inside a bubblewrap sandbox: read-only system directories, a private /tmp, /proc and /dev, and
 // only the user's own home directory writable. Other tenants' homes and root-owned configuration
 // do not exist inside the sandbox.
@@ -29,7 +29,7 @@ var symlinks = [][2]string{{"usr/bin", "/bin"}, {"usr/sbin", "/sbin"}, {"usr/lib
 // Args builds the bubblewrap command line for a user (exported for tests).
 func Args(home, username string, cmd []string, term string, exists func(string) bool) []string {
 	a := []string{bwrap, "--die-with-parent", "--new-session", "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try",
-		"--hostname", "hostrix", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", "/run"}
+		"--hostname", "ronbd", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", "/run"}
 	for _, p := range roBinds {
 		if exists(p) {
 			a = append(a, "--ro-bind", p, p)

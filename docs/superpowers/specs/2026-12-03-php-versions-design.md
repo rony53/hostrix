@@ -29,6 +29,6 @@ Status storage, layout of the page.
 
 ## Added after review
 
-- Progress records live in `/var/lib/hostrix-php` (root only). `/var/lib/hostrix` belongs to the API user.
-- `/etc/apt/preferences.d/hostrix-ondrej-php` keeps the unversioned `php*` packages on the distribution's builds.
+- Progress records live in `/var/lib/ronbd-php` (root only). `/var/lib/ronbd` belongs to the API user.
+- `/etc/apt/preferences.d/ronbd-ondrej-php` keeps the unversioned `php*` packages on the distribution's builds.
 - Each install first runs `dpkg --configure -a`; a failed setup stops and disables the new service.

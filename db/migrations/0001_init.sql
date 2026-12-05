@@ -1,5 +1,5 @@
 -- +goose Up
--- Hostrix panel database (panel.db). SQLite >= 3.37 (STRICT tables).
+-- RonBD panel database (panel.db). SQLite >= 3.37 (STRICT tables).
 -- Connection pragmas (set by the store package on every connection, not here):
 --   PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
 --   PRAGMA synchronous=NORMAL; PRAGMA trusted_schema=OFF;
@@ -451,7 +451,7 @@ CREATE TABLE app_installs (                              -- one-click installers
 CREATE TABLE mail_domains (
     domain_id      INTEGER PRIMARY KEY REFERENCES domains(id) ON DELETE CASCADE,
     enabled        INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
-    dkim_selector  TEXT NOT NULL DEFAULT 'hostrix',
+    dkim_selector  TEXT NOT NULL DEFAULT 'ronbd',
     dkim_key_enc   BLOB,
     dkim_public    TEXT,
     catchall_target TEXT,
@@ -628,7 +628,7 @@ INSERT INTO settings(key,value) VALUES
   ('session.ttl_minutes','720'),
   ('auth.max_failed_logins','5'),
   ('auth.lockout_minutes','15'),
-  ('brand.name','Hostrix'),
+  ('brand.name','RonBD'),
   ('uid.next','10000');
 
 -- +goose Down

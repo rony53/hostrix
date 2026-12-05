@@ -13,10 +13,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/selfupdate"
-	"github.com/hostrix/hostrix/internal/version"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/selfupdate"
+	"github.com/ronbd/ronbd/internal/version"
 )
 
 func (e *Env) updateStatusPath() string { return filepath.Join(e.Paths.UpdateDir, "status.json") }
@@ -27,7 +27,7 @@ func (e *Env) fetch(ctx context.Context, url string, limit int64, w io.Writer) e
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "hostrix-updater/"+version.Version)
+	req.Header.Set("User-Agent", "ronbd-updater/"+version.Version)
 	resp, err := e.Download.Do(req)
 	if err != nil {
 		return fmt.Errorf("download failed: %w", err)
@@ -163,8 +163,8 @@ func updateApply(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 		return nil, err
 	}
 	// The currently installed (trusted) binary performs the swap, outside this unit's sandbox.
-	if _, err := e.run(ctx, "systemd-run", "--unit=hostrix-update", "--collect",
-		filepath.Join(e.Paths.BinDir, "hostrix-agent"), "apply-update", "--staged", staged, "--version", m.Version); err != nil {
+	if _, err := e.run(ctx, "systemd-run", "--unit=ronbd-update", "--collect",
+		filepath.Join(e.Paths.BinDir, "ronbd-agent"), "apply-update", "--staged", staged, "--version", m.Version); err != nil {
 		st.State, st.Message = "failed", "could not start the updater"
 		_ = selfupdate.WriteStatus(e.updateStatusPath(), st)
 		return nil, err

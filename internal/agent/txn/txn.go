@@ -35,7 +35,7 @@ func (t *Tx) Rollback() error {
 // WriteFileAtomic writes data to path via temp file + fsync + rename in the same directory.
 func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
 	dir := filepath.Dir(path)
-	f, err := os.CreateTemp(dir, ".hostrix-*.tmp")
+	f, err := os.CreateTemp(dir, ".ronbd-*.tmp")
 	if err != nil {
 		return err
 	}

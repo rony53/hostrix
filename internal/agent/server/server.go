@@ -18,9 +18,9 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/hostrix/hostrix/internal/agent/actions"
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/agent/actions"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 type Server struct {
@@ -28,7 +28,7 @@ type Server struct {
 	Registry    map[string]actions.Spec
 	Key         []byte
 	Socket      string
-	SocketGroup string          // group that may connect (e.g. "hostrix"); empty = leave as is (tests)
+	SocketGroup string          // group that may connect (e.g. "ronbd"); empty = leave as is (tests)
 	AllowedUIDs map[uint32]bool // peers allowed to speak to the agent
 	Log         *slog.Logger
 

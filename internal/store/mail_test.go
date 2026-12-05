@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 func TestMailDomainsAndMailboxes(t *testing.T) {
@@ -22,7 +22,7 @@ func TestMailDomainsAndMailboxes(t *testing.T) {
 	if _, err := s.GetMailDomain(ctx, d.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("mail is off by default: %v", err)
 	}
-	if err := s.CreateMailDomain(ctx, store.MailDomain{DomainID: d.ID, Selector: "hostrix", KeyEnc: []byte("sealed"), PublicRecord: "v=DKIM1"}); err != nil {
+	if err := s.CreateMailDomain(ctx, store.MailDomain{DomainID: d.ID, Selector: "ronbd", KeyEnc: []byte("sealed"), PublicRecord: "v=DKIM1"}); err != nil {
 		t.Fatal(err)
 	}
 	list, err := s.ListMailDomains(ctx, u.ID)

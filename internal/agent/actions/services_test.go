@@ -17,8 +17,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/agent/mdb"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/agent/mdb"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // ---- fakes ----
@@ -194,7 +194,7 @@ func newSvc(t *testing.T) *svcT {
 	w.SQL = s.sql
 	w.HTTP = s.pdns.srv.Client()
 	w.Paths.PMADir = filepath.Join(root, "pma")
-	w.Paths.PMAUser = "hostrix-pma"
+	w.Paths.PMAUser = "ronbd-pma"
 	w.Paths.MariaDBConfDir = filepath.Join(root, "mysql-conf")
 	w.Paths.PDNSConfDir = filepath.Join(root, "pdns.d")
 	w.Paths.PDNSAPI = s.pdns.srv.URL
@@ -205,7 +205,7 @@ func newSvc(t *testing.T) *svcT {
 	w.Paths.SFTPRoot = filepath.Join(root, "sftp")
 	w.Plat.Family, w.Plat.ID = "debian", "ubuntu"
 	_ = os.WriteFile(w.Paths.PDNSKeyFile, []byte("test-key\n"), 0o600)
-	w.f.users["hostrix-pma"] = &pwEntry{Name: "hostrix-pma", UID: 990, GID: 990, Home: "/nonexistent"}
+	w.f.users["ronbd-pma"] = &pwEntry{Name: "ronbd-pma", UID: 990, GID: 990, Home: "/nonexistent"}
 	w.Chown = func(p string, uid, gid int) error { s.chown = append(s.chown, [3]any{p, uid, gid}); return nil }
 	w.addAccount("alice", 10000)
 	w.addAccount("bobby", 10001)
@@ -587,7 +587,7 @@ func TestDBSSOAndReaper(t *testing.T) {
 		t.Errorf("expired session user not reaped: %v", s.sql.stmts)
 	}
 	// without phpMyAdmin installed the action says so
-	delete(s.f.users, "hostrix-pma")
+	delete(s.f.users, "ronbd-pma")
 	if _, err := s.call(t, dbSSO, aliceA, proto.DBSSOArgs{Owner: alice, Databases: []string{"alice_shop"}}); err == nil {
 		t.Error("SSO without phpMyAdmin must fail")
 	}
@@ -599,7 +599,7 @@ func TestDBRemoteAccess(t *testing.T) {
 	if _, err := s.call(t, dbRemote, admin, proto.DBRemoteArgs{Enable: true}); err != nil {
 		t.Fatal(err)
 	}
-	conf := filepath.Join(s.Paths.MariaDBConfDir, "99-hostrix-remote.cnf")
+	conf := filepath.Join(s.Paths.MariaDBConfDir, "99-ronbd-remote.cnf")
 	if !strings.Contains(readFile(t, conf), "bind-address = 0.0.0.0") || s.f.called("systemctl restart mariadb.service") != 1 {
 		t.Errorf("enable: %v", s.f.calls)
 	}
@@ -813,7 +813,7 @@ func TestDNSCluster(t *testing.T) {
 	if _, err := s.call(t, dnsCluster, admin, proto.DNSClusterArgs{Secondaries: []string{"203.0.113.20", "2001:db8::20"}}); err != nil {
 		t.Fatal(err)
 	}
-	conf := readFile(t, filepath.Join(s.Paths.PDNSConfDir, "hostrix-cluster.conf"))
+	conf := readFile(t, filepath.Join(s.Paths.PDNSConfDir, "ronbd-cluster.conf"))
 	for _, w := range []string{"primary=yes", "allow-axfr-ips=127.0.0.1,2001:db8::20,203.0.113.20", "also-notify=2001:db8::20,203.0.113.20"} {
 		if !strings.Contains(conf, w) {
 			t.Errorf("missing %q in %s", w, conf)
@@ -830,7 +830,7 @@ func TestDNSCluster(t *testing.T) {
 	if _, err := s.call(t, dnsCluster, admin, proto.DNSClusterArgs{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(s.Paths.PDNSConfDir, "hostrix-cluster.conf")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(s.Paths.PDNSConfDir, "ronbd-cluster.conf")); !os.IsNotExist(err) {
 		t.Error("cluster config not removed")
 	}
 }
@@ -949,26 +949,26 @@ func TestSSHSync(t *testing.T) {
 	if st, _ := os.Stat(filepath.Join(s.Paths.SSHKeysDir, "alice")); st.Mode().Perm() != 0o644 {
 		t.Errorf("keys file mode %o (root-owned, tenant cannot edit)", st.Mode().Perm())
 	}
-	unit := readFile(t, filepath.Join(s.Paths.SystemdDir, `srv-hostrix\x2dsftp-alice-home.mount`))
+	unit := readFile(t, filepath.Join(s.Paths.SystemdDir, `srv-ronbd\x2dsftp-alice-home.mount`))
 	if !strings.Contains(unit, "What="+s.home("alice")) || !strings.Contains(unit, "Where="+filepath.Join(s.Paths.SFTPRoot, "alice", "home")) || !strings.Contains(unit, "Options=bind") {
 		t.Errorf("mount unit:\n%s", unit)
 	}
 	if st, err := os.Stat(filepath.Join(s.Paths.SFTPRoot, "alice")); err != nil || st.Mode().Perm() != 0o755 {
 		t.Errorf("jail dir: %v %v", st, err)
 	}
-	for _, c := range []string{`systemctl enable --now srv-hostrix\x2dsftp-alice-home.mount`, "usermod -aG hostrix-sftp alice", "gpasswd -d alice hostrix-shell"} {
+	for _, c := range []string{`systemctl enable --now srv-ronbd\x2dsftp-alice-home.mount`, "usermod -aG ronbd-sftp alice", "gpasswd -d alice ronbd-shell"} {
 		if s.f.called(c) != 1 {
 			t.Errorf("missing %q in %v", c, s.f.calls)
 		}
 	}
-	if s.f.called("usermod -aG hostrix-shell alice") != 0 {
+	if s.f.called("usermod -aG ronbd-shell alice") != 0 {
 		t.Error("shell group granted without shell access")
 	}
 	// jailed shell adds the shell group
 	if _, err := s.call(t, sshSync, aliceA, proto.SSHSyncArgs{Owner: alice, Keys: []string{edPub(t)}, Shell: "jailed"}); err != nil {
 		t.Fatal(err)
 	}
-	if s.f.called("usermod -aG hostrix-shell alice") != 1 {
+	if s.f.called("usermod -aG ronbd-shell alice") != 1 {
 		t.Errorf("shell group: %v", s.f.calls)
 	}
 	// no keys: everything is revoked
@@ -978,10 +978,10 @@ func TestSSHSync(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(s.Paths.SSHKeysDir, "alice")); !os.IsNotExist(err) {
 		t.Error("keys file not removed")
 	}
-	if _, err := os.Stat(filepath.Join(s.Paths.SystemdDir, `srv-hostrix\x2dsftp-alice-home.mount`)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(s.Paths.SystemdDir, `srv-ronbd\x2dsftp-alice-home.mount`)); !os.IsNotExist(err) {
 		t.Error("mount unit not removed")
 	}
-	if s.f.called("systemctl disable --now srv-hostrix") != 1 || s.f.called("gpasswd -d alice hostrix-sftp") != 1 {
+	if s.f.called("systemctl disable --now srv-ronbd") != 1 || s.f.called("gpasswd -d alice ronbd-sftp") != 1 {
 		t.Errorf("revocation: %v", s.f.calls)
 	}
 }
@@ -1023,7 +1023,7 @@ func TestAccountDeleteCleansServices(t *testing.T) {
 	if got := readFile(t, s.Paths.FTPPasswd); strings.Contains(got, "alice_ftp") {
 		t.Error("FTP entry survived account deletion")
 	}
-	if s.f.called("gpasswd -d alice hostrix-sftp") == 0 {
+	if s.f.called("gpasswd -d alice ronbd-sftp") == 0 {
 		t.Error("group membership not revoked")
 	}
 }

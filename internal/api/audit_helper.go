@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/hostrix/hostrix/internal/audit"
+	"github.com/ronbd/ronbd/internal/audit"
 )
 
 func auditEntry(r *http.Request, p *principal, action, targetType, targetID, outcome string, detail map[string]any) audit.Entry {

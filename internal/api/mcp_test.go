@@ -72,7 +72,7 @@ func TestMCPTransport(t *testing.T) {
 		t.Errorf("notification: %d %q", r.Code, r.Body.String())
 	}
 	init := w.rpc(tok, "initialize", map[string]any{"protocolVersion": "2025-03-26", "capabilities": map[string]any{}})["result"].(map[string]any)
-	if init["protocolVersion"] != "2025-03-26" || init["serverInfo"].(map[string]any)["name"] != "hostrix" || init["capabilities"].(map[string]any)["tools"] == nil {
+	if init["protocolVersion"] != "2025-03-26" || init["serverInfo"].(map[string]any)["name"] != "ronbd" || init["capabilities"].(map[string]any)["tools"] == nil {
 		t.Errorf("initialize: %v", init)
 	}
 	if e := w.rpc(tok, "nope/nope", nil)["error"].(map[string]any); e["code"] != -32601.0 {

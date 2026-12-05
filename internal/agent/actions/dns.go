@@ -14,11 +14,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/dnsspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/dnsspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 // HTTPDoer is the PowerDNS API transport (a fake server in tests).
@@ -468,7 +468,7 @@ func dnsCluster(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		ips = append(ips, ip.String())
 	}
 	sort.Strings(ips)
-	path := e.Paths.PDNSConfDir + "/hostrix-cluster.conf"
+	path := e.Paths.PDNSConfDir + "/ronbd-cluster.conf"
 	defer e.Locks.Lock("dns")()
 	tx := &txn.Tx{}
 	if len(ips) == 0 {
@@ -476,7 +476,7 @@ func dnsCluster(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 			return nil, err
 		}
 	} else {
-		body := "# Managed by Hostrix\nprimary=yes\nallow-axfr-ips=127.0.0.1," + strings.Join(ips, ",") + "\nalso-notify=" + strings.Join(ips, ",") + "\n"
+		body := "# Managed by RonBD\nprimary=yes\nallow-axfr-ips=127.0.0.1," + strings.Join(ips, ",") + "\nalso-notify=" + strings.Join(ips, ",") + "\n"
 		if err := os.MkdirAll(e.Paths.PDNSConfDir, 0o755); err != nil {
 			return nil, err
 		}

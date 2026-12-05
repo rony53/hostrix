@@ -9,7 +9,7 @@ import (
 // "upload site.zip to public_html and extract" must publish the site over the placeholder page
 func TestExtractReplacesPreviewPage(t *testing.T) {
 	j, home, _ := newJail(t)
-	write(t, filepath.Join(home, "site/index.html"), `<!doctype html><meta name="generator" content="hostrix-preview">`)
+	write(t, filepath.Join(home, "site/index.html"), `<!doctype html><meta name="generator" content="ronbd-preview">`)
 	write(t, filepath.Join(home, "site/keep.txt"), "mine")
 	z := makeZip(t, map[string]string{"index.html": "real site", "keep.txt": "theirs"}, nil)
 	_ = os.WriteFile(filepath.Join(home, "site.zip"), z, 0o644)

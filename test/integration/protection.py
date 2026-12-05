@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Real-system check of Server Protection: runs inside an installed test container
-(HX_PROTECTION=1 HX_NO_ACME=1 test/integration/run.sh). Needs network access: the guards are
+(RB_PROTECTION=1 RB_NO_ACME=1 test/integration/run.sh). Needs network access: the guards are
 installed from Ubuntu's repositories."""
 import os, re, subprocess, sys, time
 
@@ -8,14 +8,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from client import Client, check, sh  # noqa: E402
 
 admin = Client(2087)
-PASS = os.environ["HX_PASS"]
+PASS = os.environ["RB_PASS"]
 admin.login("admin", PASS)
 FW = "/api/v1/server/firewall"
 G = "/api/v1/server/guards"
 
 
 def table():
-    return sh("nft", "list", "table", "inet", "hostrix").stdout
+    return sh("nft", "list", "table", "inet", "ronbd").stdout
 
 
 print("== firewall")
@@ -24,10 +24,10 @@ check(st["available"] and not st["config"]["enabled"], "nftables is available an
 on = {"enabled": True, "closed_services": [], "rules": [{"action": "allow", "protocol": "tcp", "port_from": 8099, "port_to": 8099}]}
 st = admin.call("PUT", FW, on, 200)[1]
 check(st["deadline"] > time.time() and "policy drop" in table(), "new rules are live and wait for confirmation")
-check(sh("systemctl", "is-active", "hostrix-fw-revert.timer").stdout.strip() == "active", "the undo timer runs")
+check(sh("systemctl", "is-active", "ronbd-fw-revert.timer").stdout.strip() == "active", "the undo timer runs")
 st = admin.call("POST", FW + "/confirm", None, 200)[1]
-check(not st.get("deadline") and sh("systemctl", "is-enabled", "hostrix-firewall.service").stdout.strip() == "enabled", "confirmed rules load at boot")
-check(sh("systemctl", "restart", "hostrix-firewall.service").returncode == 0 and "8099" in table(), "the boot unit loads the saved rules")
+check(not st.get("deadline") and sh("systemctl", "is-enabled", "ronbd-firewall.service").stdout.strip() == "enabled", "confirmed rules load at boot")
+check(sh("systemctl", "restart", "ronbd-firewall.service").returncode == 0 and "8099" in table(), "the boot unit loads the saved rules")
 
 print("== a change nobody confirms is undone by the timer (waits about 100 s)")
 admin.call("PUT", FW, {**on, "rules": [{"action": "allow", "protocol": "tcp", "port_from": 8100, "port_to": 8100}]}, 200)
@@ -57,14 +57,14 @@ def install(tool, key):
         if s["state"] in ("done", "failed"):
             break
     if s["state"] != "done":
-        sys.exit(f"CHECK FAILED: {tool}: {s}\n" + sh("journalctl", "-u", f"hostrix-guard-{tool}", "--no-pager", "-n", "40").stdout)
+        sys.exit(f"CHECK FAILED: {tool}: {s}\n" + sh("journalctl", "-u", f"ronbd-guard-{tool}", "--no-pager", "-n", "40").stdout)
     check(s["installed"] and s["running"], f"{tool} is installed and running")
     return s
 
 
 f = install("fail2ban", "fail2ban")
 names = {j["name"] for j in f["jails"]}
-check({"sshd", "hostrix-panel", "pure-ftpd"} <= names, f"jails are active: {sorted(names)}")
+check({"sshd", "ronbd-panel", "pure-ftpd"} <= names, f"jails are active: {sorted(names)}")
 st = admin.call("PUT", G + "/fail2ban", {"ban_minutes": 30, "find_minutes": 10, "max_retry": 3, "ignore": []}, 200)[1]
 check(st["fail2ban"]["settings"]["max_retry"] == 3 and st["fail2ban"]["running"], "settings changed from the panel")
 time.sleep(3)
@@ -90,14 +90,14 @@ banned = []
 for _ in range(20):
     time.sleep(1)
     jails = admin.call("GET", G, None, 200)[1]["fail2ban"]["jails"]
-    banned = [j for j in jails if j["name"] == "hostrix-panel"][0]["banned"]
+    banned = [j for j in jails if j["name"] == "ronbd-panel"][0]["banned"]
     if ip in banned:
         break
 check(ip in banned, f"{ip} is banned")
 check(guess() == "000", "the banned guesser gets no answer")
 admin.call("DELETE", FW + "/blocks", {"cidr": ip}, 200)
 jails = admin.call("GET", G, None, 200)[1]["fail2ban"]["jails"]
-check(ip not in [j for j in jails if j["name"] == "hostrix-panel"][0]["banned"], "unblocking in the panel lifts the Fail2ban ban")
+check(ip not in [j for j in jails if j["name"] == "ronbd-panel"][0]["banned"], "unblocking in the panel lifts the Fail2ban ban")
 check(guess() in ("401", "429"), "the guesser reaches the panel again")
 admin.call("POST", FW + "/blocks", {"cidr": ip}, 200)
 check(guess() == "000", "an address blocked in the panel is dropped")
@@ -142,10 +142,10 @@ check(w["settings"]["mode"] == "detect" and attack() != "403", "starts by watchi
 st = admin.call("PUT", G + "/modsecurity", {"mode": "block", "disabled_rules": []}, 200)[1]
 check(attack() == "403", "block mode refuses an attack")
 site("later", "later.test")
-check(os.path.exists("/etc/nginx/hostrix.d"), "websites can still be created while the web firewall blocks")
+check(os.path.exists("/etc/nginx/ronbd.d"), "websites can still be created while the web firewall blocks")
 ev = admin.call("GET", G, None, 200)[1]["waf"]["events"]
 check(ev and ev[0]["host"] == "victim.test" and ev[0]["blocked"], f"the finding is listed: {ev[:1]}")
-check("topsecret" not in open("/var/log/hostrix-waf/audit.log").read(), "cookies are not written to the log")
+check("topsecret" not in open("/var/log/ronbd-waf/audit.log").read(), "cookies are not written to the log")
 victim = next(a for a in admin.call("GET", "/api/v1/accounts", None, 200)[1]["accounts"] if a["username"] == "victim")
 dom = admin.call("GET", f"/api/v1/waf?account_id={victim['id']}", None, 200)[1]["domains"][0]["id"]
 admin.call("PUT", f"/api/v1/domains/{dom}/waf", {"enabled": False}, 200)
@@ -156,12 +156,12 @@ check(attack("victim.test", "--request-target", "http://later.test/?q=<script>al
 admin.call("PUT", f"/api/v1/domains/{dom}/waf", {"enabled": True}, 200)
 check(attack() == "403", "switched on again")
 admin.call("PUT", G + "/modsecurity", {"mode": "off", "disabled_rules": []}, 200)
-check(attack() != "403" and not os.path.exists("/etc/nginx/conf.d/10-hostrix-waf.conf"), "switched off")
+check(attack() != "403" and not os.path.exists("/etc/nginx/conf.d/10-ronbd-waf.conf"), "switched off")
 check(sh("nginx", "-t").returncode == 0, "nginx is healthy")
 
 print("== switching the firewall off")
 st = admin.call("PUT", FW, {**on, "enabled": False}, 200)[1]
 check("policy drop" not in table() and "198.51.100.0/24" in table(), "ports are open again, blocks stay")
 admin.call("DELETE", FW + "/blocks", {"cidr": "198.51.100.0/24"}, 200)
-check(table() == "" and not os.path.exists("/etc/hostrix/firewall.nft"), "nothing left behind")
+check(table() == "" and not os.path.exists("/etc/ronbd/firewall.nft"), "nothing left behind")
 print("ALL PROTECTION CHECKS PASSED")

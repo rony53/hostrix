@@ -12,8 +12,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/hostrix/hostrix/internal/mailspec"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/mailspec"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func newMailEnv(t *testing.T) *webT {
@@ -83,7 +83,7 @@ func TestMailSyncPublishesMailboxes(t *testing.T) {
 	if h := queryOne(t, w, `SELECT password FROM mailboxes`); len(h) < 20 || h[:11] != "{BLF-CRYPT}" {
 		t.Errorf("password field: %q", h)
 	}
-	if _, err := os.Stat(filepath.Join(w.Paths.DKIMDir, "example.com.hostrix.key")); err != nil {
+	if _, err := os.Stat(filepath.Join(w.Paths.DKIMDir, "example.com.ronbd.key")); err != nil {
 		t.Errorf("DKIM key not written: %v", err)
 	}
 }
@@ -101,10 +101,10 @@ func TestMailSyncReplacesOnlyTheOwner(t *testing.T) {
 	if n := queryOne(t, w, `SELECT group_concat(address) FROM mailboxes`); n != "me@other.org" {
 		t.Errorf("mailboxes: %q", n)
 	}
-	if _, err := os.Stat(filepath.Join(w.Paths.DKIMDir, "example.com.hostrix.key")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(w.Paths.DKIMDir, "example.com.ronbd.key")); !os.IsNotExist(err) {
 		t.Error("the removed domain keeps its DKIM key")
 	}
-	if _, err := os.Stat(filepath.Join(w.Paths.DKIMDir, "other.org.hostrix.key")); err != nil {
+	if _, err := os.Stat(filepath.Join(w.Paths.DKIMDir, "other.org.ronbd.key")); err != nil {
 		t.Error("another account's DKIM key was removed")
 	}
 }

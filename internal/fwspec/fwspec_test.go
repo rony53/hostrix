@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 var now = time.Unix(1_800_000_000, 0)
@@ -134,7 +134,7 @@ func TestRenderDisabled(t *testing.T) {
 	if strings.Contains(out, "chain") {
 		t.Errorf("expected removal only:\n%s", out)
 	}
-	index(t, out, "delete table inet hostrix")
+	index(t, out, "delete table inet ronbd")
 	// off, but addresses are blocked: block them, filter nothing else
 	out = Render(proto.FirewallConfig{}, []proto.IPBlock{{CIDR: "192.0.2.1/32"}}, ports(), now)
 	index(t, out, "policy accept")

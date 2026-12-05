@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/agent/actions"
+	"github.com/ronbd/ronbd/internal/agent/actions"
 )
 
 func webmailRecord(root string) string {

@@ -7,9 +7,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/fwspec"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/fwspec"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // at places a path below root ("" = the real system).
@@ -17,7 +17,7 @@ func at(root, path string) string { return filepath.Join(root+"/", path) }
 
 // jails lists the logins worth watching on this server.
 func jails(root string) []string {
-	out := []string{"sshd", "hostrix-panel"}
+	out := []string{"sshd", "ronbd-panel"}
 	for _, j := range []struct{ program, jail string }{
 		{"usr/sbin/pure-ftpd", "pure-ftpd"}, {"usr/sbin/postfix", "postfix-sasl"}, {"usr/sbin/dovecot", "dovecot"},
 	} {
@@ -35,11 +35,11 @@ func Fail2ban(t *txn.Tx, root string, s proto.Fail2banSettings, adminPort, userP
 			return err
 		}
 	}
-	if err := txn.WriteFileTx(t, at(root, "etc/fail2ban/filter.d/hostrix-panel.conf"), []byte(fwspec.Fail2banPanelFilter), 0o644); err != nil {
+	if err := txn.WriteFileTx(t, at(root, "etc/fail2ban/filter.d/ronbd-panel.conf"), []byte(fwspec.Fail2banPanelFilter), 0o644); err != nil {
 		return err
 	}
 	jail := fwspec.Fail2banJail(s, jails(root), fmt.Sprintf("%d,%d", adminPort, userPort))
-	return txn.WriteFileTx(t, at(root, "etc/fail2ban/jail.d/zz-hostrix.local"), []byte(jail), 0o644)
+	return txn.WriteFileTx(t, at(root, "etc/fail2ban/jail.d/zz-ronbd.local"), []byte(jail), 0o644)
 }
 
 // WAF writes the ModSecurity configuration and switches it on or off in nginx.

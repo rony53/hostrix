@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // NoReplyReason says why a message must not be answered automatically, or "" if it may be.

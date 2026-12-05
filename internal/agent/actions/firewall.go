@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/fwspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/fwspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 // The firewall's state belongs to the agent. FirewallDir holds
@@ -28,8 +28,8 @@ import (
 //
 // FirewallFile holds what is loaded at boot: only ever the confirmed configuration.
 const (
-	firewallUnit    = "hostrix-firewall.service"
-	firewallTimer   = "hostrix-fw-revert"
+	firewallUnit    = "ronbd-firewall.service"
+	firewallTimer   = "ronbd-fw-revert"
 	firewallConfirm = 90 * time.Second
 	nftPath         = "/usr/sbin/nft"
 )
@@ -129,9 +129,9 @@ func (e *Env) fwApply(ctx context.Context, c proto.FirewallConfig, blocks []prot
 	return e.fwLoad(ctx, fwspec.Render(c, blocks, e.fwPorts(ctx), time.Now()))
 }
 
-const firewallUnitFile = `# Managed by Hostrix: loads the panel's firewall rules at boot.
+const firewallUnitFile = `# Managed by RonBD: loads the panel's firewall rules at boot.
 [Unit]
-Description=Hostrix firewall
+Description=RonBD firewall
 DefaultDependencies=no
 Before=network-pre.target
 Wants=network-pre.target
@@ -212,7 +212,7 @@ func (e *Env) claimPending() (*firewallPending, error) {
 	return &p, os.Remove(claimed)
 }
 
-// fwRestore loads the confirmed configuration again. If even that fails, the Hostrix table is
+// fwRestore loads the confirmed configuration again. If even that fails, the RonBD table is
 // removed: an open server can be repaired from outside, a locked one cannot.
 func (e *Env) fwRestore(ctx context.Context) error {
 	c, err := e.fwConfig()
@@ -333,7 +333,7 @@ func firewallSet(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 	// the undo timer exists before the new rules do
 	e.fwStopTimer(ctx)
 	if _, err := e.run(ctx, "systemd-run", "--unit="+firewallTimer, fmt.Sprintf("--on-active=%ds", int(firewallConfirm.Seconds())), "--collect",
-		filepath.Join(e.Paths.BinDir, "hostrix-agent"), "firewall-revert"); err != nil {
+		filepath.Join(e.Paths.BinDir, "ronbd-agent"), "firewall-revert"); err != nil {
 		return abort(err)
 	}
 	if err := e.fwApply(ctx, c, blocks); err != nil {

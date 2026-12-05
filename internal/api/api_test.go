@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/db"
-	"github.com/hostrix/hostrix/internal/audit"
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/config"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/db"
+	"github.com/ronbd/ronbd/internal/audit"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/config"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 type fakeAgent struct {
@@ -643,7 +643,7 @@ func TestAPITokens(t *testing.T) {
 		return r.json()["token"].(string)
 	}
 	ro, rw := mk([]string{"read"}), mk([]string{"read", "write"})
-	if !strings.HasPrefix(ro, "hx_") {
+	if !strings.HasPrefix(ro, "rb_") {
 		t.Fatal("token format")
 	}
 	// raw token never stored
@@ -668,7 +668,7 @@ func TestAPITokens(t *testing.T) {
 	if r := e.req(e.admin, "POST", "/api/v1/auth/password", map[string]string{"current": "a", "new": "b"}, nil, bearer(rw)); r.Code != 403 {
 		t.Errorf("token changing password: %d", r.Code)
 	}
-	if r := e.req(e.admin, "GET", "/api/v1/accounts", nil, nil, bearer("hx_bogus")); r.Code != 401 {
+	if r := e.req(e.admin, "GET", "/api/v1/accounts", nil, nil, bearer("rb_bogus")); r.Code != 401 {
 		t.Errorf("bogus token: %d", r.Code)
 	}
 	// suspending the owner kills the token

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/platform"
 )
 
 // phpFake behaves like apt: installing phpX.Y-fpm creates its configuration with the default pool.
@@ -65,7 +65,7 @@ func TestInstallPHP(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(pools, "www.conf")); !os.IsNotExist(err) {
 		t.Error("default www pool still active")
 	}
-	if b, err := os.ReadFile(filepath.Join(pools, "00-hostrix-idle.conf")); err != nil || !strings.Contains(string(b), "hostrix-idle-8.4.sock") {
+	if b, err := os.ReadFile(filepath.Join(pools, "00-ronbd-idle.conf")); err != nil || !strings.Contains(string(b), "ronbd-idle-8.4.sock") {
 		t.Errorf("idle pool: %s %v", b, err)
 	}
 }
@@ -112,8 +112,8 @@ func TestWebStackGivesEveryPHPVersionItsOwnIdleSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, v := range []string{"8.3", "7.4"} {
-		b, err := os.ReadFile(filepath.Join(root, "etc/php", v, "fpm/pool.d/00-hostrix-idle.conf"))
-		if err != nil || !strings.Contains(string(b), "hostrix-idle-"+v+".sock") {
+		b, err := os.ReadFile(filepath.Join(root, "etc/php", v, "fpm/pool.d/00-ronbd-idle.conf"))
+		if err != nil || !strings.Contains(string(b), "ronbd-idle-"+v+".sock") {
 			t.Errorf("%s: %s %v", v, b, err)
 		}
 	}
@@ -126,7 +126,7 @@ func TestPhpMyAdminPoolLivesInOneVersion(t *testing.T) {
 	}
 	root := t.TempDir()
 	in := &installer{Options: Options{Root: root}, plat: platform.Info{ID: "ubuntu", Family: "debian"}}
-	pool := func(v string) string { return filepath.Join(root, "etc/php", v, "fpm/pool.d/hostrix-pma.conf") }
+	pool := func(v string) string { return filepath.Join(root, "etc/php", v, "fpm/pool.d/ronbd-pma.conf") }
 	for _, v := range []string{"8.5", "8.3"} {
 		_ = os.MkdirAll(filepath.Dir(pool(v)), 0o755)
 	}
@@ -137,7 +137,7 @@ func TestPhpMyAdminPoolLivesInOneVersion(t *testing.T) {
 	if _, err := os.Stat(pool("8.5")); !os.IsNotExist(err) {
 		t.Error("pool added to a second version")
 	}
-	if b, _ := os.ReadFile(pool("8.3")); !strings.Contains(string(b), "[hostrix-pma]") {
+	if b, _ := os.ReadFile(pool("8.3")); !strings.Contains(string(b), "[ronbd-pma]") {
 		t.Errorf("pool not refreshed: %s", b)
 	}
 }
@@ -168,7 +168,7 @@ func TestInstallPHPPinsTheUnversionedPackages(t *testing.T) {
 	if err := runPHP(t, f, "8.4"); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(f.root, "etc/apt/preferences.d/hostrix-ondrej-php"))
+	b, err := os.ReadFile(filepath.Join(f.root, "etc/apt/preferences.d/ronbd-ondrej-php"))
 	if err != nil {
 		t.Fatal(err)
 	}

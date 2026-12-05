@@ -6,11 +6,11 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/hostrix/hostrix/internal/agent/install/phprepo"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/agent/install/phprepo"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
-func phpUnit(version string) string { return "hostrix-php-install-" + version }
+func phpUnit(version string) string { return "ronbd-php-install-" + version }
 
 // phpItem merges what is on disk with the progress record.
 func (e *Env) phpItem(ctx context.Context, version string, installed []string) proto.PHPItem {
@@ -56,7 +56,7 @@ func phpInstall(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if _, err := e.run(ctx, "systemd-run", "--unit="+phpUnit(a.Version), "--collect",
-		filepath.Join(e.Paths.BinDir, "hostrix-agent"), "php-install", "--version", a.Version); err != nil {
+		filepath.Join(e.Paths.BinDir, "ronbd-agent"), "php-install", "--version", a.Version); err != nil {
 		_ = WriteInstallState(e.Paths.PHPStateDir, a.Version, "failed", "could not start the installer")
 		return nil, err
 	}

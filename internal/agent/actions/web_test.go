@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 type webT struct {
@@ -32,7 +32,7 @@ func newWebEnv(t *testing.T) *webT {
 	t.Helper()
 	e, f := testEnv(t)
 	root := t.TempDir()
-	e.Paths.VhostDir = filepath.Join(root, "nginx/hostrix.d")
+	e.Paths.VhostDir = filepath.Join(root, "nginx/ronbd.d")
 	e.Paths.CertDir = filepath.Join(root, "certs")
 	e.Paths.HtpasswdDir = filepath.Join(root, "htpasswd")
 	e.Paths.LogDir = filepath.Join(root, "logs")
@@ -82,10 +82,10 @@ func TestDomainApplyHappyPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	vhost := read(t, filepath.Join(w.Paths.VhostDir, "example.com.conf"))
-	if !strings.Contains(vhost, "# hostrix-owner: 10000") || !strings.Contains(vhost, "root "+filepath.Join(w.Paths.HomeBase, "alice/public_html")) {
+	if !strings.Contains(vhost, "# ronbd-owner: 10000") || !strings.Contains(vhost, "root "+filepath.Join(w.Paths.HomeBase, "alice/public_html")) {
 		t.Errorf("vhost wrong:\n%s", vhost)
 	}
-	pool := read(t, filepath.Join(w.root, "etc/php/8.3/fpm/pool.d/hostrix-u10000.conf"))
+	pool := read(t, filepath.Join(w.root, "etc/php/8.3/fpm/pool.d/ronbd-u10000.conf"))
 	if !strings.Contains(pool, "user = alice") {
 		t.Errorf("pool wrong:\n%s", pool)
 	}
@@ -148,7 +148,7 @@ func TestDomainApplyRollsBackWhenNginxRejects(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(w.Paths.VhostDir, "new.example.com.conf")); !os.IsNotExist(err) {
 		t.Error("failed new vhost must be removed")
 	}
-	left, _ := filepath.Glob(filepath.Join(w.Paths.VhostDir, ".hostrix-*"))
+	left, _ := filepath.Glob(filepath.Join(w.Paths.VhostDir, ".ronbd-*"))
 	if len(left) != 0 {
 		t.Errorf("temp files left: %v", left)
 	}
@@ -354,13 +354,13 @@ func TestDomainRemoveAndAccountCleanup(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(w.Paths.VhostDir, "a2.com.conf")); !os.IsNotExist(err) {
 		t.Error("alice's vhost survived account deletion")
 	}
-	if _, err := os.Stat(filepath.Join(w.root, "etc/php/8.3/fpm/pool.d/hostrix-u10000.conf")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(w.root, "etc/php/8.3/fpm/pool.d/ronbd-u10000.conf")); !os.IsNotExist(err) {
 		t.Error("alice's pool survived account deletion")
 	}
 	if _, err := os.Stat(filepath.Join(w.Paths.VhostDir, "b1.com.conf")); err != nil {
 		t.Error("bobby's vhost must be untouched")
 	}
-	if _, err := os.Stat(filepath.Join(w.root, "etc/php/8.3/fpm/pool.d/hostrix-u10001.conf")); err != nil {
+	if _, err := os.Stat(filepath.Join(w.root, "etc/php/8.3/fpm/pool.d/ronbd-u10001.conf")); err != nil {
 		t.Error("bobby's pool must be untouched")
 	}
 }

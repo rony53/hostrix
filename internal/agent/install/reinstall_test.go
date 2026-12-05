@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/platform"
-	"github.com/hostrix/hostrix/internal/certs"
-	"github.com/hostrix/hostrix/internal/config"
-	"github.com/hostrix/hostrix/internal/crypto"
+	"github.com/ronbd/ronbd/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/certs"
+	"github.com/ronbd/ronbd/internal/config"
+	"github.com/ronbd/ronbd/internal/crypto"
 )
 
 // reinstaller is an installer run with --force against a server rooted in a temporary directory.
@@ -137,8 +137,8 @@ func TestReinstallWarnsWhenTheMasterKeyOfAnExistingPanelIsGone(t *testing.T) {
 const customConfig = `# set by the administrator
 [api]
 admin_listen = ":9443"
-tls_cert = "/etc/hostrix/tls/own.crt"
-tls_key = "/etc/hostrix/tls/own.key"
+tls_cert = "/etc/ronbd/tls/own.crt"
+tls_key = "/etc/ronbd/tls/own.key"
 `
 
 func TestForcedReinstallKeepsTheConfiguration(t *testing.T) {
@@ -147,20 +147,20 @@ func TestForcedReinstallKeepsTheConfiguration(t *testing.T) {
 	}
 	root := t.TempDir()
 	in := reinstaller(t, root, Options{})
-	conf := in.path("/etc/hostrix/hostrix.toml")
+	conf := in.path("/etc/ronbd/ronbd.toml")
 	put(t, conf, []byte(customConfig), 0o600)
 	ctx := context.Background()
 	if err := in.preflight(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if in.cfg.API.AdminListen != ":9443" || in.cfg.API.TLSCert != "/etc/hostrix/tls/own.crt" || in.cfg.API.UserListen != ":2083" {
+	if in.cfg.API.AdminListen != ":9443" || in.cfg.API.TLSCert != "/etc/ronbd/tls/own.crt" || in.cfg.API.UserListen != ":2083" {
 		t.Errorf("the installer ignores the existing configuration: %+v", in.cfg.API)
 	}
 	if err := in.writeConfig(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if got := string(read(t, conf)); got != customConfig {
-		t.Errorf("hostrix.toml was rewritten:\n%s", got)
+		t.Errorf("ronbd.toml was rewritten:\n%s", got)
 	}
 	if st, _ := os.Stat(conf); st.Mode().Perm() != 0o640 {
 		t.Errorf("mode %o, want 640", st.Mode().Perm())
@@ -172,16 +172,16 @@ func TestReinstallRefusesAnUnreadableConfiguration(t *testing.T) {
 		t.Skip("needs a supported distribution")
 	}
 	in := reinstaller(t, t.TempDir(), Options{})
-	conf := in.path("/etc/hostrix/hostrix.toml")
+	conf := in.path("/etc/ronbd/ronbd.toml")
 	put(t, conf, []byte("[api\nbroken"), 0o600)
-	if err := in.preflight(context.Background()); err == nil || !strings.Contains(err.Error(), "hostrix.toml") {
-		t.Errorf("want an error naming hostrix.toml before anything changes, got %v", err)
+	if err := in.preflight(context.Background()); err == nil || !strings.Contains(err.Error(), "ronbd.toml") {
+		t.Errorf("want an error naming ronbd.toml before anything changes, got %v", err)
 	}
 }
 
 func TestFirstInstallWritesTheConfiguration(t *testing.T) {
 	in := reinstaller(t, t.TempDir(), Options{})
-	conf := in.path("/etc/hostrix/hostrix.toml")
+	conf := in.path("/etc/ronbd/ronbd.toml")
 	put(t, conf, nil, 0o600) // empty: left by an interrupted install
 	if err := in.writeConfig(context.Background()); err != nil {
 		t.Fatal(err)

@@ -1,4 +1,4 @@
-// Package deploy embeds the systemd unit files installed by `hostrix-agent install`.
+// Package deploy embeds the systemd unit files installed by `ronbd-agent install`.
 package deploy
 
 import "embed"

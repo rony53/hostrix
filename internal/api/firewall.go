@@ -3,9 +3,9 @@ package api
 import (
 	"net/http"
 
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/fwspec"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/fwspec"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // The server's protections are for administrators in the browser: reading them shows where the

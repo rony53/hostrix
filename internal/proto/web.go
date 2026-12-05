@@ -64,7 +64,7 @@ type DomainSpec struct {
 	PHPSettings     map[string]string `json:"php_settings"`
 	ForceHTTPS      bool              `json:"force_https"`
 	WWWMode         string            `json:"www_mode"` // none | add_www | strip_www
-	SSL             bool              `json:"ssl"`      // certificate files exist under /etc/hostrix/certs/<name>
+	SSL             bool              `json:"ssl"`      // certificate files exist under /etc/ronbd/certs/<name>
 	Redirects       []Redirect        `json:"redirects"`
 	ErrorPages      []ErrorPage       `json:"error_pages"`
 	Hotlink         *Hotlink          `json:"hotlink"`
@@ -77,7 +77,7 @@ type DomainSpec struct {
 }
 
 // PreviewMarker identifies the placeholder page of a new domain: extracting an archive may replace it.
-const PreviewMarker = `<meta name="generator" content="hostrix-preview">`
+const PreviewMarker = `<meta name="generator" content="ronbd-preview">`
 
 type DomainRemoveArgs struct {
 	Owner          Owner    `json:"owner"`

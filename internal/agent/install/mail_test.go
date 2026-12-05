@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/agent/platform"
 )
 
 func mailStep(t *testing.T, f *aptFake, wanted bool, distro string) (*installer, string, error) {
@@ -68,7 +68,7 @@ func TestPostfixRefusesRelayAndSpoofing(t *testing.T) {
 
 func TestRspamdOnlySignsAuthenticatedMail(t *testing.T) {
 	files := rspamdFiles()
-	if c := files["dkim_signing.conf"]; !strings.Contains(c, "sign_local = false;") || !strings.Contains(c, "/var/lib/hostrix-mail/dkim/$domain.$selector.key") {
+	if c := files["dkim_signing.conf"]; !strings.Contains(c, "sign_local = false;") || !strings.Contains(c, "/var/lib/ronbd-mail/dkim/$domain.$selector.key") {
 		t.Errorf("dkim: %s", c)
 	}
 	// tenants share the machine: no TCP service of the filter may accept their requests

@@ -6,13 +6,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func mailSetupEnv(t *testing.T) *webT {
 	w := newWebEnv(t)
 	w.Paths.MailStateDir = filepath.Join(w.root, "mailsetup")
-	w.Paths.BinDir = "/usr/local/hostrix/bin"
+	w.Paths.BinDir = "/usr/local/ronbd/bin"
 	w.Plat.ID, w.Plat.VersionID = "ubuntu", "24.04"
 	return w
 }
@@ -39,7 +39,7 @@ func TestMailInstallStartsAUnit(t *testing.T) {
 	if err := installMail(w, t, "mail.example.com"); err != nil {
 		t.Fatal(err)
 	}
-	if w.f.called("systemd-run --unit=hostrix-mail-install --collect /usr/local/hostrix/bin/hostrix-agent mail-install --host mail.example.com") != 1 {
+	if w.f.called("systemd-run --unit=ronbd-mail-install --collect /usr/local/ronbd/bin/ronbd-agent mail-install --host mail.example.com") != 1 {
 		t.Errorf("calls: %v", w.f.calls)
 	}
 	if s := mailState(t, w); s.State != "queued" {
@@ -93,7 +93,7 @@ func TestMailInstallStoppedUnitShowsFailed(t *testing.T) {
 }
 
 func TestMailStateIsOutsideTheAPIUsersDirectory(t *testing.T) {
-	if d := DefaultPaths().MailStateDir; d != "/var/lib/hostrix-mail-setup" {
+	if d := DefaultPaths().MailStateDir; d != "/var/lib/ronbd-mail-setup" {
 		t.Errorf("state dir: %q", d)
 	}
 }
@@ -116,7 +116,7 @@ func TestMailInstallRefusesSoftwareAlreadyInUse(t *testing.T) {
 	w := mailSetupEnv(t)
 	p := filepath.Join(w.Paths.Root, "etc/redis/redis.conf")
 	_ = os.MkdirAll(filepath.Dir(p), 0o755)
-	_ = os.WriteFile(p, []byte("port 6379\n# Managed by Hostrix: no TCP port\nport 0\n"), 0o644)
+	_ = os.WriteFile(p, []byte("port 6379\n# Managed by RonBD: no TCP port\nport 0\n"), 0o644)
 	if err := installMail(w, t, "mail.example.com"); err != nil {
 		t.Errorf("our own redis refused: %v", err)
 	}

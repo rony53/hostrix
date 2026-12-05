@@ -19,4 +19,4 @@ An administrator gets and renews a Let's Encrypt certificate for the server itse
   server is no longer covered.
 
 ## Consequences
-`hostrixctl` must then use the host name (`HOSTRIX_URL`), not 127.0.0.1 with `--ca-file`.
+`ronbdctl` must then use the host name (`RONBD_URL`), not 127.0.0.1 with `--ca-file`.

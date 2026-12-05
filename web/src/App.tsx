@@ -116,9 +116,9 @@ export default function App() {
     <div className={shell}>
       <header className="bg-sky-700 text-white dark:bg-sky-950">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-2 px-4 py-3">
-          <button className="flex items-center gap-2" onClick={() => go("dashboard")} aria-label="Hostrix dashboard">
-            <svg viewBox="0 0 24 24" className="h-8 w-8" aria-hidden="true" fill="currentColor"><path d="M12 2l9 5v10l-9 5-9-5V7zM8 8v8h2.500v-3h3v3H16V8h-2.500v2.800h-3V8z" fillRule="evenodd" /></svg>
-            <span className="text-left leading-tight"><span className="block text-lg font-bold">Hostrix</span><span className="block text-[10px] uppercase tracking-widest opacity-80">web control panel</span></span>
+          <button className="flex items-center gap-2" onClick={() => go("dashboard")} aria-label="RonBD dashboard">
+            <svg viewBox="0 0 24 24" className="h-8 w-8" aria-hidden="true" fill="currentColor"><path d="M12 2l9 5v10l-9 5-9-5V7zM8.500 7.800v8.400h2.400v-2.900h1.200l1.800 2.900h2.800l-2.100-3.200c1.200-.4 1.900-1.4 1.900-2.500 0-1.7-1.3-2.7-3.300-2.7zM10.900 9.700h2c.8 0 1.200.4 1.200 1s-.4 1-1.200 1h-2z" fillRule="evenodd" /></svg>
+            <span className="text-left leading-tight"><span className="block text-lg font-bold">RonBD</span><span className="block text-[10px] uppercase tracking-widest opacity-80">web control panel</span></span>
           </button>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <div className="relative" onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}>

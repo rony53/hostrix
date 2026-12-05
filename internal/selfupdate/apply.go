@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/execx"
 )
 
 // Apply swaps verified, already unpacked binaries into place and restarts the panel. It runs in
@@ -17,7 +17,7 @@ import (
 // sandbox). If the new version does not come up, binaries and the panel database are restored.
 type Apply struct {
 	Run        execx.Runner
-	BinDir     string // /usr/local/hostrix/bin
+	BinDir     string // /usr/local/ronbd/bin
 	Staged     string // directory holding the new binaries
 	BackupDir  string
 	StatusPath string
@@ -43,14 +43,14 @@ func (a *Apply) systemctl(ctx context.Context, op, unit string) error {
 }
 
 func (a *Apply) stop(ctx context.Context) error {
-	return errors.Join(a.systemctl(ctx, "stop", "hostrix-api.service"), a.systemctl(ctx, "stop", "hostrix-agent.service"))
+	return errors.Join(a.systemctl(ctx, "stop", "ronbd-api.service"), a.systemctl(ctx, "stop", "ronbd-agent.service"))
 }
 
 func (a *Apply) start(ctx context.Context) error {
-	if err := a.systemctl(ctx, "start", "hostrix-agent.service"); err != nil {
+	if err := a.systemctl(ctx, "start", "ronbd-agent.service"); err != nil {
 		return err
 	}
-	return a.systemctl(ctx, "start", "hostrix-api.service")
+	return a.systemctl(ctx, "start", "ronbd-api.service")
 }
 
 // copyFile writes src to a temporary file next to dst and renames it over dst, so a running

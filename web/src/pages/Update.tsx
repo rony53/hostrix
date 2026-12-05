@@ -43,7 +43,7 @@ export default function Update() {
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Update Hostrix</h2>
+          <h2 className="text-lg font-semibold">Update RonBD</h2>
           <button className="btn-ghost" onClick={check} disabled={checking || target !== ""}>{checking ? "Checking…" : "Check again"}</button>
         </div>
         {!info ? <p className="text-sm text-slate-500">{checking ? "Looking for a newer release on GitHub…" : "No information yet."}</p> : (

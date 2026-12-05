@@ -6,17 +6,17 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/execx"
 )
 
 // While the panel sets up mail, a systemd condition that can never hold keeps these units from
 // starting, also after a reboot. Unlike policy-rc.d it leaves every other service alone.
 var mailHeldUnits = []string{"postfix.service", "postfix@.service", "dovecot.service", "rspamd.service", "redis-server.service"}
 
-const holdFile = "# Managed by Hostrix: removed once e-mail is configured.\n[Unit]\nConditionPathExists=/nonexistent/hostrix-mail-not-configured\n"
+const holdFile = "# Managed by RonBD: removed once e-mail is configured.\n[Unit]\nConditionPathExists=/nonexistent/ronbd-mail-not-configured\n"
 
 func (in *installer) holdPath(unit string) string {
-	return in.path(filepath.Join("/etc/systemd/system", unit+".d", "hostrix-setup.conf"))
+	return in.path(filepath.Join("/etc/systemd/system", unit+".d", "ronbd-setup.conf"))
 }
 
 func (in *installer) daemonReload(ctx context.Context) error {

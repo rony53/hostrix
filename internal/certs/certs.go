@@ -31,7 +31,7 @@ func SelfSigned(names []string, ips []net.IP, valid time.Duration) (certPEM, key
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber: serial,
-		Subject:      pkix.Name{CommonName: names[0], Organization: []string{"Hostrix self-signed"}},
+		Subject:      pkix.Name{CommonName: names[0], Organization: []string{"RonBD self-signed"}},
 		NotBefore:    time.Now().Add(-time.Hour),
 		NotAfter:     time.Now().Add(valid),
 		KeyUsage:     x509.KeyUsageDigitalSignature,

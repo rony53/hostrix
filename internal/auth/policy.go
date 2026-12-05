@@ -1,6 +1,6 @@
 package auth
 
-import "github.com/hostrix/hostrix/internal/store"
+import "github.com/ronbd/ronbd/internal/store"
 
 // Permissions checked by handlers. Every handler authorises through Can; no ad-hoc role checks.
 type Action string

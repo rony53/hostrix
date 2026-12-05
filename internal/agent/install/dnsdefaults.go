@@ -6,8 +6,8 @@ import (
 	"net"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/dnsspec"
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/internal/dnsspec"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 // dnsDefaults derives working DNS hosting settings from the server's hostname and addresses, so

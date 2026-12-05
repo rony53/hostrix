@@ -22,7 +22,7 @@
 
 ### Task 1: Agent
 `internal/proto/servercert.go`: `ActServerCertInfo="server.cert.info"` -> `ServerCertInfo{MailHost "mail_host"}`; `ActServerCertInstall="server.cert.install"` with `ServerCertArgs{CertPEM,KeyPEM}`.
-`internal/agent/actions/servercert.go` (+ test); `Paths.PanelCert, PanelKey, FTPCert, MailTLSDir`, set from config in `cmd/hostrix-agent`.
+`internal/agent/actions/servercert.go` (+ test); `Paths.PanelCert, PanelKey, FTPCert, MailTLSDir`, set from config in `cmd/ronbd-agent`.
 
 ### Task 2: API
 `internal/api/servercert.go` (+ test): `GET/POST /api/v1/server/certificate`, `renewServerCert` called from `RenewDue`;

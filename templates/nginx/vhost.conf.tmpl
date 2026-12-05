@@ -1,6 +1,6 @@
-# Managed by Hostrix. Do not edit: changes are overwritten.
-# hostrix-owner: {{.UID}}
-# hostrix-domain: {{.Name}}
+# Managed by RonBD. Do not edit: changes are overwritten.
+# ronbd-owner: {{.UID}}
+# ronbd-domain: {{.Name}}
 {{- define "listen" }}
     listen {{.Port}}{{if eq .Port 443}} ssl http2{{end}};
     listen [::]:{{.Port}}{{if eq .Port 443}} ssl http2{{end}};

@@ -12,18 +12,18 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/agent/web"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
-	"github.com/hostrix/hostrix/internal/webspec"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/agent/web"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
+	"github.com/ronbd/ronbd/internal/webspec"
 )
 
 func (e *Env) webEnv() web.Env {
@@ -54,8 +54,8 @@ func (e *Env) requireOwner(ctx context.Context, o proto.Owner) error {
 	return err
 }
 
-var reOwnerHeader = regexp.MustCompile(`(?m)^# hostrix-owner: ([0-9]+)$`)
-var reDomainHeader = regexp.MustCompile(`(?m)^# hostrix-domain: (\S+)$`)
+var reOwnerHeader = regexp.MustCompile(`(?m)^# ronbd-owner: ([0-9]+)$`)
+var reDomainHeader = regexp.MustCompile(`(?m)^# ronbd-domain: (\S+)$`)
 
 // vhostOwner returns the uid recorded in an existing vhost (ok=false if the file does not exist).
 func vhostOwner(path string) (int64, bool, error) {
@@ -68,7 +68,7 @@ func vhostOwner(path string) (int64, bool, error) {
 	}
 	m := reOwnerHeader.FindSubmatch(b)
 	if m == nil {
-		return 0, true, fmt.Errorf("%s is not a Hostrix-managed file", path)
+		return 0, true, fmt.Errorf("%s is not a RonBD-managed file", path)
 	}
 	uid, _ := strconv.ParseInt(string(m[1]), 10, 64)
 	return uid, true, nil
@@ -77,7 +77,7 @@ func vhostOwner(path string) (int64, bool, error) {
 func (e *Env) vhostPath(name string) string { return filepath.Join(e.Paths.VhostDir, name+".conf") }
 
 func (e *Env) poolPath(version string, uid int64) string {
-	return filepath.Join(e.Paths.Root, e.Plat.PHPPoolDir(version), fmt.Sprintf("hostrix-u%d.conf", uid))
+	return filepath.Join(e.Paths.Root, e.Plat.PHPPoolDir(version), fmt.Sprintf("ronbd-u%d.conf", uid))
 }
 
 // webGroupID resolves the web server's gid (needed for htpasswd files readable by nginx workers).
@@ -464,8 +464,8 @@ func (e *Env) removeAccountWeb(ctx context.Context, uid int64) []string {
 			if b, err := os.ReadFile(f); err == nil {
 				if m := reDomainHeader.FindSubmatch(b); m != nil {
 					name := string(m[1])
-					_ = os.RemoveAll(filepath.Join(e.Paths.HtpasswdDir, name)) //nolint:gosec // G703: the name comes from a header Hostrix wrote into its own vhost file
-					_ = os.RemoveAll(filepath.Join(e.Paths.CertDir, name)) //nolint:gosec // G703: the name comes from a header Hostrix wrote into its own vhost file
+					_ = os.RemoveAll(filepath.Join(e.Paths.HtpasswdDir, name)) //nolint:gosec // G703: the name comes from a header RonBD wrote into its own vhost file
+					_ = os.RemoveAll(filepath.Join(e.Paths.CertDir, name))     //nolint:gosec // G703: the name comes from a header RonBD wrote into its own vhost file
 				}
 			}
 			if err := os.Remove(f); err == nil {

@@ -9,18 +9,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/actions"
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/mailspec"
+	"github.com/ronbd/ronbd/internal/agent/actions"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/mailspec"
 )
 
 // ---- forwarders, mailing lists, automatic replies and spam filters ----
 
 const (
 	replyUser    = actions.ReplyUser
-	aliasMap     = "/etc/postfix/hostrix-aliases.cf"
-	closedMap    = "/etc/postfix/hostrix-restricted.cf"
-	sieveConf    = "/etc/dovecot/hostrix-sieve.conf"
+	aliasMap     = "/etc/postfix/ronbd-aliases.cf"
+	closedMap    = "/etc/postfix/ronbd-restricted.cf"
+	sieveConf    = "/etc/dovecot/ronbd-sieve.conf"
 	sieveInclude = "!include_try " + sieveConf
 	spamHeader   = "/etc/rspamd/local.d/milter_headers.conf"
 	postfixCf    = "/etc/postfix/main.cf"
@@ -34,23 +34,23 @@ const aliasQuery = "SELECT destination FROM aliases WHERE address='%s' AND desti
 
 // replyService is the master.cf entry that hands copies of messages to the reply program. It runs as
 // a user of its own, the only one besides root that may send without signing in.
-const replyService = "hostrix-reply unix - n n - 2 pipe user=" + replyUser +
-	" argv=" + binDest + "/hostrix-agent autoreply ${sender} ${user}"
+const replyService = "ronbd-reply unix - n n - 2 pipe user=" + replyUser +
+	" argv=" + binDest + "/ronbd-agent autoreply ${sender} ${user}"
 
 // postfixFeatures are the main.cf settings the features need.
 func postfixFeatures() []string {
 	return []string{
 		"virtual_alias_maps = proxy:sqlite:" + aliasMap,
 		"authorized_submit_users = root, " + replyUser,
-		"transport_maps = inline:{ " + mailspec.ReplyDomain + "=hostrix-reply: }",
+		"transport_maps = inline:{ " + mailspec.ReplyDomain + "=ronbd-reply: }",
 		"smtpd_recipient_restrictions = check_recipient_access inline:{ " + mailspec.ReplyDomain + "=reject }, " +
 			"check_recipient_access proxy:sqlite:" + closedMap,
-		"hostrix-reply_destination_recipient_limit = 1",
+		"ronbd-reply_destination_recipient_limit = 1",
 	}
 }
 
 func dovecotSieve(dir string) string {
-	return `# Managed by Hostrix: spam filters of the mail domains
+	return `# Managed by RonBD: spam filters of the mail domains
 protocol lmtp {
   mail_plugins = quota sieve
 }
@@ -95,7 +95,7 @@ func (in *installer) mailFeatureFiles(ctx context.Context) error {
 		aliasMap:  postfixMap(paths.MailDB, aliasQuery),
 		closedMap: postfixMap(paths.MailDB, "SELECT 'permit_sasl_authenticated, reject' FROM restricted WHERE address='%s'"),
 		sieveConf: dovecotSieve(paths.SieveDir),
-		spamHeader: `# Managed by Hostrix: the spam filters of the mail domains read this header
+		spamHeader: `# Managed by RonBD: the spam filters of the mail domains read this header
 use = ["remove-headers", "x-spam-level"];
 skip_local = false;
 # a header the sender wrote must go, also when the filter adds none of its own (low scores)
@@ -117,7 +117,7 @@ routines {
 
 // replyServiceSetup adds the reply program to Postfix.
 func (in *installer) replyServiceSetup(ctx context.Context) error {
-	return in.run(ctx, "postconf", "-M", "hostrix-reply/unix="+replyService)
+	return in.run(ctx, "postconf", "-M", "ronbd-reply/unix="+replyService)
 }
 
 // markMailFeatures tells the agent that the mail server can do these.
@@ -125,7 +125,7 @@ func (in *installer) markMailFeatures() error {
 	return in.write(actions.DefaultPaths().MailFeatures, actions.MailFeaturesVersion+"\n", 0o644, 0, 0)
 }
 
-// UpgradeMail adds the features to a mail server Hostrix installed earlier. Mail keeps running; if a
+// UpgradeMail adds the features to a mail server RonBD installed earlier. Mail keeps running; if a
 // step fails, the settings are put back as they were.
 func UpgradeMail(ctx context.Context, o MailOptions) error {
 	return upgradeMail(ctx, o, nil, nil)
@@ -140,8 +140,8 @@ func upgradeMail(ctx context.Context, o MailOptions, lookup func(string) ([2]int
 	}
 	in := &installer{Options: Options{Run: o.Run, Root: o.Root, Out: o.Out}, plat: o.Plat, livePanel: true, lookup: lookup, chown: chown}
 	main, err := os.ReadFile(in.path(postfixCf))
-	if err != nil || !strings.HasPrefix(string(main), "# Managed by Hostrix") {
-		return fmt.Errorf("there is no mail server set up by Hostrix to update")
+	if err != nil || !strings.HasPrefix(string(main), "# Managed by RonBD") {
+		return fmt.Errorf("there is no mail server set up by RonBD to update")
 	}
 	for _, apt := range [][]string{
 		{"-o", "DPkg::Lock::Timeout=600", "update"},

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/actions"
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/certs"
+	"github.com/ronbd/ronbd/internal/agent/actions"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/certs"
 )
 
 // ---- E-mail: Postfix + Dovecot + Rspamd (opt-in with --mail) ----
@@ -18,8 +18,8 @@ import (
 const (
 	mailGroup  = "postfix" // group that may read the projection database
 	rspamdUser = "_rspamd"
-	mailTLSDir = "/etc/hostrix/mail"
-	redisMark  = "# Managed by Hostrix: no TCP port, tenants share this machine"
+	mailTLSDir = "/etc/ronbd/mail"
+	redisMark  = "# Managed by RonBD: no TCP port, tenants share this machine"
 )
 
 var mailPackages = []string{"postfix", "postfix-sqlite", "dovecot-imapd", "dovecot-pop3d", "dovecot-lmtpd", "dovecot-sqlite", "dovecot-sieve", "rspamd", "redis-server"}
@@ -69,7 +69,7 @@ func (in *installer) mailInstall(ctx context.Context) error {
 }
 
 func postfixMain(host string) string {
-	return fmt.Sprintf(`# Managed by Hostrix
+	return fmt.Sprintf(`# Managed by RonBD
 compatibility_level = 3.6
 myhostname = %s
 myorigin = $myhostname
@@ -82,9 +82,9 @@ alias_database = hash:/etc/aliases
 mailbox_size_limit = 0
 message_size_limit = 26214400
 
-virtual_mailbox_domains = proxy:sqlite:/etc/postfix/hostrix-domains.cf
-virtual_mailbox_maps = proxy:sqlite:/etc/postfix/hostrix-mailboxes.cf
-smtpd_sender_login_maps = proxy:sqlite:/etc/postfix/hostrix-senders.cf
+virtual_mailbox_domains = proxy:sqlite:/etc/postfix/ronbd-domains.cf
+virtual_mailbox_maps = proxy:sqlite:/etc/postfix/ronbd-mailboxes.cf
+smtpd_sender_login_maps = proxy:sqlite:/etc/postfix/ronbd-senders.cf
 virtual_transport = lmtp:unix:private/dovecot-lmtp
 
 # Sending needs a signed-in mailbox. Local programs of hosting accounts may not send directly.
@@ -130,11 +130,11 @@ func postfixSubmission() []string {
 }
 
 func postfixMap(db, query string) string {
-	return fmt.Sprintf("# Managed by Hostrix\ndbpath = %s\nquery = %s\n", db, query)
+	return fmt.Sprintf("# Managed by RonBD\ndbpath = %s\nquery = %s\n", db, query)
 }
 
 func dovecotConf(host string) string {
-	return fmt.Sprintf(`# Managed by Hostrix
+	return fmt.Sprintf(`# Managed by RonBD
 protocols = imap pop3 lmtp
 ssl = required
 ssl_cert = <%[2]s/tls.crt
@@ -169,11 +169,11 @@ namespace inbox {
 
 passdb {
   driver = sql
-  args = /etc/dovecot/hostrix-sql.conf.ext
+  args = /etc/dovecot/ronbd-sql.conf.ext
 }
 userdb {
   driver = sql
-  args = /etc/dovecot/hostrix-sql.conf.ext
+  args = /etc/dovecot/ronbd-sql.conf.ext
 }
 
 service auth {
@@ -208,14 +208,14 @@ plugin {
 }
 
 # webmail adds its own settings here
-!include_try /etc/dovecot/hostrix-webmail.conf
+!include_try /etc/dovecot/ronbd-webmail.conf
 
 %[4]s
 `, host, mailTLSDir, mailGroup, sieveInclude)
 }
 
 func dovecotSQL(db string) string {
-	return fmt.Sprintf(`# Managed by Hostrix
+	return fmt.Sprintf(`# Managed by RonBD
 driver = sqlite
 connect = %s
 password_query = SELECT address AS user, password FROM mailboxes WHERE address = '%%u' AND login = 1
@@ -228,17 +228,17 @@ iterate_query = SELECT address AS user FROM mailboxes
 func rspamdFiles() map[string]string {
 	dkim := filepath.ToSlash(actions.DefaultPaths().DKIMDir)
 	return map[string]string{
-		"dkim_signing.conf": `# Managed by Hostrix: sign only what a signed-in mailbox sends
+		"dkim_signing.conf": `# Managed by RonBD: sign only what a signed-in mailbox sends
 path = "` + dkim + `/$domain.$selector.key";
-selector = "hostrix";
+selector = "ronbd";
 sign_authenticated = true;
 sign_local = false;
 use_domain = "header";
 allow_hdrfrom_mismatch = false;
 allow_username_mismatch = false;
 `,
-		"redis.conf": "# Managed by Hostrix\nservers = \"/run/redis/redis-server.sock\";\n",
-		"ratelimit.conf": `# Managed by Hostrix: a stolen mailbox password must not turn the server into a spam source
+		"redis.conf": "# Managed by RonBD\nservers = \"/run/redis/redis-server.sock\";\n",
+		"ratelimit.conf": `# Managed by RonBD: a stolen mailbox password must not turn the server into a spam source
 rates {
   user {
     selector = "user.lower";
@@ -249,7 +249,7 @@ rates {
   }
 }
 `,
-		"worker-proxy.inc": `# Managed by Hostrix
+		"worker-proxy.inc": `# Managed by RonBD
 bind_socket = "/var/spool/postfix/rspamd/proxy.sock mode=0660 owner=` + rspamdUser + ` group=postfix";
 # the proxy scans messages itself: the separate scanning worker is switched off
 upstream "local" {
@@ -257,8 +257,8 @@ upstream "local" {
   self_scan = yes;
 }
 `,
-		"worker-normal.inc":     "# Managed by Hostrix\nenabled = false;\n",
-		"worker-controller.inc": "# Managed by Hostrix\nenabled = false;\n",
+		"worker-normal.inc":     "# Managed by RonBD\nenabled = false;\n",
+		"worker-controller.inc": "# Managed by RonBD\nenabled = false;\n",
 	}
 }
 
@@ -326,12 +326,12 @@ func (in *installer) mailConfigure(ctx context.Context) error {
 	}
 
 	files := map[string]string{
-		"/etc/postfix/main.cf":              postfixMain(in.host),
-		"/etc/postfix/hostrix-domains.cf":   postfixMap(paths.MailDB, "SELECT 1 FROM domains WHERE name='%s'"),
-		"/etc/postfix/hostrix-mailboxes.cf": postfixMap(paths.MailDB, "SELECT 1 FROM mailboxes WHERE address='%s'"),
-		"/etc/postfix/hostrix-senders.cf":   postfixMap(paths.MailDB, "SELECT address FROM mailboxes WHERE address='%s' AND login=1"),
-		"/etc/dovecot/dovecot.conf":         dovecotConf(in.host),
-		"/etc/dovecot/hostrix-sql.conf.ext": dovecotSQL(paths.MailDB),
+		"/etc/postfix/main.cf":            postfixMain(in.host),
+		"/etc/postfix/ronbd-domains.cf":   postfixMap(paths.MailDB, "SELECT 1 FROM domains WHERE name='%s'"),
+		"/etc/postfix/ronbd-mailboxes.cf": postfixMap(paths.MailDB, "SELECT 1 FROM mailboxes WHERE address='%s'"),
+		"/etc/postfix/ronbd-senders.cf":   postfixMap(paths.MailDB, "SELECT address FROM mailboxes WHERE address='%s' AND login=1"),
+		"/etc/dovecot/dovecot.conf":       dovecotConf(in.host),
+		"/etc/dovecot/ronbd-sql.conf.ext": dovecotSQL(paths.MailDB),
 	}
 	for name, body := range rspamdFiles() {
 		files["/etc/rspamd/local.d/"+name] = body

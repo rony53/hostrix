@@ -7,13 +7,13 @@ import (
 	"os"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/guardfiles"
-	"github.com/hostrix/hostrix/internal/agent/platform"
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/fwspec"
-	"github.com/hostrix/hostrix/internal/mailspec"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/guardfiles"
+	"github.com/ronbd/ronbd/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/fwspec"
+	"github.com/ronbd/ronbd/internal/mailspec"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // GuardOptions describes one guard to add to a running panel.
@@ -27,15 +27,15 @@ type GuardOptions struct {
 }
 
 // crowdsecAcquis has CrowdSec read the logs of the hosted websites.
-const crowdsecAcquis = `# Managed by Hostrix
+const crowdsecAcquis = `# Managed by RonBD
 filenames:
-  - /var/log/hostrix-web/*.log
+  - /var/log/ronbd-web/*.log
 labels:
   type: nginx
 `
 
-const wafLogrotate = `# Managed by Hostrix
-/var/log/hostrix-waf/audit.log {
+const wafLogrotate = `# Managed by RonBD
+/var/log/ronbd-waf/audit.log {
     daily
     rotate 7
     maxsize 50M
@@ -77,7 +77,7 @@ func InstallGuard(ctx context.Context, o GuardOptions) error {
 		if err := os.MkdirAll(in.path("/etc/crowdsec/acquis.d"), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(in.path("/etc/crowdsec/acquis.d/hostrix.yaml"), []byte(crowdsecAcquis), 0o644); err != nil {
+		if err := os.WriteFile(in.path("/etc/crowdsec/acquis.d/ronbd.yaml"), []byte(crowdsecAcquis), 0o644); err != nil {
 			return err
 		}
 		if err := in.guardRun(ctx, []string{"systemctl", "enable", "crowdsec.service"}, []string{"systemctl", "restart", "crowdsec.service"}); err != nil {
@@ -95,7 +95,7 @@ func InstallGuard(ctx context.Context, o GuardOptions) error {
 		if err := os.MkdirAll(in.path("/etc/logrotate.d"), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(in.path("/etc/logrotate.d/hostrix-waf"), []byte(wafLogrotate), 0o644); err != nil {
+		if err := os.WriteFile(in.path("/etc/logrotate.d/ronbd-waf"), []byte(wafLogrotate), 0o644); err != nil {
 			return err
 		}
 		tx := &txn.Tx{}

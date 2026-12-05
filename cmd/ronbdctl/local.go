@@ -11,17 +11,17 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hostrix/hostrix/db"
-	"github.com/hostrix/hostrix/internal/agentclient"
-	"github.com/hostrix/hostrix/internal/audit"
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/config"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/db"
+	"github.com/ronbd/ronbd/internal/agentclient"
+	"github.com/ronbd/ronbd/internal/audit"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/config"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
-const cfgPath = "/etc/hostrix/hostrix.toml"
+const cfgPath = "/etc/ronbd/ronbd.toml"
 
 func runLocal(args []string) error {
 	if len(args) == 0 {
@@ -108,7 +108,7 @@ func doctor(cfg config.Config) error {
 		}
 		fmt.Printf("  ok    %s\n", name)
 	}
-	fmt.Println("Hostrix doctor")
+	fmt.Println("RonBD doctor")
 	check("config readable", nil)
 	for _, f := range []struct {
 		path string

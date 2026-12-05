@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func usageOf(t *testing.T, r resp) (disk, bw map[string]any) {

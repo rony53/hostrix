@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Hostrix: websites, Node.js apps and e-mail on your own Linux server" width="100%">
+  <img src="docs/images/banner.png" alt="RonBD: websites, Node.js apps and e-mail on your own Linux server" width="100%">
 </p>
 
-<h1 align="center">Hostrix</h1>
+<h1 align="center">RonBD</h1>
 
 <p align="center"><b>A free, open-source web hosting control panel for Linux, in the class of cPanel/WHM and DirectAdmin.<br>
 PHP sites, Node.js apps, Git deploy, databases, DNS, SSL, e-mail, FTP/SSH, backups and customer logins.</b></p>
@@ -25,8 +25,8 @@ and hand a customer their own login, all from one web page.</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
-  <a href="https://github.com/rony53/hostrix/releases/latest"><img src="https://img.shields.io/github/v/release/rony53/hostrix" alt="Latest release"></a>
-  <a href="https://github.com/rony53/hostrix/actions/workflows/ci.yml"><img src="https://github.com/rony53/hostrix/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/rony53/ronbd/releases/latest"><img src="https://img.shields.io/github/v/release/rony53/ronbd" alt="Latest release"></a>
+  <a href="https://github.com/rony53/ronbd/actions/workflows/ci.yml"><img src="https://github.com/rony53/ronbd/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <img src="https://img.shields.io/badge/Ubuntu-24.04-E95420" alt="Ubuntu 24.04">
 </p>
 
@@ -42,7 +42,7 @@ Go API + root agent + React UI, SQLite panel database.
 |---|---|
 | 👥 **Accounts** | administrators, resellers and customers, hosting packages with limits, two-factor login |
 | 🌐 **Websites** | primary, addon, subdomain and alias domains, Nginx, per-account PHP-FPM, redirects, error pages, hotlink and password protection |
-| 🔒 **SSL** | self-signed, custom, Let's Encrypt with auto-renewal, wildcard certificates (with Hostrix DNS) |
+| 🔒 **SSL** | self-signed, custom, Let's Encrypt with auto-renewal, wildcard certificates (with RonBD DNS) |
 | 📁 **Files** | web file manager with editor, archives and trash |
 | 🗄️ **Databases** | MariaDB databases and users, import/export, phpMyAdmin single sign-on (see Known issues) |
 | 🧭 **DNS** | PowerDNS zones and records, DNSSEC, secondary servers |
@@ -134,7 +134,7 @@ Taken from a throw-away demo panel with made-up data. Click a picture to see it 
 
 ## Requirements
 
-- Ubuntu 24.04, x86_64, **fresh install** (Hostrix reconfigures Nginx, PHP, MariaDB, DNS, FTP and SSH)
+- Ubuntu 24.04, x86_64, **fresh install** (RonBD reconfigures Nginx, PHP, MariaDB, DNS, FTP and SSH)
 - Root access, 2 GB RAM recommended (1 GB minimum, with swap for building)
 - Take a snapshot first: there is no uninstaller yet
 
@@ -142,16 +142,19 @@ Debian 13 and AlmaLinux/Rocky 9 are design targets but untested.
 
 ## Install
 
+> **RonBD was called Hostrix.** These steps are for a fresh server. Do not run them on a server that already runs
+> Hostrix: see [Servers running Hostrix](#servers-running-hostrix).
+
 Run on the server as root (`sudo -i`):
 
 ```bash
 apt update && apt install -y git make
 snap install go --classic
 snap install node --classic --channel=22
-git clone https://github.com/rony53/hostrix.git /root/hostrix
-cd /root/hostrix
+git clone https://github.com/rony53/ronbd.git /root/ronbd
+cd /root/ronbd
 make web build
-./dist/hostrix-agent install --bin-dir ./dist
+./dist/ronbd-agent install --bin-dir ./dist
 ```
 
 <details>
@@ -165,7 +168,7 @@ apt update && apt install -y golang-go
 go env -w GOTOOLCHAIN=auto
 ```
 
-Ubuntu's Go is older than Hostrix needs; the second line lets it download the required version on the first build.
+Ubuntu's Go is older than RonBD needs; the second line lets it download the required version on the first build.
 
 **Node.js applications** need `/usr/bin/node` and `/usr/bin/npm`, which the snap package does not provide. To install
 Node.js 22 from NodeSource:
@@ -210,7 +213,7 @@ The same page has **Get Let's Encrypt certificate**. It covers the server host n
 - point that name (and the mail name) to this server in public DNS,
 - keep port 80 open.
 
-If Let's Encrypt refuses any name, nothing changes and the reason is shown. After the first certificate the panel renews it by itself. Then open the panel as `https://server.example.com:2087`. For `hostrixctl` with an API token, set `HOSTRIX_URL` to that address and drop `--ca-file`.
+If Let's Encrypt refuses any name, nothing changes and the reason is shown. After the first certificate the panel renews it by itself. Then open the panel as `https://server.example.com:2087`. For `ronbdctl` with an API token, set `RONBD_URL` to that address and drop `--ca-file`.
 
 An address typed without `https://`, such as `server.example.com:2083`, is sent to HTTPS by the panel ports (2083, 2087). phpMyAdmin (2096) and webmail (2095) do the same once the [upgrade command](#upgrade-to-the-latest-version) has rewritten their web server settings.
 
@@ -231,21 +234,21 @@ There is no `curl | bash` installer yet.
 E-mail is optional and supported on Ubuntu 24.04 only. On an installed panel an administrator can press **Install mail server** on the E-mail page. Or add `--mail` to the install or upgrade command:
 
 ```bash
-./dist/hostrix-agent install --bin-dir ./dist --force --mail
+./dist/ronbd-agent install --bin-dir ./dist --force --mail
 ```
 
-(On a new server leave out `--force`. On an installed server, update the code first with the [upgrade command](#upgrade-to-the-latest-version): `--force` with a `hostrix-agent` from version 1.1.38 or earlier [replaces the secret keys](docs/recover-keys.md).) Then, in the panel, open **E-mail Accounts**, turn e-mail on for a domain and create mailboxes.
+(On a new server leave out `--force`. On an installed server, update the code first with the [upgrade command](#upgrade-to-the-latest-version): `--force` with a `ronbd-agent` from version 1.1.38 or earlier [replaces the secret keys](docs/recover-keys.md).) Then, in the panel, open **E-mail Accounts**, turn e-mail on for a domain and create mailboxes.
 
 Before you rely on it:
 
 - Your provider must allow **port 25**, both incoming and outgoing. Many VPS providers block it until you ask.
 - Set **reverse DNS (PTR)** for the server's IP to the server's hostname, at your provider.
 - Use a server with at least 2 GB RAM.
-- The mail ports must be open. The [Hostrix firewall](#server-protection) opens them unless you close **E-mail**; with ufw: `ufw allow 25,465,587,993,995,143,110/tcp`
-- The mail certificate is self-signed (`/etc/hostrix/mail/`), so mail programs warn once.
+- The mail ports must be open. The [RonBD firewall](#server-protection) opens them unless you close **E-mail**; with ufw: `ufw allow 25,465,587,993,995,143,110/tcp`
+- The mail certificate is self-signed (`/etc/ronbd/mail/`), so mail programs warn once.
 - Websites send mail by signing in to a mailbox over SMTP (port 587). PHP `mail()` and local `sendmail` are refused for hosting accounts.
 - Each mailbox may send 200 messages per hour. The per-package sending limit is not applied yet.
-- Hostrix backups do not include mailboxes yet.
+- RonBD backups do not include mailboxes yet.
 - An upgrade without `--mail` leaves an existing mail setup as it is. A mail server set up by an earlier version needs one [update](#forwarders-replies-spam-and-lists) for the features below.
 - Versions before webmail was added set up Rspamd so that all mail was refused with "try again later". Installing webmail, or running the upgrade command with `--mail`, corrects it.
 
@@ -274,9 +277,9 @@ Roundcube (Ubuntu's package) comes with the mail server: with `--mail`, or after
 
 - Address: `https://SERVER_IP:2095`. The port must be open (with ufw: `ufw allow 2095/tcp`). It uses the panel's self-signed certificate.
 - Mailbox users sign in with the full address and the mailbox password.
-- The account that owns a mailbox can also press **Open webmail** beside it. Hostrix then makes a temporary password for that one mailbox, accepted only from the server itself, for at most 8 hours. Administrators and resellers cannot open a customer's mail this way.
+- The account that owns a mailbox can also press **Open webmail** beside it. RonBD then makes a temporary password for that one mailbox, accepted only from the server itself, for at most 8 hours. Administrators and resellers cannot open a customer's mail this way.
 - Roundcube comes from Ubuntu's `universe` repository. It is updated with the server's other packages when Ubuntu publishes a fix, but Ubuntu does not promise security fixes for `universe` packages without Ubuntu Pro.
-- A Roundcube that you set up yourself on this server is left alone; Hostrix then does not add its webmail.
+- A Roundcube that you set up yourself on this server is left alone; RonBD then does not add its webmail.
 - Not included yet: filter rules inside webmail, changing the password inside webmail, removing webmail.
 
 ## Sign in
@@ -305,7 +308,7 @@ Administrators open **Server Manager → Server Protection**. New installs have 
 **The firewall cannot be switched on by mistake for good.** New rules run for 90 seconds and are undone unless you press **Keep these rules**. SSH (the ports `sshd` really uses) and the administrator panel stay open to everyone you have not blocked. Only kept rules are loaded after a reboot. The page refuses to switch the firewall on while ufw is active (`ufw disable` first). If you are ever locked out, use your provider's console:
 
 ```bash
-systemctl disable --now hostrix-firewall; nft delete table inet hostrix
+systemctl disable --now ronbd-firewall; nft delete table inet ronbd
 ```
 
 **Before you install a guard:**
@@ -335,7 +338,20 @@ ufw allow 22/tcp && ufw allow 80,443,2083,2087,2095,2096,21/tcp && ufw allow 300
 
 ## Upgrade to the latest version
 
-Anyone with root access to the server can upgrade it from GitHub.
+### Servers running Hostrix
+
+**A Hostrix server cannot be upgraded to RonBD.** The programs, services, system user, folders (`/etc/ronbd`,
+`/var/lib/ronbd`, `/usr/local/ronbd`) and API token prefix (`rb_`) all have new names, and there is no migration
+script yet. Installing RonBD over Hostrix would set up a second panel with new keys on the same server.
+
+- Do not run the install or upgrade commands on that server, including an old `git reset --hard origin/main` command
+  in `/root/hostrix`: the repository now contains RonBD.
+- To move to RonBD, install it on a fresh server and create the accounts again, then copy over website files,
+  databases and mail.
+
+### RonBD servers
+
+Anyone with root access to a server that already runs RonBD can upgrade it from GitHub.
 
 **1.** Log in to the server and become root:
 
@@ -346,43 +362,43 @@ sudo -i
 **2.** Run this one command. It takes a few minutes and stops at the first error; if the build fails, the running panel is not touched.
 
 ```bash
-cd /root/hostrix && git fetch origin && git reset --hard origin/main && make web build && systemctl stop hostrix-api hostrix-agent && ./dist/hostrix-agent install --bin-dir ./dist --force
+cd /root/ronbd && git fetch origin && git reset --hard origin/main && make web build && systemctl stop ronbd-api ronbd-agent && ./dist/ronbd-agent install --bin-dir ./dist --force
 ```
 
-If it says `go: not found`, this shell does not have Go on its search path: run `export PATH=$PATH:/snap/bin:/usr/local/go/bin` and try again. If Go is not installed at all, run `apt update && apt install -y golang-go && go env -w GOTOOLCHAIN=auto`. If the installer itself fails, the panel has already been stopped: bring the previous version back with `systemctl start hostrix-agent hostrix-api`.
+If it says `go: not found`, this shell does not have Go on its search path: run `export PATH=$PATH:/snap/bin:/usr/local/go/bin` and try again. If Go is not installed at all, run `apt update && apt install -y golang-go && go env -w GOTOOLCHAIN=auto`. If the installer itself fails, the panel has already been stopped: bring the previous version back with `systemctl start ronbd-agent ronbd-api`.
 
 **3.** Check that everything is running (each line should say `active`):
 
 ```bash
-systemctl is-active hostrix-agent hostrix-api nginx mariadb pdns pure-ftpd ssh
+systemctl is-active ronbd-agent ronbd-api nginx mariadb pdns pure-ftpd ssh
 ```
 
 **4.** Press **Ctrl+F5** in the browser.
 
 | Kept | Replaced or lost |
 |---|---|
-| accounts, passwords, domains, databases, website files, saved DNS settings | local edits in `/root/hostrix` |
-| the secret keys `/etc/hostrix/master.key` and `agent.key`, so two-factor logins, mail signing keys and other encrypted data stay readable | manual changes to the nginx, PHP, MariaDB, PowerDNS, Pure-FTPd, SSH and mail files that Hostrix manages |
-| `/etc/hostrix/hostrix.toml`, including your own changes | the Hostrix service files |
-| the panel and FTP certificates (a self-signed one is renewed when it has under 30 days left or does not cover a new `--hostname`) | internal passwords between Hostrix and PowerDNS or phpMyAdmin (renewed, nothing to do) |
+| accounts, passwords, domains, databases, website files, saved DNS settings | local edits in `/root/ronbd` |
+| the secret keys `/etc/ronbd/master.key` and `agent.key`, so two-factor logins, mail signing keys and other encrypted data stay readable | manual changes to the nginx, PHP, MariaDB, PowerDNS, Pure-FTPd, SSH and mail files that RonBD manages |
+| `/etc/ronbd/ronbd.toml`, including your own changes | the RonBD service files |
+| the panel and FTP certificates (a self-signed one is renewed when it has under 30 days left or does not cover a new `--hostname`) | internal passwords between RonBD and PowerDNS or phpMyAdmin (renewed, nothing to do) |
 
-To get a new self-signed panel certificate, delete `/etc/hostrix/tls/panel.crt` and `panel.key` before running the command.
-
-**Versions up to 1.1.38 replaced the keys, `hostrix.toml` and the certificates on `--force`.** The command above downloads the new code first, so it is safe. Never run `--force` with an older copy of `hostrix-agent`. If you already did, see [Recovering from replaced keys](docs/recover-keys.md).
+To get a new self-signed panel certificate, delete `/etc/ronbd/tls/panel.crt` and `panel.key` before running the command.
 
 **Server protection on an existing server:** it arrives with this command or with a panel update. A panel update does not add packages; if the page says nftables is missing, run `apt-get install nftables`.
 
-If `/root/hostrix` does not exist (the server was installed from copied programs), download it first, then run the command in step 2:
+If `/root/ronbd` does not exist (the server was installed from copied programs), download it first, then run the command in step 2:
 
 ```bash
-apt update && apt install -y git make && snap install go --classic && snap install node --classic --channel=22 && git clone https://github.com/rony53/hostrix.git /root/hostrix
+apt update && apt install -y git make && snap install go --classic && snap install node --classic --channel=22 && git clone https://github.com/rony53/ronbd.git /root/ronbd
 ```
 
 Take a server snapshot before upgrading if the panel hosts anything you care about: an upgrade is not rolled back automatically.
 
 ## Update from the panel
 
-Administrators can open **Update Hostrix** and install a newer **signed release** with one click.
+Administrators can open **Update RonBD** and install a newer **signed release** with one click.
+No release has been published under the RonBD name yet (the older ones are Hostrix builds), so until the first one
+is, use the [upgrade command](#upgrade-to-the-latest-version).
 Creating a release by hand on the website does **not** show an update.
 
 **Automatic releases:** run `powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -InitCI` once, commit and
@@ -402,7 +418,7 @@ Read the security trade-off in [docs/updates.md](docs/updates.md).
    `powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 1.0.1 -Notes "What changed"`
    Without Docker, add `-BuildServer user@host`: the release is built and tested on that Linux server
    over SSH (no root needed; it needs git, make, Go and Node.js) and signed on your PC.
-4. In the panel of each server: **Update Hostrix** → enter your password → **Update**.
+4. In the panel of each server: **Update RonBD** → enter your password → **Update**.
 
 Details, rollback and limits: [docs/updates.md](docs/updates.md).
 
@@ -413,10 +429,10 @@ If you run your own fork, create your own key: whoever holds the signing key can
 ## Troubleshooting
 
 ```bash
-/usr/local/hostrix/bin/hostrixctl local doctor
-systemctl is-active hostrix-agent hostrix-api nginx mariadb pdns pure-ftpd ssh
-journalctl -u hostrix-agent -u hostrix-api -n 50 --no-pager
-/usr/local/hostrix/bin/hostrixctl local reset-admin --disable-2fa   # new admin password
+/usr/local/ronbd/bin/ronbdctl local doctor
+systemctl is-active ronbd-agent ronbd-api nginx mariadb pdns pure-ftpd ssh
+journalctl -u ronbd-agent -u ronbd-api -n 50 --no-pager
+/usr/local/ronbd/bin/ronbdctl local reset-admin --disable-2fa   # new admin password
 ```
 
 | Problem | Fix |
@@ -432,7 +448,7 @@ journalctl -u hostrix-agent -u hostrix-api -n 50 --no-pager
 - **Open phpMyAdmin** is likely blocked by the panel's `form-action` security policy, because phpMyAdmin runs on another port.
 - Domains added while DNS hosting was off have no zone; remove and re-add them.
 - Addon-domain ownership is not verified.
-- Panel updates replace only the three Hostrix programs, not system service configuration.
+- Panel updates replace only the three RonBD programs, not system service configuration.
 
 ## Develop
 
@@ -477,7 +493,7 @@ Ronbd · Bangladesh
 </tr>
 </table>
 
-Found a bug or want a feature? [Open an issue](https://github.com/rony53/hostrix/issues).
+Found a bug or want a feature? [Open an issue](https://github.com/rony53/ronbd/issues).
 
 ## License
 

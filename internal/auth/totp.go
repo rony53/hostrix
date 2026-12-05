@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/crypto"
+	"github.com/ronbd/ronbd/internal/crypto"
 )
 
 const totpPeriod = 30

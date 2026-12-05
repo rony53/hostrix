@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // openRead opens a regular file for reading without blocking on FIFOs/devices.
@@ -63,7 +63,7 @@ func (j *Jail) exists(c string) bool {
 	return err == nil
 }
 
-func tmpUploadName(dest, id string) string { return path.Join(path.Dir(dest), ".hx-upload-"+id) }
+func tmpUploadName(dest, id string) string { return path.Join(path.Dir(dest), ".rb-upload-"+id) }
 
 // Put writes one chunk of an upload to a temporary file next to dest.
 func (j *Jail) Put(dest, id string, offset int64, data []byte, overwrite bool) error {

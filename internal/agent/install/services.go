@@ -12,10 +12,10 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/mdb"
-	"github.com/hostrix/hostrix/internal/certs"
-	"github.com/hostrix/hostrix/internal/crypto"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/mdb"
+	"github.com/ronbd/ronbd/internal/certs"
+	"github.com/ronbd/ronbd/internal/crypto"
 )
 
 //go:embed pdns-schema.sql
@@ -104,7 +104,7 @@ func (in *installer) dataServices(ctx context.Context) error {
 
 // ---- MariaDB ----
 
-const mariadbConf = `# Managed by Hostrix
+const mariadbConf = `# Managed by RonBD
 [mysqld]
 bind-address = 127.0.0.1
 local_infile = 0
@@ -118,7 +118,7 @@ func (in *installer) mariadb(ctx context.Context) error {
 	if in.plat.Family == "rhel" {
 		confDir = "/etc/my.cnf.d"
 	}
-	if err := in.write(filepath.Join(confDir, "99-hostrix.cnf"), mariadbConf, 0o644, 0, 0); err != nil {
+	if err := in.write(filepath.Join(confDir, "99-ronbd.cnf"), mariadbConf, 0o644, 0, 0); err != nil {
 		return err
 	}
 	if in.Root != "" {
@@ -152,18 +152,18 @@ func (in *installer) mariadb(ctx context.Context) error {
 
 // ---- phpMyAdmin ----
 
-const pmaPool = `; Managed by Hostrix: phpMyAdmin runs as its own unprivileged user.
-[hostrix-pma]
-user = hostrix-pma
-group = hostrix-pma
-listen = /run/php/hostrix-pma.sock
+const pmaPool = `; Managed by RonBD: phpMyAdmin runs as its own unprivileged user.
+[ronbd-pma]
+user = ronbd-pma
+group = ronbd-pma
+listen = /run/php/ronbd-pma.sock
 listen.owner = %[1]s
 listen.group = %[1]s
 listen.mode = 0660
 pm = ondemand
 pm.max_children = 8
 pm.process_idle_timeout = 30s
-php_admin_value[session.save_path] = /var/lib/hostrix/pma/sessions
+php_admin_value[session.save_path] = /var/lib/ronbd/pma/sessions
 php_admin_value[upload_tmp_dir] = /var/lib/phpmyadmin/tmp
 php_admin_value[expose_php] = off
 ; database imports: PHP's defaults (2M upload, 8M post) reject almost every real dump
@@ -175,7 +175,7 @@ php_admin_value[max_input_time] = 600
 php_admin_flag[allow_url_include] = off
 `
 
-const pmaVhost = `# Managed by Hostrix: phpMyAdmin on its own port, signed in only through the panel.
+const pmaVhost = `# Managed by RonBD: phpMyAdmin on its own port, signed in only through the panel.
 server {
     listen %[1]d ssl http2;
     listen [::]:%[1]d ssl http2;
@@ -192,10 +192,10 @@ server {
     add_header Referrer-Policy no-referrer always;
     add_header X-Content-Type-Options nosniff always;
 
-    location = /hostrix-signon.php {
+    location = /ronbd-signon.php {
         include fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME /usr/share/hostrix-pma/signon.php;
-        fastcgi_pass unix:/run/php/hostrix-pma.sock;
+        fastcgi_param SCRIPT_FILENAME /usr/share/ronbd-pma/signon.php;
+        fastcgi_pass unix:/run/php/ronbd-pma.sock;
     }
     location = /signon-failed.html { default_type text/html; return 401 "<p>Your phpMyAdmin session expired. Open phpMyAdmin again from the panel.</p>"; }
     location = /signed-out.html    { default_type text/html; return 200 "<p>Signed out. You can close this tab.</p>"; }
@@ -205,24 +205,24 @@ server {
         try_files $uri =404;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
-        fastcgi_pass unix:/run/php/hostrix-pma.sock;
+        fastcgi_pass unix:/run/php/ronbd-pma.sock;
     }
     location / { try_files $uri $uri/ =404; }
 }
 `
 
 func (in *installer) phpmyadmin(ctx context.Context) error {
-	if err := in.ensureSystemUser(ctx, "hostrix-pma"); err != nil {
+	if err := in.ensureSystemUser(ctx, "ronbd-pma"); err != nil {
 		return err
 	}
-	pu, pg, err := ids("hostrix-pma")
+	pu, pg, err := ids("ronbd-pma")
 	if err != nil {
 		return err
 	}
 	for _, d := range []struct {
 		p    string
 		mode os.FileMode
-	}{{"/var/lib/hostrix/pma", 0o750}, {"/var/lib/hostrix/pma/sso", 0o700}, {"/var/lib/hostrix/pma/sessions", 0o700}, {"/var/lib/phpmyadmin/tmp", 0o700}} {
+	}{{"/var/lib/ronbd/pma", 0o750}, {"/var/lib/ronbd/pma/sso", 0o700}, {"/var/lib/ronbd/pma/sessions", 0o700}, {"/var/lib/phpmyadmin/tmp", 0o700}} {
 		p := in.path(d.p)
 		if err := os.MkdirAll(p, d.mode); err != nil {
 			return err
@@ -234,16 +234,16 @@ func (in *installer) phpmyadmin(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := in.write("/usr/share/hostrix-pma/signon.php", pmaSignon, 0o644, 0, 0); err != nil {
+	if err := in.write("/usr/share/ronbd-pma/signon.php", pmaSignon, 0o644, 0, 0); err != nil {
 		return err
 	}
 	conf := fmt.Sprintf(`<?php
-// Managed by Hostrix: single sign-on only. Credentials are one-time, per-session database users.
+// Managed by RonBD: single sign-on only. Credentials are one-time, per-session database users.
 $cfg['blowfish_secret'] = '%s';
 $cfg['Servers'] = [];
 $i = 1;
 $cfg['Servers'][$i]['auth_type'] = 'signon';
-$cfg['Servers'][$i]['SignonSession'] = 'HostrixPMA';
+$cfg['Servers'][$i]['SignonSession'] = 'RonBDPMA';
 $cfg['Servers'][$i]['SignonURL'] = '/signon-failed.html';
 $cfg['Servers'][$i]['LogoutURL'] = '/signed-out.html';
 $cfg['Servers'][$i]['host'] = 'localhost';
@@ -256,7 +256,7 @@ $cfg['VersionCheck'] = false;
 $cfg['SendErrorReports'] = 'never';
 $cfg['ShowPhpInfo'] = false;
 `, strings.TrimRight(crypto.RandomToken(24), "="))
-	if err := in.write("/etc/phpmyadmin/conf.d/90-hostrix.php", conf, 0o644, 0, 0); err != nil {
+	if err := in.write("/etc/phpmyadmin/conf.d/90-ronbd.php", conf, 0o644, 0, 0); err != nil {
 		return err
 	}
 	vers := in.plat.PHPVersions(in.Root)
@@ -267,7 +267,7 @@ $cfg['ShowPhpInfo'] = false;
 	if err := in.pmaPools(vers, web); err != nil {
 		return err
 	}
-	if err := in.write("/etc/nginx/hostrix.d/00-phpmyadmin.conf",
+	if err := in.write("/etc/nginx/ronbd.d/00-phpmyadmin.conf",
 		fmt.Sprintf(pmaVhost, pmaPort, in.cfg.API.TLSCert, in.cfg.API.TLSKey), 0o644, 0, 0); err != nil {
 		return err
 	}
@@ -288,7 +288,7 @@ $cfg['ShowPhpInfo'] = false;
 // pmaPools puts the phpMyAdmin pool into exactly one PHP version (it has one socket): the one that
 // has it already, otherwise the newest.
 func (in *installer) pmaPools(vers []string, webUser string) error {
-	file := func(v string) string { return filepath.Join(in.plat.PHPPoolDir(v), "hostrix-pma.conf") }
+	file := func(v string) string { return filepath.Join(in.plat.PHPPoolDir(v), "ronbd-pma.conf") }
 	keep := vers[0]
 	for _, v := range vers {
 		if _, err := os.Stat(in.path(file(v))); err == nil {
@@ -324,7 +324,7 @@ func (in *installer) powerdns(ctx context.Context) error {
 		ips = []string{"0.0.0.0"}
 	}
 	key := crypto.RandomToken(32)
-	if err := in.write("/etc/hostrix/pdns-api.key", key+"\n", 0o600, 0, 0); err != nil {
+	if err := in.write("/etc/ronbd/pdns-api.key", key+"\n", 0o600, 0, 0); err != nil {
 		return err
 	}
 	pdnsUID, pdnsGID := 0, 0
@@ -336,7 +336,7 @@ func (in *installer) powerdns(ctx context.Context) error {
 		_ = os.Remove(in.path(f))
 	}
 	db := "/var/lib/powerdns/pdns.sqlite3"
-	conf := fmt.Sprintf(`# Managed by Hostrix
+	conf := fmt.Sprintf(`# Managed by RonBD
 launch=gsqlite3
 gsqlite3-database=%s
 gsqlite3-dnssec=yes
@@ -352,7 +352,7 @@ default-api-rectify=yes
 default-soa-edit=INCEPTION-INCREMENT
 version-string=anonymous
 `, db, strings.Join(ips, ","), key)
-	if err := in.write("/etc/powerdns/pdns.d/zz-hostrix.conf", conf, 0o640, 0, pdnsGID); err != nil {
+	if err := in.write("/etc/powerdns/pdns.d/zz-ronbd.conf", conf, 0o640, 0, pdnsGID); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(in.path("/var/lib/powerdns"), 0o755); err != nil {
@@ -457,31 +457,31 @@ func (in *installer) ftpCertificate() error {
 
 // ---- OpenSSH: SFTP chroot + jailed shell ----
 
-const sshdConf = `# Managed by Hostrix. SSH access exists only for accounts the panel gives keys to.
+const sshdConf = `# Managed by RonBD. SSH access exists only for accounts the panel gives keys to.
 # Order matters: for each keyword the first matching Match block wins, so the shell group comes first.
-Match Group hostrix-shell
-    AuthorizedKeysFile /etc/ssh/hostrix-keys/%u
+Match Group ronbd-shell
+    AuthorizedKeysFile /etc/ssh/ronbd-keys/%u
     PasswordAuthentication no
     KbdInteractiveAuthentication no
     AllowTcpForwarding no
     X11Forwarding no
     PermitTunnel no
     ChrootDirectory none
-    ForceCommand /usr/local/hostrix/bin/hostrix-agent shell
+    ForceCommand /usr/local/ronbd/bin/ronbd-agent shell
 
-Match Group hostrix-sftp
-    AuthorizedKeysFile /etc/ssh/hostrix-keys/%u
+Match Group ronbd-sftp
+    AuthorizedKeysFile /etc/ssh/ronbd-keys/%u
     PasswordAuthentication no
     KbdInteractiveAuthentication no
     AllowTcpForwarding no
     X11Forwarding no
     PermitTunnel no
-    ChrootDirectory /srv/hostrix-sftp/%u
+    ChrootDirectory /srv/ronbd-sftp/%u
     ForceCommand internal-sftp -d /home -u 022
 `
 
 func (in *installer) sshd(ctx context.Context) error {
-	for _, g := range []string{"hostrix-sftp", "hostrix-shell"} {
+	for _, g := range []string{"ronbd-sftp", "ronbd-shell"} {
 		if in.Root == "" && !in.exists(ctx, "group", g) {
 			if err := in.run(ctx, "groupadd", "--system", g); err != nil {
 				return err
@@ -491,7 +491,7 @@ func (in *installer) sshd(ctx context.Context) error {
 	for _, d := range []struct {
 		p    string
 		mode os.FileMode
-	}{{"/srv/hostrix-sftp", 0o755}, {"/etc/ssh/hostrix-keys", 0o755}, {"/etc/ssh/sshd_config.d", 0o755}} {
+	}{{"/srv/ronbd-sftp", 0o755}, {"/etc/ssh/ronbd-keys", 0o755}, {"/etc/ssh/sshd_config.d", 0o755}} {
 		p := in.path(d.p)
 		if err := os.MkdirAll(p, d.mode); err != nil {
 			return err
@@ -500,7 +500,7 @@ func (in *installer) sshd(ctx context.Context) error {
 			return err
 		}
 	}
-	conf := in.path("/etc/ssh/sshd_config.d/50-hostrix.conf")
+	conf := in.path("/etc/ssh/sshd_config.d/50-ronbd.conf")
 	prev, _ := os.ReadFile(conf)
 	if err := os.WriteFile(conf, []byte(sshdConf), 0o644); err != nil {
 		return err

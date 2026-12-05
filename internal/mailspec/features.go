@@ -6,8 +6,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 // Limits per domain and per entry.
@@ -24,7 +24,7 @@ const (
 
 // ReplyDomain is the made-up domain whose mail Postfix hands to the automatic-reply program.
 // ".invalid" can never be a real domain, and Address refuses it.
-const ReplyDomain = "hostrix-reply.invalid"
+const ReplyDomain = "ronbd-reply.invalid"
 
 var reAnyLocal = regexp.MustCompile(`^[a-z0-9_]([a-z0-9._+-]{0,62}[a-z0-9_-])?$`)
 
@@ -267,7 +267,7 @@ func SieveScript(s *proto.MailSpam) string {
 		action = "discard;"
 	}
 	var b strings.Builder
-	b.WriteString("# Managed by Hostrix\nrequire [\"fileinto\", \"mailbox\"];\n")
+	b.WriteString("# Managed by RonBD\nrequire [\"fileinto\", \"mailbox\"];\n")
 	if trusted := senders(s.Allow); len(trusted) > 0 {
 		b.WriteString("if anyof (" + strings.Join(trusted, ",\n    ") + ") {\n  keep;\n  stop;\n}\n")
 	}

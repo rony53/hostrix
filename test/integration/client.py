@@ -1,7 +1,7 @@
 """Small panel client for protection.py (TLS pinned to the panel certificate)."""
 import http.cookiejar, json, ssl, subprocess, sys, urllib.error, urllib.request
 
-CA = "/etc/hostrix/tls/panel.crt"
+CA = "/etc/ronbd/tls/panel.crt"
 
 
 class Client:
