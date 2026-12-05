@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	_ "modernc.org/sqlite"
@@ -41,7 +42,16 @@ CREATE TABLE IF NOT EXISTS mailboxes (
 	uid INTEGER NOT NULL, gid INTEGER NOT NULL, home TEXT NOT NULL,
 	password TEXT NOT NULL, quota_rule TEXT NOT NULL, login INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS webmail_logins (
-	address TEXT PRIMARY KEY, password TEXT NOT NULL, expires INTEGER NOT NULL);`
+	address TEXT PRIMARY KEY, password TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS aliases (
+	address TEXT NOT NULL, destination TEXT NOT NULL, owner_uid INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS aliases_address ON aliases(address);
+CREATE TABLE IF NOT EXISTS restricted (
+	address TEXT PRIMARY KEY, owner_uid INTEGER NOT NULL);`
+
+// ownerDeletes empty an account's rows of the projection.
+var ownerDeletes = []string{`DELETE FROM mailboxes WHERE owner_uid=?`, `DELETE FROM domains WHERE owner_uid=?`,
+	`DELETE FROM aliases WHERE owner_uid=?`, `DELETE FROM restricted WHERE owner_uid=?`}
 
 func dkimFile(domain, selector string) string { return domain + "." + selector + ".key" }
 
@@ -91,6 +101,9 @@ func validateMail(a *proto.MailSyncArgs) error {
 				return err
 			}
 			total++
+		}
+		if err := mailspec.ValidateFeatures(&d); err != nil {
+			return err
 		}
 	}
 	if total > maxMailboxes {
@@ -211,6 +224,15 @@ func mailSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		return nil, perr(proto.CodeConflict, "the mail server is not installed on this system")
 	}
 
+	features := e.mailFeatures()
+	if !features {
+		for i := range a.Domains {
+			if usesFeatures(&a.Domains[i]) {
+				return nil, perr(proto.CodeConflict, "update the mail server first (an administrator can do it on the E-mail page)")
+			}
+		}
+	}
+
 	defer e.Locks.Lock("mail")()
 	db, err := openMailDB(e.Paths.MailDB)
 	if err != nil {
@@ -231,7 +253,11 @@ func mailSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, q := range []string{`DELETE FROM mailboxes WHERE owner_uid=?`, `DELETE FROM domains WHERE owner_uid=?`} {
+	oldDomains, err := ownedDomains(ctx, tx, a.Owner.UID)
+	if err != nil {
+		return nil, err
+	}
+	for _, q := range ownerDeletes {
 		if _, err := tx.ExecContext(ctx, q, a.Owner.UID); err != nil {
 			return nil, err
 		}
@@ -266,6 +292,9 @@ func mailSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 				return nil, err
 			}
 		}
+		if err := writeAliases(ctx, tx, a.Owner.UID, &d); err != nil {
+			return nil, err
+		}
 	}
 
 	after, err := ownedLogins(ctx, tx, a.Owner.UID)
@@ -290,6 +319,15 @@ func mailSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 			return fail(err)
 		}
 	}
+	if features {
+		closed, err := closedLists(ctx, tx)
+		if err != nil {
+			return fail(err)
+		}
+		if err := e.writeFeatureFiles(ctx, files, a.Owner, a.Domains, oldDomains, closed); err != nil {
+			return fail(err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return fail(err)
 	}
@@ -306,6 +344,15 @@ func mailSync(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		if !keep[f] {
 			if err := os.Remove(filepath.Join(e.Paths.DKIMDir, f)); err != nil && !os.IsNotExist(err) {
 				warnings = append(warnings, "old DKIM key not removed: "+err.Error())
+			}
+		}
+	}
+	if features {
+		for _, n := range oldDomains {
+			if !slices.ContainsFunc(a.Domains, func(d proto.MailDomain) bool { return d.Name == n }) {
+				if err := e.removeFeatureDirs([]string{n}); err != nil {
+					warnings = append(warnings, "old mail settings not removed: "+err.Error())
+				}
 			}
 		}
 	}
@@ -370,7 +417,11 @@ func (e *Env) removeAccountMail(ctx context.Context, uid int64) []string {
 	if err := endWebmailLogins(ctx, tx, boxes, nil); err != nil {
 		return []string{"mail: " + err.Error()}
 	}
-	for _, q := range []string{`DELETE FROM mailboxes WHERE owner_uid=?`, `DELETE FROM domains WHERE owner_uid=?`} {
+	domains, err := ownedDomains(ctx, tx, uid)
+	if err != nil {
+		return []string{"mail: " + err.Error()}
+	}
+	for _, q := range ownerDeletes {
 		if _, err := tx.ExecContext(ctx, q, uid); err != nil {
 			return []string{"mail: " + err.Error()}
 		}
@@ -379,6 +430,11 @@ func (e *Env) removeAccountMail(ctx context.Context, uid int64) []string {
 		return []string{"mail: " + err.Error()}
 	}
 	var warnings []string
+	if e.mailFeatures() {
+		if err := e.removeFeatureDirs(domains); err != nil {
+			warnings = append(warnings, "mail: "+err.Error())
+		}
+	}
 	for _, f := range keys {
 		if err := os.Remove(filepath.Join(e.Paths.DKIMDir, f)); err != nil && !os.IsNotExist(err) {
 			warnings = append(warnings, "mail: "+err.Error())

@@ -141,6 +141,7 @@ Administrators and resellers add `?account_id=<id>` to act on a customer.
 | Databases | `GET/POST /databases`, `DELETE /databases/{id}`, `POST /db-users`, `PUT /db-users/{id}/grants` |
 | FTP and SSH | `GET/POST /ftp-accounts`, `PATCH/DELETE /ftp-accounts/{id}`, `GET/POST /ssh-keys` |
 | E-mail | `GET /mail`, `POST/DELETE /mail/domains/{id}`, `POST /mail/mailboxes`, `PATCH/DELETE /mail/mailboxes/{id}` |
+| Forwarders, replies, spam, lists | `GET /mail/features`; below `/mail/domains/{id}`: `PUT/DELETE /forwarders/{name}` (`destinations`, `keep_copy`), `PUT/DELETE /lists/{name}` (`members`, `restricted`), `PUT/DELETE /replies/{autoresponder\|vacation}/{name}` (`subject`, `body`, `interval_days`, for vacation `starts`, `ends` as `YYYY-MM-DD`), `PUT /spam` (`action` `off`\|`junk`\|`delete`, `level` 2-14, `allow`, `block`). `409 mail_outdated` means an administrator has to update the mail server first. |
 | Files | `GET /files/list`, `GET/PUT /files/content`, `GET /files/download`, `POST /files/{upload,mkdir,move,copy,delete,chmod,archive,extract}` |
 | Applications | `/apps`, `/git`, `/cron-jobs`, `/backups` |
 | Server (administrators) | `GET /server/stats`, `GET /server/services`, `GET/PUT /server/settings` |

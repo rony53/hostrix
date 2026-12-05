@@ -36,7 +36,8 @@ func (rt *router) serverMail(w http.ResponseWriter, r *http.Request, p *principa
 		return
 	}
 	writeJSON(w, 200, map[string]any{"installed": rt.s.mailEnabled(r.Context()), "supported": st.Supported,
-		"state": st.State, "message": st.Message})
+		"state": st.State, "message": st.Message,
+		"features": st.Features, "upgrade_state": st.UpgradeState, "upgrade_message": st.UpgradeMessage})
 }
 
 // serverMailInstall adds the mail server. Like the other installs of root-run software it asks

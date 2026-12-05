@@ -3,7 +3,9 @@ package actions
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/hostrix/hostrix/internal/mailspec"
 	"github.com/hostrix/hostrix/internal/proto"
@@ -17,9 +19,48 @@ const (
 // MailRecord is the name of the mail server's progress record.
 const MailRecord = "mail"
 
+// MailUpgradeRecord is the progress record of adding features to an installed mail server.
+const (
+	MailUpgradeRecord = "mail-features"
+	mailUpgradeUnit   = "hostrix-mail-upgrade"
+)
+
+// mailUpgradeStart adds this version's features to the mail server Hostrix installed earlier.
+func mailUpgradeStart(ctx context.Context, e *Env, _ json.RawMessage) (any, error) {
+	if !mailspec.PanelInstallSupported(e.Plat.ID, e.Plat.VersionID) {
+		return nil, perr(proto.CodeInvalid, "updating the mail server from the panel is supported on Ubuntu 24.04 only")
+	}
+	if !e.ownMailServer() {
+		return nil, perr(proto.CodeConflict, "there is no mail server set up by Hostrix to update")
+	}
+	defer e.Locks.Lock("mail-install")()
+	if state, _ := e.installProgress(ctx, e.Paths.MailStateDir, MailUpgradeRecord, mailUpgradeUnit); state == "queued" || state == "installing" {
+		return nil, perr(proto.CodeConflict, "the mail server is already being updated")
+	}
+	if e.mailFeatures() {
+		return nil, perr(proto.CodeConflict, "the mail server is up to date")
+	}
+	if err := WriteInstallState(e.Paths.MailStateDir, MailUpgradeRecord, "queued", ""); err != nil {
+		return nil, err
+	}
+	if _, err := e.run(ctx, "systemd-run", "--unit="+mailUpgradeUnit, "--collect",
+		filepath.Join(e.Paths.BinDir, "hostrix-agent"), "mail-upgrade"); err != nil {
+		_ = WriteInstallState(e.Paths.MailStateDir, MailUpgradeRecord, "failed", "could not start the update")
+		return nil, err
+	}
+	return proto.ActionResult{}, nil
+}
+
+func (e *Env) ownMailServer() bool {
+	b, err := os.ReadFile(filepath.Join(e.Paths.Root, "etc/postfix/main.cf"))
+	return err == nil && strings.HasPrefix(string(b), "# Managed by Hostrix")
+}
+
 func mailStatus(ctx context.Context, e *Env, _ json.RawMessage) (any, error) {
 	res := proto.MailStatusResult{Supported: mailspec.PanelInstallSupported(e.Plat.ID, e.Plat.VersionID)}
 	res.State, res.Message = e.installProgress(ctx, e.Paths.MailStateDir, mailRecord, mailUnit)
+	res.Features = e.mailFeatures()
+	res.UpgradeState, res.UpgradeMessage = e.installProgress(ctx, e.Paths.MailStateDir, MailUpgradeRecord, mailUpgradeUnit)
 	return res, nil
 }
 

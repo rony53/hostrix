@@ -51,8 +51,12 @@ type Paths struct {
 	GitDir  string // /var/lib/hostrix-git: deploy keys
 
 	// Phase 5
-	MailDB  string // /var/lib/hostrix-mail/mail.db: what postfix and dovecot read
-	DKIMDir string // /var/lib/hostrix-mail/dkim: signing keys read by rspamd
+	MailDB        string // /var/lib/hostrix-mail/mail.db: what postfix and dovecot read
+	DKIMDir       string // /var/lib/hostrix-mail/dkim: signing keys read by rspamd
+	ReplyDir      string // automatic replies, read by the reply program
+	SieveDir      string // delivery filters, read by dovecot
+	MailFeatures  string // present once the mail server is set up for forwarders, replies, filters and lists
+	ReplyStateDir string // when the reply program last answered each sender
 
 	WebmailDir  string // /var/lib/hostrix-webmail (root owned): Roundcube's database, key and sign-in tokens
 	WebmailUser string // hostrix-webmail
@@ -88,7 +92,9 @@ func DefaultPaths() Paths {
 		SSHKeysDir: "/etc/ssh/hostrix-keys", SFTPRoot: "/srv/hostrix-sftp",
 		CronDir: "/var/lib/hostrix-cron", AppDir: "/var/lib/hostrix-apps", GitDir: "/var/lib/hostrix-git",
 		MailDB: "/var/lib/hostrix-mail/mail.db", DKIMDir: "/var/lib/hostrix-mail/dkim",
-		WebmailDir: "/var/lib/hostrix-webmail", WebmailUser: "hostrix-webmail",
+		ReplyDir: "/var/lib/hostrix-mail/replies", SieveDir: "/var/lib/hostrix-mail/sieve", MailFeatures: "/var/lib/hostrix-mail/features",
+		ReplyStateDir: "/var/lib/hostrix-reply",
+		WebmailDir:    "/var/lib/hostrix-webmail", WebmailUser: "hostrix-webmail",
 		PanelCert: "/etc/hostrix/tls/panel.crt", PanelKey: "/etc/hostrix/tls/panel.key",
 		FTPCert: "/etc/ssl/private/pure-ftpd.pem", MailTLSDir: "/etc/hostrix/mail",
 		FirewallDir: "/var/lib/hostrix-firewall", FirewallFile: "/etc/hostrix/firewall.nft", GuardDir: "/var/lib/hostrix-guard",
@@ -207,6 +213,7 @@ func Registry() map[string]Spec {
 		// any signed-in user: the panel only learns whether e-mail became available
 		proto.ActMailStatus:   {mailStatus, "user"},
 		proto.ActMailInstall:  {mailInstallStart, "admin"},
+		proto.ActMailUpgrade:  {mailUpgradeStart, "admin"},
 		proto.ActWebmailLogin: {webmailLogin, "user"},
 		// like mail.status: users only learn whether webmail became available
 		proto.ActWebmailStatus:  {webmailStatus, "user"},

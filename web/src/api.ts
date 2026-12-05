@@ -60,7 +60,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 export interface PhpItem { version: string; installed: boolean; state: "" | "queued" | "installing" | "failed"; message?: string }
 export interface PhpCatalog { supported: boolean; repo_added: boolean; items: PhpItem[]; installed: string[]; default: string }
 
-export interface MailServer { installed: boolean; supported: boolean; state: "" | "queued" | "installing" | "failed" | "done"; message?: string }
+export interface MailServer { installed: boolean; supported: boolean; state: "" | "queued" | "installing" | "failed" | "done"; message?: string; features?: boolean; upgrade_state?: "" | "queued" | "installing" | "failed" | "done"; upgrade_message?: string }
 
 export const api = {
   login: (username: string, password: string, totp?: string) =>

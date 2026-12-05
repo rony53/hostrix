@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"flag"
 	"fmt"
@@ -26,6 +27,7 @@ import (
 	"github.com/hostrix/hostrix/internal/agent/platform"
 	"github.com/hostrix/hostrix/internal/agent/server"
 	"github.com/hostrix/hostrix/internal/agent/txn"
+	"github.com/hostrix/hostrix/internal/autoreply"
 	"github.com/hostrix/hostrix/internal/config"
 	"github.com/hostrix/hostrix/internal/crypto"
 	"github.com/hostrix/hostrix/internal/mailspec"
@@ -57,6 +59,10 @@ func main() {
 		err = phpInstallCmd(args)
 	case "mail-install": // started by the agent through systemd-run; never run by hand
 		err = mailInstallCmd(args)
+	case "mail-upgrade": // started by the agent through systemd-run; never run by hand
+		err = mailUpgradeCmd(args)
+	case "autoreply": // started by Postfix as the reply user, never by hand
+		os.Exit(autoreplyCmd(args))
 	case "webmail-install": // started by the agent through systemd-run; never run by hand
 		err = webmailInstallCmd(args)
 	case "firewall-revert": // started by the undo timer; never run by hand
@@ -309,6 +315,70 @@ func mailInstallCmd(args []string) error {
 		fmt.Fprintln(os.Stderr, "webmail was not started:", err)
 	}
 	return nil
+}
+
+// mailUpgradeCmd adds this version's features to the installed mail server.
+func mailUpgradeCmd(args []string) error {
+	fs := flag.NewFlagSet("mail-upgrade", flag.ExitOnError)
+	_ = fs.Parse(args)
+	if os.Geteuid() != 0 {
+		return fmt.Errorf("mail-upgrade is started by the agent only")
+	}
+	plat, err := platform.Detect()
+	if err != nil {
+		return err
+	}
+	unlock, err := lockInstalls()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	dir := actions.DefaultPaths().MailStateDir
+	if err := actions.WriteInstallState(dir, actions.MailUpgradeRecord, "installing", ""); err != nil {
+		return err
+	}
+	sig, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	ctx, cancel := context.WithTimeout(sig, time.Hour)
+	defer cancel()
+	if err := install.UpgradeMail(ctx, install.MailOptions{Run: execx.OS{}, Plat: plat, Out: os.Stdout}); err != nil {
+		msg := err.Error()
+		if len(msg) > 1500 {
+			msg = "…" + msg[len(msg)-1500:]
+		}
+		_ = actions.WriteInstallState(dir, actions.MailUpgradeRecord, "failed", msg)
+		return err
+	}
+	return actions.WriteInstallState(dir, actions.MailUpgradeRecord, "done", "")
+}
+
+// autoreplyCmd takes one message from Postfix and answers it if its address has an automatic reply.
+// A failure defers the message (75, "try again later"): a bounce would reach whoever wrote.
+func autoreplyCmd(args []string) int {
+	if len(args) != 2 || os.Geteuid() == 0 {
+		fmt.Fprintln(os.Stderr, "autoreply is run by Postfix only")
+		return 75
+	}
+	paths := actions.DefaultPaths()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	p := &autoreply.Program{ReplyDir: paths.ReplyDir, StateDir: paths.ReplyStateDir,
+		Send: func(ctx context.Context, to string, msg []byte) error {
+			// the empty envelope sender: nothing may bounce back or be answered
+			res, err := (execx.OS{}).Run(ctx, execx.Cmd{Bin: "sendmail", Args: []string{"-i", "-f", "<>", "--", to}, Stdin: bytes.NewReader(msg)})
+			if err != nil {
+				return fmt.Errorf("sendmail: %w", err)
+			}
+			if res.Code != 0 {
+				return fmt.Errorf("sendmail failed: %s", res.Stderr)
+			}
+			return nil
+		}}
+	if err := p.Deliver(ctx, args[0], args[1], os.Stdin, time.Now()); err != nil {
+		fmt.Fprintln(os.Stderr, "autoreply:", err)
+		return 75
+	}
+	return 0
 }
 
 func webmailInstallCmd(args []string) error {

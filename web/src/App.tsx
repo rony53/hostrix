@@ -24,6 +24,10 @@ import Databases from "./pages/Databases";
 import Dns from "./pages/Dns";
 import Access from "./pages/Access";
 import Mail from "./pages/Mail";
+import MailRouting from "./pages/MailRouting";
+import MailReplies from "./pages/MailReplies";
+import MailSpam from "./pages/MailSpam";
+import MxRecords from "./pages/MxRecords";
 import ApiAccess from "./pages/ApiAccess";
 import ApiDocs from "./pages/ApiDocs";
 import Usage from "./pages/Usage";
@@ -163,6 +167,10 @@ export default function App() {
         {page === "dns" && <Dns me={user} />}
         {page === "access" && <Access me={user} />}
         {page === "mail" && <Mail me={user} />}
+        {(page === "forwarders" || page === "lists") && <MailRouting me={user} kind={page} onMail={() => go("mail")} />}
+        {(page === "autoresponders" || page === "vacation") && <MailReplies me={user} kind={page === "vacation" ? "vacation" : "autoresponder"} onMail={() => go("mail")} />}
+        {page === "spam" && <MailSpam me={user} onMail={() => go("mail")} />}
+        {page === "mx" && <MxRecords me={user} />}
         {page === "api" && <ApiAccess me={user} onDocs={() => go("apidocs")} />}
         {page === "apidocs" && <ApiDocs onTokens={() => go("api")} />}
         {page === "usage" && <Usage me={user} />}

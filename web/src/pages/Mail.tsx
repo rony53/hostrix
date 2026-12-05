@@ -3,6 +3,8 @@ import { User } from "../api";
 import { api4, MailOverview } from "../api4";
 import { AccountSelect, useAccountPicker } from "../components/AccountPicker";
 import { MailInstallForm, useMailServer, useWebmailServer, WebmailInstallForm } from "../components/MailSetup";
+import MailUpgrade from "../components/MailUpgrade";
+import { apiMail } from "../apiMail";
 import { openWebmail } from "../webmail";
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "failed");
@@ -25,6 +27,12 @@ export default function Mail({ me }: { me: User }) {
   const [installing, setInstalling] = useState(false); // the form is open
   const webmail = useWebmailServer(me.role === "admin" && data?.available === true, load);
   const [addingWebmail, setAddingWebmail] = useState(false);
+  const [outdated, setOutdated] = useState(false);
+  const installed = data?.available === true;
+  useEffect(() => {
+    if (me.role !== "admin" || !installed) return;
+    apiMail.features(accountId).then((r) => setOutdated(!r.ready)).catch(() => undefined);
+  }, [me.role, installed, accountId]);
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setError(""); setNote("");
     try { await fn(); if (ok) setNote(ok); load(); return true; } catch (e) { setError(errMsg(e)); return false; }
@@ -55,6 +63,7 @@ export default function Mail({ me }: { me: User }) {
       )}
 
       {data?.available && <>
+        {outdated && <MailUpgrade admin onDone={() => setOutdated(false)} />}
         <section className="card space-y-3">
           <h2 className="text-lg font-semibold">Mailboxes</h2>
           <p className="text-sm text-slate-500">Sign in with the full address. Incoming: {String(data.connection.host)}, IMAP {data.connection.imap_port} or POP3 {data.connection.pop3_port} (SSL/TLS). Outgoing: SMTP {data.connection.smtp_port} (STARTTLS) or {data.connection.smtps_port} (SSL/TLS). The certificate is self-signed, so mail programs warn once.</p>
