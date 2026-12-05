@@ -22,7 +22,7 @@ const (
 	redisMark  = "# Managed by Hostrix: no TCP port, tenants share this machine"
 )
 
-var mailPackages = []string{"postfix", "postfix-sqlite", "dovecot-imapd", "dovecot-pop3d", "dovecot-lmtpd", "dovecot-sqlite", "rspamd", "redis-server"}
+var mailPackages = []string{"postfix", "postfix-sqlite", "dovecot-imapd", "dovecot-pop3d", "dovecot-lmtpd", "dovecot-sqlite", "dovecot-sieve", "rspamd", "redis-server"}
 
 // mailServer installs and configures the mail server. A failure leaves e-mail switched off but
 // never stops the installation of the panel.
@@ -89,7 +89,6 @@ virtual_transport = lmtp:unix:private/dovecot-lmtp
 
 # Sending needs a signed-in mailbox. Local programs of hosting accounts may not send directly.
 smtpd_relay_restrictions = permit_sasl_authenticated, reject_unauth_destination
-authorized_submit_users = root
 disable_vrfy_command = yes
 smtpd_helo_required = yes
 
@@ -109,7 +108,10 @@ non_smtpd_milters =
 milter_protocol = 6
 milter_default_action = tempfail
 milter_mail_macros = i {mail_addr} {client_addr} {client_name} {auth_authen}
-`, host, mailTLSDir)
+
+# forwarders, mailing lists and automatic replies
+%[3]s
+`, host, mailTLSDir, strings.Join(postfixFeatures(), "\n"))
 }
 
 // postfixSubmission lists the master.cf parameters of the two sending ports (587 and 465).
@@ -207,7 +209,9 @@ plugin {
 
 # webmail adds its own settings here
 !include_try /etc/dovecot/hostrix-webmail.conf
-`, host, mailTLSDir, mailGroup)
+
+%[4]s
+`, host, mailTLSDir, mailGroup, sieveInclude)
 }
 
 func dovecotSQL(db string) string {
@@ -347,11 +351,17 @@ func (in *installer) mailConfigure(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := in.mailFeatureFiles(ctx); err != nil {
+		return err
+	}
 	if err := in.releaseMailUnits(ctx); err != nil { // configured now: they may start
 		return err
 	}
 	if in.Root != "" {
 		return nil
+	}
+	if err := in.replyServiceSetup(ctx); err != nil {
+		return err
 	}
 	for _, line := range []string{"submission inet n - y - - smtpd", "submissions inet n - y - - smtpd"} {
 		name := strings.Fields(line)[0]
@@ -364,10 +374,8 @@ func (in *installer) mailConfigure(ctx context.Context) error {
 			return err
 		}
 	}
-	for _, check := range [][]string{{"postfix", "check"}, {"doveconf", "-n"}, {"rspamadm", "configtest"}} {
-		if err := in.run(ctx, check[0], check[1:]...); err != nil {
-			return err
-		}
+	if err := in.checkMail(ctx); err != nil {
+		return err
 	}
 	for _, unit := range []string{"redis-server.service", "rspamd.service", "dovecot.service", "postfix.service"} {
 		if err := in.run(ctx, "systemctl", "enable", unit); err != nil {
@@ -377,5 +385,5 @@ func (in *installer) mailConfigure(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return in.markMailFeatures()
 }

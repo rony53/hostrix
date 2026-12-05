@@ -39,7 +39,7 @@ func (in *installer) write(path string, content string, mode os.FileMode, uid, g
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(p, []byte(content), mode); err != nil {
+	if err := os.WriteFile(p, []byte(content), mode); err != nil { //nolint:gosec // G703: the installer passes fixed paths
 		return err
 	}
 	if err := os.Chmod(p, mode); err != nil {

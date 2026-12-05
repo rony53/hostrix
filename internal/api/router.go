@@ -244,6 +244,15 @@ func (rt *router) routes() {
 	m.HandleFunc("POST /api/v1/mail/mailboxes", rt.authed(rt.mailboxCreate, routeOpts{}))
 	m.HandleFunc("PATCH /api/v1/mail/mailboxes/{id}", rt.authed(rt.mailboxPatch, routeOpts{}))
 	m.HandleFunc("DELETE /api/v1/mail/mailboxes/{id}", rt.authed(rt.mailboxDelete, routeOpts{}))
+	m.HandleFunc("GET /api/v1/mail/features", rt.authed(rt.mailFeatureList, routeOpts{}))
+	m.HandleFunc("PUT /api/v1/mail/domains/{id}/forwarders/{local}", rt.authed(rt.forwarderPut, routeOpts{}))
+	m.HandleFunc("DELETE /api/v1/mail/domains/{id}/forwarders/{local}", rt.authed(rt.forwarderDelete, routeOpts{}))
+	m.HandleFunc("PUT /api/v1/mail/domains/{id}/lists/{local}", rt.authed(rt.listPut, routeOpts{}))
+	m.HandleFunc("DELETE /api/v1/mail/domains/{id}/lists/{local}", rt.authed(rt.listDelete, routeOpts{}))
+	m.HandleFunc("PUT /api/v1/mail/domains/{id}/replies/{kind}/{local}", rt.authed(rt.replyPut, routeOpts{}))
+	m.HandleFunc("DELETE /api/v1/mail/domains/{id}/replies/{kind}/{local}", rt.authed(rt.replyDelete, routeOpts{}))
+	m.HandleFunc("PUT /api/v1/mail/domains/{id}/spam", rt.authed(rt.spamPut, routeOpts{}))
+	m.HandleFunc("POST /api/v1/server/mail/upgrade", rt.authed(rt.serverMailUpgrade, routeOpts{cookieOnly: true}))
 	m.HandleFunc("POST /api/v1/mail/mailboxes/{id}/webmail", rt.authed(rt.mailboxWebmail, routeOpts{cookieOnly: true}))
 
 	// server administration

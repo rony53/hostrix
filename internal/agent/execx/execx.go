@@ -28,7 +28,9 @@ var allowed = map[string]bool{
 	// self-update: verify release signatures, start the updater outside the agent's sandbox
 	"ssh-keygen": true, "systemd-run": true,
 	// mail server setup
-	"postconf": true, "postfix": true, "doveconf": true, "rspamadm": true,
+	"postconf": true, "postfix": true, "doveconf": true, "rspamadm": true, "sievec": true,
+	// automatic replies (run by the reply program, not by the agent)
+	"sendmail": true,
 	// additional PHP versions
 	"add-apt-repository": true, "update-alternatives": true, "dpkg": true,
 	// server host name

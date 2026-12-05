@@ -52,11 +52,11 @@ Go API + root agent + React UI, SQLite panel database.
 | 💾 **Backups** | websites and databases, on demand or daily/weekly, download and restore (stored on the server, in the account's home) |
 | ⏰ **Scheduled jobs** | cron-style schedules, run as sandboxed systemd timers under the account's resource limits |
 | 🖥️ **Panel** | tiled dashboards for administrators and customers, update from signed GitHub releases |
-| ✉️ **E-mail** (new, untested on a real server) | mailboxes on your domains over IMAP, POP3 and SMTP, with DKIM, SPF and DMARC records, and Roundcube webmail with one-click sign-in from the panel; install with `--mail` |
+| ✉️ **E-mail** (new, untested on a real server) | mailboxes on your domains over IMAP, POP3 and SMTP, with DKIM, SPF and DMARC records, forwarders, autoresponders, vacation messages, spam filters, mailing lists, MX records, and Roundcube webmail with one-click sign-in from the panel; install with `--mail` |
 | 🛡️ **Server protection** (new, tested in a container only) | nftables firewall, IP block and unblock, Fail2ban, CrowdSec and the ModSecurity web firewall, all from the administrator dashboard; see [Server protection](#server-protection) |
 | 🔌 **API and MCP** (new) | API tokens, one-time customer login links for billing systems, disk and bandwidth use per account, and an MCP server so a user's AI assistant can manage the hosting; the API documentation is built into the panel; see [API and MCP](docs/api.md) |
 
-Not built yet: forwarders, auto-replies, mailing lists, the mail queue screen, malware (web-shell) scanning and security alerts.
+Not built yet: catch-all addresses, the mail queue screen, malware (web-shell) scanning and security alerts.
 
 Each website lives in:
 
@@ -246,8 +246,27 @@ Before you rely on it:
 - Websites send mail by signing in to a mailbox over SMTP (port 587). PHP `mail()` and local `sendmail` are refused for hosting accounts.
 - Each mailbox may send 200 messages per hour. The per-package sending limit is not applied yet.
 - Hostrix backups do not include mailboxes yet.
-- An upgrade without `--mail` leaves an existing mail setup as it is.
+- An upgrade without `--mail` leaves an existing mail setup as it is. A mail server set up by an earlier version needs one [update](#forwarders-replies-spam-and-lists) for the features below.
 - Versions before webmail was added set up Rspamd so that all mail was refused with "try again later". Installing webmail, or running the upgrade command with `--mail`, corrects it.
+
+### Forwarders, replies, spam and lists
+
+The **E-mail** section of the dashboard has these for every domain with e-mail on. Administrators and resellers choose the customer on each page.
+
+| Page | What it does |
+|---|---|
+| **Forwarders** | sends mail for an address on to other addresses, with or without keeping a copy in the mailbox |
+| **Autoresponders** | answers whoever writes to a mailbox or forwarder; one reply per sender in 1 to 30 days |
+| **Vacation Messages** | the same between two dates (UTC); it replaces the autoresponder while it runs |
+| **SPAM Filters** | per domain: move spam to Junk or delete it, choose the score that counts as spam, and list senders who are never or always spam |
+| **Mailing Lists** | one address that delivers to all members; by default only people signed in to this mail server may write to it |
+| **MX Records** | which server receives the domain's mail, when DNS is hosted here |
+
+- **A mail server set up by an earlier version** needs a one-time update: sign in as administrator, open **E-mail Accounts** and press **Update mail server**. It installs `dovecot-sieve`, adds a few settings and restarts the mail services for a moment. If a step fails, the settings are put back.
+- Automatic replies never answer mailing lists, other automatic mail, spam, or mail that does not name the address in To or Cc.
+- Forwarded mail from outside can fail the sender's SPF check at the receiving provider, because it arrives from your server.
+- A deleted spam message cannot be recovered. Start with **Junk**.
+- Mailing lists are plain distribution lists: no subscribe or unsubscribe links, no archive.
 
 ### Webmail
 
@@ -258,7 +277,7 @@ Roundcube (Ubuntu's package) comes with the mail server: with `--mail`, or after
 - The account that owns a mailbox can also press **Open webmail** beside it. Hostrix then makes a temporary password for that one mailbox, accepted only from the server itself, for at most 8 hours. Administrators and resellers cannot open a customer's mail this way.
 - Roundcube comes from Ubuntu's `universe` repository. It is updated with the server's other packages when Ubuntu publishes a fix, but Ubuntu does not promise security fixes for `universe` packages without Ubuntu Pro.
 - A Roundcube that you set up yourself on this server is left alone; Hostrix then does not add its webmail.
-- Not included yet: mail filters, auto-replies, changing the password inside webmail, removing webmail.
+- Not included yet: filter rules inside webmail, changing the password inside webmail, removing webmail.
 
 ## Sign in
 

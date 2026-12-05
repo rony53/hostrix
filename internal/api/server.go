@@ -43,6 +43,7 @@ type Server struct {
 	php       phpCache
 	certMu    sync.Mutex // one request for the server's own certificate at a time
 	busy      sync.Map   // accounts with a backup or restore in progress
+	features  sync.Map   // account id -> *sync.Mutex: one change of forwarders and the like at a time
 
 	usageLocks sync.Map // account id -> *sync.Mutex: one usage measurement at a time
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -64,6 +65,11 @@ func (s *Server) syncMail(ctx context.Context, p *principal, o *store.User, purg
 					Login: o.Status == "active" && b.Status == "active"})
 			}
 		}
+		f, err := s.Store.GetMailFeatures(ctx, d.DomainID)
+		if err != nil {
+			return err
+		}
+		publishFeatures(&md, f, o.Status == "active")
 		args.Domains = append(args.Domains, md)
 	}
 	return s.Agent.Call(ctx, proto.ActMailSync, p.actor(), args, nil)
@@ -283,12 +289,22 @@ func (rt *router) mailDomainOff(w http.ResponseWriter, r *http.Request, p *princ
 			return
 		}
 	}
+	features, err := s.Store.GetMailFeatures(ctx, d.ID)
+	if err != nil {
+		s.fail(w, r, err, false)
+		return
+	}
+	if len(features.Forwarders) > 0 || len(features.Lists) > 0 {
+		writeProblem(w, 409, "conflict", "Conflict", "delete the forwarders and mailing lists of this domain first", nil)
+		return
+	}
 	if err := s.Store.DeleteMailDomain(ctx, d.ID); err != nil {
 		s.fail(w, r, err, false)
 		return
 	}
 	if err := s.syncMail(ctx, p, o); err != nil {
 		_ = s.Store.CreateMailDomain(ctx, *m)
+		_ = s.Store.SaveMailFeatures(ctx, d.ID, features)
 		s.fail(w, r, err, p.User.Role == "admin")
 		return
 	}
@@ -349,6 +365,15 @@ func (rt *router) mailboxCreate(w http.ResponseWriter, r *http.Request, p *princ
 				return
 			}
 		}
+	}
+	features, err := s.Store.GetMailFeatures(ctx, d.ID)
+	if err != nil {
+		s.fail(w, r, err, false)
+		return
+	}
+	if slices.ContainsFunc(features.Lists, func(l proto.MailList) bool { return l.Local == local }) {
+		writeProblem(w, 409, "conflict", "Conflict", "a mailing list uses this address", nil)
+		return
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), 10)
 	if err != nil {
@@ -462,6 +487,18 @@ func (rt *router) mailboxDelete(w http.ResponseWriter, r *http.Request, p *princ
 		_, _ = s.Store.CreateMailbox(ctx, *b)
 		s.fail(w, r, err, p.User.Role == "admin")
 		return
+	}
+	// its automatic replies go too, unless the address is still forwarded: a new mailbox of the same
+	// name must not start answering with somebody's old message
+	if f, err := s.Store.GetMailFeatures(ctx, b.DomainID); err == nil &&
+		!slices.ContainsFunc(f.Forwarders, func(w proto.MailForward) bool { return w.Local == b.LocalPart }) {
+		n := len(f.Replies)
+		f.Replies = slices.DeleteFunc(f.Replies, func(v proto.MailReply) bool { return v.Local == b.LocalPart })
+		if len(f.Replies) != n {
+			if err := s.Store.SaveMailFeatures(ctx, b.DomainID, f); err != nil {
+				s.Log.Warn("automatic replies of a deleted mailbox not removed", "mailbox", b.Address, "err", err)
+			}
+		}
 	}
 	s.auditLog(r, p, "mail.mailbox.delete", "mailbox", b.Address, "success", nil)
 	w.WriteHeader(http.StatusNoContent)

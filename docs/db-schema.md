@@ -22,6 +22,7 @@ users ─┬─< users (parent_id: reseller → its customers)
        │            ├─< certificates >─ acme_accounts
        │            ├── dns_zones ─< dns_records ;  dns_templates ─< dns_template_records
        │            ├── mail_domains ─┬─< mailboxes ─ autoresponders
+       │            │                 ├─< mail_replies (autoresponder/vacation) ;  mail_spam
        │            │                 ├─< mail_aliases (alias/forwarder/catch-all)
        │            │                 └─< mailing_lists ─< mailing_list_members
        │            └─< apps ─< app_env_vars, app_deployments ;  app_installs
@@ -40,7 +41,7 @@ server-wide: settings, ip_addresses, runtimes, firewall_rules, ip_blocks, malwar
 | DNS | dns_templates, dns_template_records, dns_zones, dns_records, dns_cluster_nodes |
 | MariaDB | db_databases, db_users, db_grants, db_remote_hosts |
 | Apps | apps, app_env_vars, app_deployments, app_installs |
-| Mail | mail_domains, mailboxes, mail_aliases, autoresponders, mailing_lists, mailing_list_members |
+| Mail | mail_domains, mailboxes, mail_aliases, mail_replies, mail_spam, mailing_lists, mailing_list_members (`autoresponders` is unused) |
 | FTP/SSH | ftp_accounts, ssh_keys |
 | Backups/cron | backup_destinations, backup_schedules, backup_runs, cron_jobs |
 | Security | firewall_rules, ip_blocks, malware_scans |

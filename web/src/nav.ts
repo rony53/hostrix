@@ -3,7 +3,7 @@
 import { User } from "./api";
 import { IconName, Tone } from "./components/Icon";
 
-export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "phpversions" | "servernames" | "update" | "status" | "accounts" | "adduser" | "packages" | "resellerpackages" | "domains" | "files" | "databases" | "dns" | "access" | "mail" | "security" | "api" | "apidocs" | "usage" | "protection" | "waf";
+export type Page = "dashboard" | "git" | "apps" | "backups" | "cron" | "php" | "phpversions" | "servernames" | "update" | "status" | "accounts" | "adduser" | "packages" | "resellerpackages" | "domains" | "files" | "databases" | "dns" | "access" | "mail" | "security" | "api" | "apidocs" | "usage" | "protection" | "waf" | "forwarders" | "autoresponders" | "vacation" | "spam" | "lists" | "mx";
 
 export type DomainTab = "settings" | "ssl" | "redirects" | "php" | "errors" | "protect";
 // What the Domains page should open on when it is reached from a tile.
@@ -13,8 +13,19 @@ export interface Section { title: string; tiles: Tile[] }
 
 export const pageTitles: Record<Page, string> = {
   dashboard: "Dashboard", apps: "Node.js Apps", git: "Git Deploy", backups: "Backups", cron: "Cron Jobs", php: "PHP INI Settings", phpversions: "PHP Versions", servernames: "Server Name and Nameservers", update: "Update Hostrix", status: "Server status", accounts: "Accounts", adduser: "Add new user", packages: "Packages", resellerpackages: "Reseller Packages", domains: "Domains",
-  files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", mail: "E-mail", security: "Password and Security", api: "API and MCP", apidocs: "API Documentation", usage: "Disk and Bandwidth Use", protection: "Server Protection", waf: "ModSecurity",
+  files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", mail: "E-mail", forwarders: "Forwarders", autoresponders: "Autoresponders", vacation: "Vacation Messages", spam: "SPAM Filters", lists: "Mailing Lists", mx: "MX Records", security: "Password and Security", api: "API and MCP", apidocs: "API Documentation", usage: "Disk and Bandwidth Use", protection: "Server Protection", waf: "ModSecurity",
 };
+
+// The same for every role; administrators and resellers pick the customer on the page.
+const emailSection: Section = { title: "E-mail", tiles: [
+  { label: "E-mail Accounts", page: "mail", icon: "mail", words: "mailbox imap smtp pop3 dkim spf webmail" },
+  { label: "Forwarders", page: "forwarders", icon: "signpost", words: "email forward redirect alias" },
+  { label: "Autoresponders", page: "autoresponders", icon: "mail", tone: "green", words: "email automatic reply" },
+  { label: "Vacation Messages", page: "vacation", icon: "phone", tone: "orange", words: "email holiday away out of office" },
+  { label: "SPAM Filters", page: "spam", icon: "shield", tone: "purple", words: "email junk block allow" },
+  { label: "Mailing Lists", page: "lists", icon: "users", words: "email group newsletter distribution" },
+  { label: "MX Records", page: "mx", icon: "dns", words: "email mail server dns" },
+] };
 
 // Customers manage one hosting account, so their tiles are grouped by what they do with it.
 const customerSections: Section[] = [
@@ -23,7 +34,6 @@ const customerSections: Section[] = [
     { label: "Subdomain Management", page: "domains", icon: "server", tone: "purple", add: "subdomain" },
     { label: "DNS Management", page: "dns", icon: "dns", tone: "purple", words: "zone nameserver dnssec mx txt" },
     { label: "SSL/TLS Certificates", page: "domains", icon: "shield", tone: "orange", tab: "ssl", words: "https letsencrypt wildcard" },
-    { label: "E-mail Accounts", page: "mail", icon: "mail", words: "mailbox imap smtp pop3 dkim spf" },
     { label: "Disk & Bandwidth", page: "usage", icon: "chart", tone: "green", words: "usage quota traffic space" },
     { label: "FTP Management", page: "access", icon: "upload", tone: "orange", words: "ftps" },
     { label: "Databases", page: "databases", icon: "database", words: "mysql mariadb users export import" },
@@ -32,6 +42,7 @@ const customerSections: Section[] = [
     { label: "Hotlink Protection", page: "domains", icon: "lock", tone: "purple", tab: "settings", words: "www https docroot" },
     { label: "PHP INI Settings", page: "php", icon: "php", words: "version memory limit upload size php.ini" },
   ] },
+  emailSection,
   { title: "Advanced Features", tiles: [
     { label: "API & MCP", page: "api", icon: "key", tone: "purple", words: "token ai assistant claude automation" },
     { label: "API Documentation", page: "apidocs", icon: "folder", tone: "purple", words: "api docs reference rest curl mcp help" },
@@ -81,10 +92,10 @@ export function sectionsFor(role: User["role"]): Section[] {
   out.push({ title: "Databases, DNS & Access", tiles: [
     { label: "Databases", page: "databases", icon: "database", words: "mysql mariadb phpmyadmin" },
     { label: "DNS Records", page: "dns", icon: "dns", words: "zone nameserver dnssec mx txt" },
-    { label: "E-mail Accounts", page: "mail", icon: "mail", words: "mailbox imap smtp pop3 dkim spf" },
     { label: "FTP Accounts", page: "access", icon: "upload", words: "ftps" },
     { label: "SSH Keys", page: "access", icon: "key", words: "sftp shell" },
   ] });
+  out.push(emailSection);
   if (admin) out.push({ title: "Server Manager", tiles: [
     { label: "Server Statistics", page: "status", icon: "chart", words: "cpu memory disk load" },
     { label: "Server Protection", page: "protection", icon: "shield", tone: "orange", words: "firewall nftables port block unblock ip ban fail2ban crowdsec modsecurity waf brute force security" },
