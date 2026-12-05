@@ -57,6 +57,10 @@ type Paths struct {
 	WebmailDir  string // /var/lib/hostrix-webmail (root owned): Roundcube's database, key and sign-in tokens
 	WebmailUser string // hostrix-webmail
 
+	FirewallDir  string // /var/lib/hostrix-firewall (root only): rules, blocks and pending changes
+	FirewallFile string // /etc/hostrix/firewall.nft: loaded at boot
+	GuardDir     string // /var/lib/hostrix-guard (root only): settings and install progress of the guards
+
 	// Self-update
 	PHPStateDir string // /var/lib/hostrix-php (root only, outside the API user's directory): PHP install progress
 
@@ -87,6 +91,7 @@ func DefaultPaths() Paths {
 		WebmailDir: "/var/lib/hostrix-webmail", WebmailUser: "hostrix-webmail",
 		PanelCert: "/etc/hostrix/tls/panel.crt", PanelKey: "/etc/hostrix/tls/panel.key",
 		FTPCert: "/etc/ssl/private/pure-ftpd.pem", MailTLSDir: "/etc/hostrix/mail",
+		FirewallDir: "/var/lib/hostrix-firewall", FirewallFile: "/etc/hostrix/firewall.nft", GuardDir: "/var/lib/hostrix-guard",
 		PHPStateDir: "/var/lib/hostrix-php", MailStateDir: "/var/lib/hostrix-mail-setup", UpdateURL: selfupdate.DefaultBaseURL, UpdateDir: "/var/lib/hostrix/updates", BinDir: "/usr/local/hostrix/bin"}
 }
 
@@ -110,6 +115,8 @@ type Env struct {
 
 	Download HTTPDoer // release downloads (fake in tests)
 	Signers  string   // OpenSSH allowed_signers for releases, compiled in
+
+	AdminPort, UserPort int // the panel's own ports: the firewall must keep them reachable
 
 	fsMu    sync.Mutex
 	fsSlots map[string]chan struct{}
@@ -213,6 +220,19 @@ func Registry() map[string]Spec {
 
 		proto.ActServerCertInfo:    {serverCertInfo, "admin"},
 		proto.ActServerCertInstall: {serverCertInstall, "admin"},
+
+		proto.ActFirewallStatus:  {firewallStatus, "admin"},
+		proto.ActFirewallSet:     {firewallSet, "admin"},
+		proto.ActFirewallConfirm: {firewallKeep, "admin"},
+		proto.ActFirewallRevert:  {firewallUndo, "admin"},
+		proto.ActFirewallBlock:   {firewallBlock, "admin"},
+		proto.ActFirewallUnblock: {firewallUnblock, "admin"},
+
+		proto.ActGuardStatus:  {guardStatusAction, "admin"},
+		proto.ActGuardInstall: {guardInstall, "admin"},
+		proto.ActGuardControl: {guardControl, "admin"},
+		proto.ActFail2banSet:  {fail2banSet, "admin"},
+		proto.ActWAFSet:       {wafSet, "admin"},
 
 		proto.ActUpdateCheck: {updateCheck, "admin"},
 		proto.ActUpdateApply: {updateApply, "admin"},
