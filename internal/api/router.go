@@ -8,18 +8,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 // Browsers do not separate cookies by port, so each listener needs its own session cookie.
 // With one shared name, signing in as a customer on :2083 silently replaced the administrator's
 // session on :2087 (and the other way round) in the same browser.
 const (
-	cookieName     = "__Host-hx_session" // admin listener
-	userCookieName = "__Host-hx_user"    // user listener
+	cookieName     = "__Host-rb_session" // admin listener
+	userCookieName = "__Host-rb_user"    // user listener
 )
 
 func (rt *router) sessionCookie() string {
@@ -375,7 +375,7 @@ func (rt *router) authenticate(r *http.Request) (*principal, int, string) {
 	ctx := r.Context()
 	if h := r.Header.Get("Authorization"); h != "" {
 		tok, ok := strings.CutPrefix(h, "Bearer ")
-		if !ok || !strings.HasPrefix(tok, "hx_") {
+		if !ok || !strings.HasPrefix(tok, "rb_") {
 			return nil, 401, "invalid authorization header"
 		}
 		t, err := s.Store.GetAPITokenByHash(ctx, crypto.SHA256Hex(tok))

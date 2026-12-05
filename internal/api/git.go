@@ -17,12 +17,12 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/gitspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/store"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/gitspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/store"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 const maxGitDeploys = 20
@@ -254,11 +254,11 @@ func (s *Server) newGitSecrets(g *store.GitDeploy, username string) error {
 	if err != nil {
 		return err
 	}
-	blk, err := ssh.MarshalPrivateKey(priv, "hostrix-deploy-"+username)
+	blk, err := ssh.MarshalPrivateKey(priv, "ronbd-deploy-"+username)
 	if err != nil {
 		return err
 	}
-	g.PublicKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sp))) + " hostrix-deploy-" + username
+	g.PublicKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sp))) + " ronbd-deploy-" + username
 	if g.KeyEnc, err = s.Key.Seal(pem.EncodeToMemory(blk), gitKeyAAD(g.UserID)); err != nil {
 		return err
 	}

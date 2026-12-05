@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"regexp"
 
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/store"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/store"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 var rePkgName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 _.-]{0,39}$`)
@@ -142,7 +142,7 @@ func (rt *router) packageUpdate(w http.ResponseWriter, r *http.Request, p *princ
 		return
 	}
 	// Limits of existing accounts are NOT changed implicitly: they are re-applied per account
-	// via PATCH /accounts/{id} or `hostrixctl local reconcile` (Phase 3) to avoid mass changes.
+	// via PATCH /accounts/{id} or `ronbdctl local reconcile` (Phase 3) to avoid mass changes.
 	rt.s.auditLog(r, p, "package.update", "package", idStr(pkg.ID), "success", nil)
 	writeJSON(w, 200, map[string]any{"package": pkg})
 }

@@ -3,7 +3,7 @@
 a browser does."""
 import html, http.cookiejar, imaplib, json, os, re, smtplib, ssl, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
-TLS = ssl.create_default_context(cafile="/etc/hostrix/tls/panel.crt")  # panel and webmail share it
+TLS = ssl.create_default_context(cafile="/etc/ronbd/tls/panel.crt")  # panel and webmail share it
 MAILTLS = ssl.create_default_context()
 MAILTLS.check_hostname, MAILTLS.verify_mode = False, ssl.CERT_NONE  # the mail certificate names the host only
 BOX, BOXPASS = "info@example.test", "mailbox-password-123"
@@ -100,7 +100,7 @@ def smtp(host, password):
 
 
 admin = Browser("https://127.0.0.1:2087")
-admin.login("admin", os.environ["HX_PASS"])
+admin.login("admin", os.environ["RB_PASS"])
 pk = admin.api("POST", "/api/v1/packages", {"name": "W", "disk_mb": 512, "memory_mb": 256, "cpu_percent": 50, "max_processes": 150,
                                             "max_domains": 2, "max_subdomains": 2, "max_aliases": 2, "php_max_children": 4}, 201)
 acc = admin.api("POST", "/api/v1/accounts", {"username": "wmuser", "email": "w@example.com", "password": "longenoughpassword",
@@ -130,7 +130,7 @@ cid = re.search(r"_id=([0-9a-f]+)", h["Location"]).group(1)
 rt = re.search(r'"request_token":"([^"]+)"', page).group(1)
 identity = re.search(r'<select[^>]*name="_from"[^>]*>\s*<option value="(\d+)"', page) or re.search(r'name="_from"[^>]*value="(\d+)"', page)
 check(identity is not None, "compose page has the sender")
-subject = "hostrix-webmail-%d" % int(time.time())
+subject = "ronbd-webmail-%d" % int(time.time())
 st, page, _ = w.form("/?_task=mail&_action=send&_framed=1", {"_token": rt, "_task": "mail", "_action": "send", "_id": cid,
                      "_from": identity.group(1), "_to": BOX, "_subject": subject, "_message": "hello from webmail", "_is_html": "0",
                      "_store_target": "Sent"}, [("X-Roundcube-Request", rt)])
@@ -151,20 +151,20 @@ check(found, "the message arrives in the inbox")
 r = user.api("POST", f"/api/v1/mail/mailboxes/{box}/webmail")
 check(r["url"] == "https://127.0.0.1:2095/?_task=login" and r["token"] not in r["url"], "the panel hands out a token")
 foreign = webmail()
-st, page, h = foreign.form("/?_task=login", {"_hostrix_token": r["token"]}, [("Sec-Fetch-Site", "cross-site")])
+st, page, h = foreign.form("/?_task=login", {"_ronbd_token": r["token"]}, [("Sec-Fetch-Site", "cross-site")])
 check(st not in (302, 303), "another site cannot use a token")
 w = webmail()
-st, _, h = w.form("/?_task=login", {"_hostrix_token": r["token"]}, [("Sec-Fetch-Site", "same-site")])
+st, _, h = w.form("/?_task=login", {"_ronbd_token": r["token"]}, [("Sec-Fetch-Site", "same-site")])
 signed_in(w, st, h, "one click")
 again = webmail()
-st, page, h = again.form("/?_task=login", {"_hostrix_token": r["token"]})
+st, page, h = again.form("/?_task=login", {"_ronbd_token": r["token"]})
 check(st not in (302, 303) and "invalid or has expired" in page, f"a token works once ({st})")
-st, _, h = w.form("/?_task=login", {"_hostrix_token": user.api("POST", f"/api/v1/mail/mailboxes/{box}/webmail")["token"]})
+st, _, h = w.form("/?_task=login", {"_ronbd_token": user.api("POST", f"/api/v1/mail/mailboxes/{box}/webmail")["token"]})
 signed_in(w, st, h, "one click while signed in")
 
 # --- the temporary password behind it
 r = user.api("POST", f"/api/v1/mail/mailboxes/{box}/webmail")
-temp = json.load(open("/var/lib/hostrix-webmail/sso/" + r["token"]))["pass"]
+temp = json.load(open("/var/lib/ronbd-webmail/sso/" + r["token"]))["pass"]
 ip = subprocess.check_output(["hostname", "-I"]).split()[0].decode()
 check(imap("127.0.0.1", temp) and smtp("127.0.0.1", temp), "temporary password works on this machine")
 check(not imap(ip, temp, True) and not smtp(ip, temp), "temporary password refused from the network")
@@ -172,5 +172,5 @@ check(imap(ip, BOXPASS, True), "mailbox password still works from the network")
 user.api("PATCH", f"/api/v1/mail/mailboxes/{box}", {"status": "suspended"})
 user.api("PATCH", f"/api/v1/mail/mailboxes/{box}", {"status": "active"})
 check(not imap("127.0.0.1", temp), "suspending the mailbox ends the temporary password")
-for f in ("/var/lib/hostrix/agent/journal.jsonl",):
+for f in ("/var/lib/ronbd/agent/journal.jsonl",):
     check(temp not in open(f).read() and r["token"] not in open(f).read(), "no secrets in the journal")

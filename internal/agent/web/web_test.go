@@ -5,13 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
-var testEnv = Env{HomeBase: "/home", VhostDir: "/etc/nginx/hostrix.d", CertDir: "/etc/hostrix/certs", HtpasswdDir: "/etc/hostrix/htpasswd",
-	LogDir: "/var/log/hostrix-web", AcmeWebroot: "/var/lib/hostrix/acme-webroot", WebUser: "www-data",
-	PHPSock: func(v string, uid int64) string { return "/run/php/hx-u" + itoa(uid) + "-" + v + ".sock" }}
+var testEnv = Env{HomeBase: "/home", VhostDir: "/etc/nginx/ronbd.d", CertDir: "/etc/ronbd/certs", HtpasswdDir: "/etc/ronbd/htpasswd",
+	LogDir: "/var/log/ronbd-web", AcmeWebroot: "/var/lib/ronbd/acme-webroot", WebUser: "www-data",
+	PHPSock: func(v string, uid int64) string { return "/run/php/rb-u" + itoa(uid) + "-" + v + ".sock" }}
 
 func itoa(i int64) string {
 	return strings.TrimSpace(strings.ReplaceAll(strings.Repeat(" ", 0)+fmtInt(i), " ", ""))
@@ -40,7 +40,7 @@ func TestStaticSiteRender(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"# hostrix-owner: 10000", "# hostrix-domain: example.com",
+		"# ronbd-owner: 10000", "# ronbd-domain: example.com",
 		"listen 80;", "listen [::]:80;", "server_name example.com www.example.com;",
 		"root /home/alice/public_html;", "disable_symlinks if_not_owner from=$document_root;",
 		"location ^~ /.well-known/acme-challenge/", "try_files $uri $uri/ =404;", `location ~ /\.(?!well-known/) { deny all; }`,
@@ -64,7 +64,7 @@ func TestPHPSiteWithSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"fastcgi_pass unix:/run/php/hx-u10000-8.3.sock;", `fastcgi_param PHP_VALUE "memory_limit=256M\nupload_max_filesize=64M";`,
+	for _, want := range []string{"fastcgi_pass unix:/run/php/rb-u10000-8.3.sock;", `fastcgi_param PHP_VALUE "memory_limit=256M\nupload_max_filesize=64M";`,
 		"try_files $uri $uri/ /index.php?$args;", "location ~ \\.php$ {"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
@@ -76,8 +76,8 @@ func TestHTTPSForceAndWWWModes(t *testing.T) {
 	s := baseSpec()
 	s.SSL, s.ForceHTTPS = true, true
 	out, _ := RenderVhost(testEnv, &s)
-	for _, want := range []string{"listen 443 ssl http2;", "ssl_certificate /etc/hostrix/certs/example.com/fullchain.pem;",
-		"ssl_certificate_key /etc/hostrix/certs/example.com/privkey.pem;", "return 301 https://$host$request_uri;"} {
+	for _, want := range []string{"listen 443 ssl http2;", "ssl_certificate /etc/ronbd/certs/example.com/fullchain.pem;",
+		"ssl_certificate_key /etc/ronbd/certs/example.com/privkey.pem;", "return 301 https://$host$request_uri;"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
@@ -126,7 +126,7 @@ func TestAliasesRedirectsErrorPagesHotlinkProtected(t *testing.T) {
 		"location ^~ /old {", `return 302 "https://example.net/new";`,
 		"error_page 404 /errors/404.html;", "location = /errors/404.html { internal; }",
 		`location ~* \.(jpg|png)$ {`, "valid_referers none blocked server_names partner.com;",
-		`auth_basic "Staff area";`, "auth_basic_user_file /etc/hostrix/htpasswd/example.com/0.htpasswd;", "location ^~ /admin/ {",
+		`auth_basic "Staff area";`, "auth_basic_user_file /etc/ronbd/htpasswd/example.com/0.htpasswd;", "location ^~ /admin/ {",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
@@ -157,7 +157,7 @@ func TestPoolRender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"[u10000]", "user = alice", "group = alice", "listen = /run/php/hx-u10000-8.3.sock", "listen.owner = www-data",
+	for _, want := range []string{"[u10000]", "user = alice", "group = alice", "listen = /run/php/rb-u10000-8.3.sock", "listen.owner = www-data",
 		"pm.max_children = 6", "pm = ondemand", "open_basedir] = /home/alice/:", "upload_tmp_dir] = /home/alice/tmp", "disable_functions] = exec,"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("pool missing %q:\n%s", want, out)
@@ -262,11 +262,11 @@ func TestPHPValueDeterministic(t *testing.T) {
 }
 
 func TestBaseConf(t *testing.T) {
-	out, err := RenderBaseConf("/etc/nginx/hostrix.d", "/var/lib/hostrix/acme-webroot")
+	out, err := RenderBaseConf("/etc/nginx/ronbd.d", "/var/lib/ronbd/acme-webroot")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"include /etc/nginx/hostrix.d/*.conf;", "ssl_reject_handshake on;", "return 444;", "root /var/lib/hostrix/acme-webroot;", "server_tokens off;"} {
+	for _, want := range []string{"include /etc/nginx/ronbd.d/*.conf;", "ssl_reject_handshake on;", "return 444;", "root /var/lib/ronbd/acme-webroot;", "server_tokens off;"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("base conf missing %q", want)
 		}

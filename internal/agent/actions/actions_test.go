@@ -9,10 +9,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/platform"
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // fakeRunner simulates the handful of system tools the account actions use.
@@ -129,7 +129,7 @@ func TestAccountCreate(t *testing.T) {
 			t.Errorf("useradd command malformed: %s", c)
 		}
 	}
-	conf, err := os.ReadFile(filepath.Join(e.Paths.SystemdDir, "user-10000.slice.d", "50-hostrix.conf"))
+	conf, err := os.ReadFile(filepath.Join(e.Paths.SystemdDir, "user-10000.slice.d", "50-ronbd.conf"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestAccountCreateRollsBack(t *testing.T) {
 	if f.called("userdel --remove alice") != 1 || f.called("groupdel alice") != 1 {
 		t.Errorf("rollback did not remove user/group: %v", f.calls)
 	}
-	if _, serr := os.Stat(filepath.Join(e.Paths.SystemdDir, "user-10000.slice.d", "50-hostrix.conf")); !os.IsNotExist(serr) {
+	if _, serr := os.Stat(filepath.Join(e.Paths.SystemdDir, "user-10000.slice.d", "50-ronbd.conf")); !os.IsNotExist(serr) {
 		t.Error("drop-in must be removed on rollback")
 	}
 	if _, ok := f.users["alice"]; ok {
@@ -296,7 +296,7 @@ func TestServiceControlRules(t *testing.T) {
 	if f.called("systemctl restart nginx.service") != 1 {
 		t.Errorf("calls: %v", f.calls)
 	}
-	for _, a := range []proto.ServiceControlArgs{{Name: "hostrix-agent", Op: "stop"}, {Name: "hostrix-api", Op: "stop"}, {Name: "sshd; reboot", Op: "stop"}, {Name: "nginx", Op: "disable"}, {Name: "../../x", Op: "start"}} {
+	for _, a := range []proto.ServiceControlArgs{{Name: "ronbd-agent", Op: "stop"}, {Name: "ronbd-api", Op: "stop"}, {Name: "sshd; reboot", Op: "stop"}, {Name: "nginx", Op: "disable"}, {Name: "../../x", Op: "start"}} {
 		if _, err := serviceControl(ctx, e, raw(t, a)); err == nil {
 			t.Errorf("%+v accepted", a)
 		}

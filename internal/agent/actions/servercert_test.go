@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/certs"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/certs"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // serviceRunner answers the two questions the certificate actions ask and records everything.
@@ -24,7 +24,7 @@ func (r serviceRunner) Run(ctx context.Context, c execx.Cmd) (execx.Result, erro
 	switch {
 	case res.Code != 0 && c.Bin != "getent":
 	case c.Bin == "getent" && c.Args[0] == "group":
-		return execx.Result{Stdout: "hostrix:x:987:\n"}, nil
+		return execx.Result{Stdout: "ronbd:x:987:\n"}, nil
 	case c.Bin == "postconf":
 		return execx.Result{Stdout: r.mailHost + "\n"}, nil
 	}

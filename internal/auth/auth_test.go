@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 var fast = Params{Memory: 8, Time: 1, Threads: 1, KeyLen: 32, SaltLen: 16}

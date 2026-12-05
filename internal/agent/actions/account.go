@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 const (
@@ -155,7 +155,7 @@ func accountCreate(ctx context.Context, e *Env, raw json.RawMessage) (any, error
 
 func renderSlice(l proto.Limits) []byte {
 	var b strings.Builder
-	b.WriteString("# Managed by Hostrix - changes are overwritten\n[Slice]\n")
+	b.WriteString("# Managed by RonBD - changes are overwritten\n[Slice]\n")
 	if l.CPUPercent > 0 {
 		fmt.Fprintf(&b, "CPUQuota=%d%%\n", l.CPUPercent)
 	}
@@ -182,7 +182,7 @@ func (e *Env) applyLimits(ctx context.Context, tx *txn.Tx, name string, uid int6
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	if err := txn.WriteFileTx(tx, filepath.Join(dir, "50-hostrix.conf"), renderSlice(l), 0o644); err != nil {
+	if err := txn.WriteFileTx(tx, filepath.Join(dir, "50-ronbd.conf"), renderSlice(l), 0o644); err != nil {
 		return nil, err
 	}
 	tx.OnRollback(func() error { _, err := e.run(ctx, "systemctl", "daemon-reload"); return err })
@@ -237,7 +237,7 @@ func (e *Env) requireAccount(ctx context.Context, name string, uid int64) (*pwEn
 		return nil, perr(proto.CodeNotFound, "account %q does not exist", name)
 	}
 	if p.UID != uid || p.UID < minUID || p.UID > maxUID || p.Home != e.home(name) {
-		return nil, perr(proto.CodeForbidden, "%q is not a Hostrix-managed account", name)
+		return nil, perr(proto.CodeForbidden, "%q is not a RonBD-managed account", name)
 	}
 	return p, nil
 }

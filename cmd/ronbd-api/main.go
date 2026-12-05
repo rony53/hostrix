@@ -1,4 +1,4 @@
-// hostrix-api is the unprivileged panel API + embedded UI.
+// ronbd-api is the unprivileged panel API + embedded UI.
 package main
 
 import (
@@ -11,21 +11,21 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hostrix/hostrix/db"
-	"github.com/hostrix/hostrix/internal/acme"
-	"github.com/hostrix/hostrix/internal/agentclient"
-	"github.com/hostrix/hostrix/internal/api"
-	"github.com/hostrix/hostrix/internal/audit"
-	"github.com/hostrix/hostrix/internal/config"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/store"
-	"github.com/hostrix/hostrix/internal/sysinfo"
-	"github.com/hostrix/hostrix/internal/version"
-	"github.com/hostrix/hostrix/web"
+	"github.com/ronbd/ronbd/db"
+	"github.com/ronbd/ronbd/internal/acme"
+	"github.com/ronbd/ronbd/internal/agentclient"
+	"github.com/ronbd/ronbd/internal/api"
+	"github.com/ronbd/ronbd/internal/audit"
+	"github.com/ronbd/ronbd/internal/config"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/store"
+	"github.com/ronbd/ronbd/internal/sysinfo"
+	"github.com/ronbd/ronbd/internal/version"
+	"github.com/ronbd/ronbd/web"
 )
 
 func main() {
-	cfgPath := flag.String("config", "/etc/hostrix/hostrix.toml", "path to hostrix.toml")
+	cfgPath := flag.String("config", "/etc/ronbd/ronbd.toml", "path to ronbd.toml")
 	showVer := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 	if *showVer {
@@ -101,6 +101,6 @@ func run(log *slog.Logger, cfgPath string) error {
 	go srv.RunRenewals(ctx)
 	go srv.RunBackups(ctx)
 	go srv.RunUsage(ctx)
-	log.Info("hostrix-api starting", "version", version.String())
+	log.Info("ronbd-api starting", "version", version.String())
 	return srv.ListenAndServe(ctx)
 }

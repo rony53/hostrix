@@ -29,7 +29,7 @@ var reserved = map[string]bool{
 	"sync": true, "games": true, "man": true, "lp": true, "mail": true, "news": true, "uucp": true,
 	"proxy": true, "backup": true, "list": true, "irc": true, "nobody": true, "sshd": true,
 	"nginx": true, "apache": true, "mysql": true, "mariadb": true, "postfix": true, "dovecot": true,
-	"dovenull": true, "vmail": true, "pdns": true, "redis": true, "postgres": true, "hostrix": true,
+	"dovenull": true, "vmail": true, "pdns": true, "redis": true, "postgres": true, "ronbd": true,
 	"clamav": true, "rspamd": true, "opendkim": true, "systemd": true, "ftp": true, "www": true,
 	"wwwdata": true, "operator": true, "test": true, "user": true,
 }

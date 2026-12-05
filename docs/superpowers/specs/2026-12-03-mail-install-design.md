@@ -15,10 +15,10 @@ page and under Services on Server status, shown while no mail server is set up.
 ## Calls made while building
 - The host name needs at least three labels and must not be a hosted domain: Postfix cannot
   deliver mailboxes for its own host name.
-- A Postfix that Hostrix did not set up is never overwritten.
+- A Postfix that RonBD did not set up is never overwritten.
 - A failed setup leaves postfix, dovecot and rspamd stopped and disabled.
 - Mail and PHP installations wait for each other.
-- Progress is kept in `/var/lib/hostrix-mail-setup` (root only).
+- Progress is kept in `/var/lib/ronbd-mail-setup` (root only).
 
 ## Approaches
 Reusing the installer steps in a separate unit (chosen). Showing a command to copy was rejected:

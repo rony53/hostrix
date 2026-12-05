@@ -1,15 +1,15 @@
 <?php
 /**
- * Hostrix one-click sign-in for Roundcube (managed file: changes are overwritten).
+ * RonBD one-click sign-in for Roundcube (managed file: changes are overwritten).
  *
  * The panel asks the root agent for a single-use token; the browser POSTs it here once. The token
  * names a file holding the mailbox address and a temporary password for it.
  */
-class hostrix_sso extends rcube_plugin
+class ronbd_sso extends rcube_plugin
 {
     public $task = 'login';
 
-    private const DIR = '/var/lib/hostrix-webmail/sso/';
+    private const DIR = '/var/lib/ronbd-webmail/sso/';
 
     public function init()
     {
@@ -57,11 +57,11 @@ class hostrix_sso extends rcube_plugin
 
     private function token(): ?string
     {
-        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !isset($_POST['_hostrix_token'])) {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !isset($_POST['_ronbd_token'])) {
             return null;
         }
 
-        return is_string($_POST['_hostrix_token']) ? $_POST['_hostrix_token'] : '';
+        return is_string($_POST['_ronbd_token']) ? $_POST['_ronbd_token'] : '';
     }
 
     private function consume(string $token): ?array

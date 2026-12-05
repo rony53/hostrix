@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/dbspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/store"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/dbspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/store"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 // dbHosts lists the MariaDB host patterns an account's database users may connect from.
@@ -550,7 +550,7 @@ func (rt *router) dbSSO(w http.ResponseWriter, r *http.Request, p *principal) {
 	port, _ := strconv.Atoi(s.Store.GetSetting(ctx, "pma.port", "2096"))
 	s.auditLog(r, p, "db.sso", "account", idStr(o.ID), "success", nil)
 	// the token is POSTed by the browser to phpMyAdmin (never put in a URL)
-	writeJSON(w, 200, map[string]any{"url": fmt.Sprintf("https://%s/hostrix-signon.php", net.JoinHostPort(host, strconv.Itoa(port))), "token": out.Token, "expires_in": out.ExpiresIn})
+	writeJSON(w, 200, map[string]any{"url": fmt.Sprintf("https://%s/ronbd-signon.php", net.JoinHostPort(host, strconv.Itoa(port))), "token": out.Token, "expires_in": out.ExpiresIn})
 }
 
 // ---- MariaDB remote listening (admin) ----

@@ -9,10 +9,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/install/phprepo"
-	"github.com/hostrix/hostrix/internal/agent/platform"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/install/phprepo"
+	"github.com/ronbd/ronbd/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // PHPOptions describes adding one PHP version to an installed server.
@@ -27,7 +27,7 @@ type PHPOptions struct {
 // With the repository added, its newer unversioned packages would otherwise win: a re-run of the
 // panel installer ("apt-get install php-fpm ...") would silently add the newest PHP. Versioned
 // packages and php-common stay installable from it.
-const ondrejPin = `# Managed by Hostrix: unversioned PHP packages stay the distribution's.
+const ondrejPin = `# Managed by RonBD: unversioned PHP packages stay the distribution's.
 Package: php php-fpm php-cli php-cgi php-dev php-mysql php-curl php-mbstring php-xml php-zip php-gd php-intl php-bcmath php-sqlite3 libapache2-mod-php
 Pin: release o=LP-PPA-ondrej-php
 Pin-Priority: -1
@@ -67,7 +67,7 @@ func InstallPHP(ctx context.Context, o PHPOptions) (err error) {
 	if err := run(15*time.Minute, "dpkg", "--force-confold", "--configure", "-a"); err != nil {
 		fmt.Fprintf(o.Out, "WARNING: could not finish earlier package work: %v\n", err)
 	}
-	pin := in.path("/etc/apt/preferences.d/hostrix-ondrej-php")
+	pin := in.path("/etc/apt/preferences.d/ronbd-ondrej-php")
 	if err := os.MkdirAll(filepath.Dir(pin), 0o755); err != nil {
 		return err
 	}
@@ -99,7 +99,7 @@ func InstallPHP(ctx context.Context, o PHPOptions) (err error) {
 	pools := in.path(o.Plat.PHPPoolDir(o.Version))
 	www := filepath.Join(pools, "www.conf") // would run as the web server user
 	disableWWW := func() error {
-		if err := os.Rename(www, www+".disabled-by-hostrix"); err != nil && !os.IsNotExist(err) {
+		if err := os.Rename(www, www+".disabled-by-ronbd"); err != nil && !os.IsNotExist(err) {
 			return err
 		}
 		return nil
@@ -125,7 +125,7 @@ func InstallPHP(ctx context.Context, o PHPOptions) (err error) {
 		return err
 	}
 	// the idle pool goes in first: PHP-FPM refuses to start without any pool
-	if err := writeIdlePool(pools, "/run/php/hostrix-idle-"+o.Version+".sock"); err != nil {
+	if err := writeIdlePool(pools, "/run/php/ronbd-idle-"+o.Version+".sock"); err != nil {
 		return err
 	}
 	if err := disableWWW(); err != nil {

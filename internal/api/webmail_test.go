@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 func (w *webFix) enableWebmail(t *testing.T) {

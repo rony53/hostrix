@@ -28,7 +28,7 @@ type Store struct {
 	wmu sync.Mutex
 }
 
-// Open opens (creating if needed) a SQLite database with the Hostrix pragmas.
+// Open opens (creating if needed) a SQLite database with the RonBD pragmas.
 func Open(path string) (*Store, error) {
 	dsn := "file:" + filepath.ToSlash(path) +
 		"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)" +

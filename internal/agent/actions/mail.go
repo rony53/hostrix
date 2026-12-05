@@ -14,11 +14,11 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/mailspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
-	"github.com/hostrix/hostrix/internal/webspec"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/mailspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
+	"github.com/ronbd/ronbd/internal/webspec"
 )
 
 // ---- E-mail (Postfix, Dovecot, Rspamd) ----
@@ -27,8 +27,8 @@ import (
 // agent writes; Rspamd reads the DKIM keys from a directory next to it.
 
 const (
-	mailGroup  = "postfix"      // group of the projection database: postfix's own (it drops others); dovecot joins it
-	rspamdUser = "_rspamd"      // may read the DKIM keys
+	mailGroup  = "postfix" // group of the projection database: postfix's own (it drops others); dovecot joins it
+	rspamdUser = "_rspamd" // may read the DKIM keys
 
 	maxMailDomains = 500
 	maxMailboxes   = 5000

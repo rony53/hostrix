@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/audit"
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/store"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/audit"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/store"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 type loginReq struct {
@@ -232,7 +232,7 @@ func (rt *router) totpEnroll(w http.ResponseWriter, r *http.Request, p *principa
 		s.fail(w, r, err, false)
 		return
 	}
-	brand := s.Store.GetSetting(r.Context(), "brand.name", "Hostrix")
+	brand := s.Store.GetSetting(r.Context(), "brand.name", "RonBD")
 	writeJSON(w, 200, map[string]string{"secret": secret, "otpauth_url": auth.OTPAuthURL(brand, p.User.Username, secret)})
 }
 
@@ -347,7 +347,7 @@ func (rt *router) tokenCreate(w http.ResponseWriter, r *http.Request, p *princip
 		writeProblem(w, 422, "validation", "Validation failed", "expires_in_days must be 0-3650", nil)
 		return
 	}
-	raw := "hx_" + crypto.RandomToken(32)
+	raw := "rb_" + crypto.RandomToken(32)
 	t := store.APIToken{UserID: p.User.ID, Name: req.Name, TokenHash: crypto.SHA256Hex(raw), Prefix: raw[:11], Scopes: jsonArray(req.Scopes)}
 	enc, err := s.Key.Seal([]byte(raw), apiTokenAAD(p.User.ID, t.TokenHash))
 	if err != nil {
@@ -432,6 +432,6 @@ func (s *Server) writeWrongPort(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusForbidden)
-	_ = json.NewEncoder(w).Encode(problem{Type: "urn:hostrix:error:wrong_port", Title: "Forbidden", Status: http.StatusForbidden,
+	_ = json.NewEncoder(w).Encode(problem{Type: "urn:ronbd:error:wrong_port", Title: "Forbidden", Status: http.StatusForbidden,
 		Code: "wrong_port", Detail: "administrators and resellers must use the admin port", AdminPort: port})
 }

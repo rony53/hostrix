@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/platform"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 func cmd(bin string, args ...string) execx.Cmd { return execx.Cmd{Bin: bin, Args: args} }
@@ -18,7 +18,7 @@ var serviceOps = map[string]bool{"start": true, "stop": true, "restart": true, "
 
 // protected units may be inspected but never stopped/restarted through the panel: stopping
 // the agent would strand the panel, and the API restarts itself via the updater (Phase 7).
-var protected = map[string]bool{"hostrix-agent": true, "hostrix-api": true}
+var protected = map[string]bool{"ronbd-agent": true, "ronbd-api": true}
 
 func serviceStatus(ctx context.Context, e *Env, _ json.RawMessage) (any, error) {
 	var out proto.ServiceStatusResult

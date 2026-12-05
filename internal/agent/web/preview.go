@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"html/template"
 
-	"github.com/hostrix/hostrix/templates"
+	"github.com/ronbd/ronbd/templates"
 )
 
 var previewTmpl = template.Must(template.ParseFS(templates.FS, "web/preview.html.tmpl"))

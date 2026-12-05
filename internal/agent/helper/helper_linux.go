@@ -1,6 +1,6 @@
 //go:build linux
 
-// Package helper is the body of `hostrix-agent helper`: it runs as the TENANT's uid (never root),
+// Package helper is the body of `ronbd-agent helper`: it runs as the TENANT's uid (never root),
 // reads one JSON request on stdin and executes it inside the tenant's home using fsjail.
 package helper
 
@@ -13,8 +13,8 @@ import (
 	"regexp"
 	"syscall"
 
-	"github.com/hostrix/hostrix/internal/fsjail"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/fsjail"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 var reHome = regexp.MustCompile(`^/home/[a-z][a-z0-9]{2,23}$`)

@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 func bad(format string, a ...any) error {
@@ -141,6 +141,6 @@ func EscapeGrantDB(name string) string {
 // The agent only ever receives this hash, so no plaintext database password crosses the socket or is stored.
 func NativeHash(password string) string {
 	h1 := sha1.Sum([]byte(password)) //nolint:gosec // G401: required by mysql_native_password
-	h2 := sha1.Sum(h1[:]) //nolint:gosec // G401: required by mysql_native_password
+	h2 := sha1.Sum(h1[:])            //nolint:gosec // G401: required by mysql_native_password
 	return "*" + strings.ToUpper(hex.EncodeToString(h2[:]))
 }

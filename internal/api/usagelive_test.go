@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/sysinfo"
+	"github.com/ronbd/ronbd/internal/sysinfo"
 )
 
 func TestLiveUsageShowsOnlyAccountsTheCallerMaySee(t *testing.T) {

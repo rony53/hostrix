@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/guardfiles"
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/fwspec"
-	"github.com/hostrix/hostrix/internal/mailspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/agent/guardfiles"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/fwspec"
+	"github.com/ronbd/ronbd/internal/mailspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 const (
@@ -42,7 +42,7 @@ var guardUnits = map[string][]string{
 	proto.ToolCrowdSec: {"crowdsec-firewall-bouncer.service", "crowdsec.service"},
 }
 
-func guardUnit(tool string) string { return "hostrix-guard-" + tool }
+func guardUnit(tool string) string { return "ronbd-guard-" + tool }
 
 // guardSupported: the packages and file layout have been tried on Ubuntu 24.04.
 func (e *Env) guardSupported() bool {
@@ -275,7 +275,7 @@ func guardInstall(ctx context.Context, e *Env, raw json.RawMessage) (any, error)
 	case state == "queued" || state == "installing":
 		return nil, perr(proto.CodeConflict, "%s is already being installed", a.Tool)
 	case state == "" && e.installedFile(guardPrograms[a.Tool]): // somebody set it up themselves
-		return nil, perr(proto.CodeConflict, "%s is already installed on this server and was not set up by Hostrix; it is left alone", a.Tool)
+		return nil, perr(proto.CodeConflict, "%s is already installed on this server and was not set up by RonBD; it is left alone", a.Tool)
 	case state == "done":
 		return nil, perr(proto.CodeConflict, "%s is already installed", a.Tool)
 	}
@@ -283,7 +283,7 @@ func guardInstall(ctx context.Context, e *Env, raw json.RawMessage) (any, error)
 		return nil, err
 	}
 	if _, err := e.run(ctx, "systemd-run", "--unit="+guardUnit(a.Tool), "--collect",
-		filepath.Join(e.Paths.BinDir, "hostrix-agent"), "guard-install", "--tool", a.Tool); err != nil {
+		filepath.Join(e.Paths.BinDir, "ronbd-agent"), "guard-install", "--tool", a.Tool); err != nil {
 		_ = WriteInstallState(e.Paths.GuardDir, a.Tool, "failed", "could not start the installer")
 		return nil, err
 	}

@@ -1,5 +1,5 @@
 <?php
-// Hostrix single sign-on for phpMyAdmin (managed file: changes are overwritten by upgrades).
+// RonBD single sign-on for phpMyAdmin (managed file: changes are overwritten by upgrades).
 // The panel asks the root agent for a one-time token; the user's browser POSTs it here exactly once.
 declare(strict_types=1);
 
@@ -18,7 +18,7 @@ $token = $_POST['token'] ?? '';
 if (!is_string($token) || !preg_match('/^[A-Za-z0-9_-]{43}$/', $token)) {
     fail(400, 'invalid token');
 }
-$dir = '/var/lib/hostrix/pma/sso/';
+$dir = '/var/lib/ronbd/pma/sso/';
 $tmp = $dir . '.used-' . bin2hex(random_bytes(8));
 // rename() is atomic: of two concurrent requests with the same token only one can succeed.
 if (!@rename($dir . $token, $tmp)) {
@@ -30,7 +30,7 @@ if (!is_array($data) || (int)($data['exp'] ?? 0) < time() || !is_string($data['u
     fail(403, 'token expired');
 }
 
-session_name('HostrixPMA');
+session_name('RonBDPMA');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
 session_start();
 $_SESSION['PMA_single_signon_user'] = $data['user'];

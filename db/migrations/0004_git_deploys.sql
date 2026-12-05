@@ -1,5 +1,5 @@
 -- +goose Up
--- Phase 6: Git deployments. AUTOINCREMENT: an id is never reused, because ~/.hostrix-git-<id> outlives the row.
+-- Phase 6: Git deployments. AUTOINCREMENT: an id is never reused, because ~/.ronbd-git-<id> outlives the row.
 CREATE TABLE git_deploys (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

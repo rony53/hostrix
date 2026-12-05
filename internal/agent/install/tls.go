@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/certs"
+	"github.com/ronbd/ronbd/internal/certs"
 )
 
 // primaryIP returns the first non-loopback global unicast address (for the printed URL / SANs).
@@ -40,7 +40,7 @@ func selfSigned(host string, ips []net.IP, valid time.Duration) (certPEM, keyPEM
 }
 
 func (in *installer) tls(ctx context.Context) error {
-	_, gid, err := in.hostrixIDs()
+	_, gid, err := in.ronbdIDs()
 	if err != nil {
 		return err
 	}
@@ -67,5 +67,5 @@ func (in *installer) tls(ctx context.Context) error {
 	if err := os.Chmod(key, 0o440); err != nil {
 		return err
 	}
-	return os.Chown(key, in.rootUID(), gid) // root-owned, readable by the hostrix group only
+	return os.Chown(key, in.rootUID(), gid) // root-owned, readable by the ronbd group only
 }

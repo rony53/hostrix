@@ -1,4 +1,4 @@
-// hostrixctl is the command-line client. Remote commands use the REST API with a bearer token;
+// ronbdctl is the command-line client. Remote commands use the REST API with a bearer token;
 // `local` subcommands run on the server as root for recovery and diagnostics.
 package main
 
@@ -17,12 +17,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/version"
+	"github.com/ronbd/ronbd/internal/version"
 )
 
-const usage = `hostrixctl - Hostrix command-line client
+const usage = `ronbdctl - RonBD command-line client
 
-Environment:  HOSTRIX_URL (default https://127.0.0.1:2087)   HOSTRIX_TOKEN (API token, hx_...)
+Environment:  RONBD_URL (default https://127.0.0.1:2087)   RONBD_TOKEN (API token, rb_...)
 
 Remote commands (need a token):
   accounts list
@@ -39,13 +39,13 @@ Local commands (run as root on the server):
   local doctor
 
 Global flags (before the command):
-  --ca-file PATH   trust this certificate (e.g. /etc/hostrix/tls/panel.crt for the self-signed panel cert;
-                   env HOSTRIX_CA_FILE). TLS verification is never disabled.
-  hostrixctl version
+  --ca-file PATH   trust this certificate (e.g. /etc/ronbd/tls/panel.crt for the self-signed panel cert;
+                   env RONBD_CA_FILE). TLS verification is never disabled.
+  ronbdctl version
 `
 
 func main() {
-	caFile := os.Getenv("HOSTRIX_CA_FILE")
+	caFile := os.Getenv("RONBD_CA_FILE")
 	args := os.Args[1:]
 	for len(args) > 0 && strings.HasPrefix(args[0], "--") {
 		switch {
@@ -93,11 +93,11 @@ type client struct {
 }
 
 func newClient(caFile string) (*client, error) {
-	tok := os.Getenv("HOSTRIX_TOKEN")
+	tok := os.Getenv("RONBD_TOKEN")
 	if tok == "" {
-		return nil, fmt.Errorf("HOSTRIX_TOKEN is not set (create a token in the panel: Profile > API tokens)")
+		return nil, fmt.Errorf("RONBD_TOKEN is not set (create a token in the panel: Profile > API tokens)")
 	}
-	base := strings.TrimRight(os.Getenv("HOSTRIX_URL"), "/")
+	base := strings.TrimRight(os.Getenv("RONBD_URL"), "/")
 	if base == "" {
 		base = "https://127.0.0.1:2087"
 	}

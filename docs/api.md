@@ -1,4 +1,4 @@
-# Hostrix API and MCP
+# RonBD API and MCP
 
 Everything the panel does for accounts and websites is available over a REST API, and the panel is
 also an MCP server, so an AI assistant can manage a hosting account.
@@ -8,9 +8,9 @@ The same text is in the panel under **API Documentation**.
 ## Basics
 
 - Base address: `https://server.example.com:2087/api/v1`. Customers may use port `2083`; administrators and resellers must use `2087`.
-- Use the server's host name after getting its [certificate](../README.md#ssl-certificate-of-the-server). With the self-signed certificate, pass `--cacert /etc/hostrix/tls/panel.crt` to curl.
+- Use the server's host name after getting its [certificate](../README.md#ssl-certificate-of-the-server). With the self-signed certificate, pass `--cacert /etc/ronbd/tls/panel.crt` to curl.
 - JSON in, JSON out. Errors are `application/problem+json` with `code` and `detail`.
-- Authenticate with an API token: `Authorization: Bearer hx_...`.
+- Authenticate with an API token: `Authorization: Bearer rb_...`.
 
 ## Tokens
 
@@ -26,7 +26,7 @@ Tokens cannot change passwords, two-factor settings or other tokens, and cannot 
 
 ```sh
 export HX=https://server.example.com:2087/api/v1
-export AUTH="Authorization: Bearer hx_..."
+export AUTH="Authorization: Bearer rb_..."
 ```
 
 ## Hosting server tasks
@@ -160,7 +160,7 @@ Administrators and resellers add `?account_id=<id>` to act on a customer.
 - Disk and bandwidth limits cap the sum of the hosting packages of the reseller's customers, so a hosting package with an unlimited value cannot be used under a limit. `allow_overcommit` switches both caps off. Going over answers `403 quota_exceeded`. Existing accounts are kept when a limit is lowered.
 - Without `can_manage_packages` a reseller cannot create or change hosting packages; it uses its own earlier ones and the administrators' packages that have shared isolation and no shell access.
 
-More behaviour is described in [api-design.md](api-design.md) in the Hostrix repository.
+More behaviour is described in [api-design.md](api-design.md) in the RonBD repository.
 
 ## MCP: connect an AI assistant
 
@@ -170,13 +170,13 @@ The panel speaks MCP (Streamable HTTP) at `/mcp` on both panel ports. Each user 
 2. Add the server to the assistant. In Claude Code:
 
 ```sh
-claude mcp add --transport http hostrix https://server.example.com:2083/mcp --header "Authorization: Bearer hx_..."
+claude mcp add --transport http ronbd https://server.example.com:2083/mcp --header "Authorization: Bearer rb_..."
 ```
 
 Other clients that support Streamable HTTP with a header:
 
 ```json
-{"mcpServers":{"hostrix":{"type":"http","url":"https://server.example.com:2083/mcp","headers":{"Authorization":"Bearer hx_..."}}}}
+{"mcpServers":{"ronbd":{"type":"http","url":"https://server.example.com:2083/mcp","headers":{"Authorization":"Bearer rb_..."}}}}
 ```
 
 The client must trust the panel's certificate, so get the server certificate first. Clients that only offer OAuth sign-in cannot connect.

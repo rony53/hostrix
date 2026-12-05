@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// foreignMailSetup names software the mail installer would take over but Hostrix did not set up:
+// foreignMailSetup names software the mail installer would take over but RonBD did not set up:
 // it rewrites the Postfix, Dovecot and Redis configuration and replaces any other mail program.
 func foreignMailSetup(root string) (string, error) {
 	for _, c := range []struct{ file, name string }{
@@ -21,7 +21,7 @@ func foreignMailSetup(root string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if !strings.Contains(string(b), "# Managed by Hostrix") {
+		if !strings.Contains(string(b), "# Managed by RonBD") {
 			return c.name, nil
 		}
 	}

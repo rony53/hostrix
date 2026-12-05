@@ -4,7 +4,7 @@ Linux users, cgroups, nginx vhosts, per-tenant PHP-FPM, TLS, redirects, protecte
 protection, suspension and the file manager (running as the tenant uid)."""
 import hashlib, http.cookiejar, json, os, pwd, ssl, subprocess, sys, time, urllib.error, urllib.request
 
-CA = "/etc/hostrix/tls/panel.crt"  # pinned self-signed panel cert; TLS verification stays ON for the panel client
+CA = "/etc/ronbd/tls/panel.crt"  # pinned self-signed panel cert; TLS verification stays ON for the panel client
 
 
 class Client:
@@ -55,7 +55,7 @@ def sh(*cmd, **kw):
 
 def curl(host, path="/", scheme="http", headers=(), user=None, method="GET", cacert=None):
     port = 443 if scheme == "https" else 80
-    cmd = ["curl", "-sS", "-o", "/tmp/hx_body", "-D", "/tmp/hx_hdr", "-w", "%{http_code}", "--max-time", "20",
+    cmd = ["curl", "-sS", "-o", "/tmp/rb_body", "-D", "/tmp/rb_hdr", "-w", "%{http_code}", "--max-time", "20",
            "--resolve", f"{host}:{port}:127.0.0.1", "-X", method]
     cmd += ["--cacert", cacert] if cacert else ["-k"]  # test client only: the site certificate is self-signed
     for h in headers:
@@ -65,9 +65,9 @@ def curl(host, path="/", scheme="http", headers=(), user=None, method="GET", cac
     cmd.append(f"{scheme}://{host}{path}")
     r = sh(*cmd)
     code = int(r.stdout.strip() or 0)
-    body = open("/tmp/hx_body", "rb").read().decode("utf-8", "replace")
+    body = open("/tmp/rb_body", "rb").read().decode("utf-8", "replace")
     hdr = {}
-    for line in open("/tmp/hx_hdr", errors="replace").read().splitlines():
+    for line in open("/tmp/rb_hdr", errors="replace").read().splitlines():
         if ":" in line:
             k, v = line.split(":", 1)
             hdr[k.strip().lower()] = v.strip()
@@ -89,16 +89,16 @@ def upload(c, path, data, chunk=300 * 1024):
 
 # ------------------------------------------------------------------------------------------------
 admin = Client(2087)
-out = admin.login("admin", os.environ["HX_PASS"])
+out = admin.login("admin", os.environ["RB_PASS"])
 check(out["user"]["role"] == "admin", "admin login")
 admin.call("POST", "/api/v1/auth/login", {"username": "admin", "password": "wrong-password-123"}, 401)
 
-# --- ACME / panel settings (optional: used by the Pebble test when HX_ACME_DIR is set) ---
-if os.environ.get("HX_ACME_DIR"):
-    admin.call("PUT", "/api/v1/server/settings", {"settings": {"acme.email": "ops@example.test", "acme.directory_url": os.environ["HX_ACME_DIR"],
-                                                                "acme.ca_file": os.environ.get("HX_ACME_CA", "")}}, 200)
+# --- ACME / panel settings (optional: used by the Pebble test when RB_ACME_DIR is set) ---
+if os.environ.get("RB_ACME_DIR"):
+    admin.call("PUT", "/api/v1/server/settings", {"settings": {"acme.email": "ops@example.test", "acme.directory_url": os.environ["RB_ACME_DIR"],
+                                                                "acme.ca_file": os.environ.get("RB_ACME_CA", "")}}, 200)
 
-admin.call("PUT", "/api/v1/server/settings", {"settings": {"dns.enabled": "1", "dns.ip": os.environ.get("HX_IP", "127.0.0.1"), "dns.ns1": "ns1.panel.test",
+admin.call("PUT", "/api/v1/server/settings", {"settings": {"dns.enabled": "1", "dns.ip": os.environ.get("RB_IP", "127.0.0.1"), "dns.ns1": "ns1.panel.test",
                                                             "dns.hostmaster": "hostmaster@panel.test"}}, 200)
 _, pk = admin.call("POST", "/api/v1/packages", {"name": "IT", "disk_mb": 512, "memory_mb": 256, "cpu_percent": 50, "max_processes": 150,
                                                 "max_domains": 2, "max_subdomains": 3, "max_aliases": 2, "php_max_children": 6}, 201)
@@ -111,7 +111,7 @@ pw = pwd.getpwnam("itest")
 check(pw.pw_uid == 10000 and pw.pw_dir == "/home/itest" and pw.pw_shell == "/usr/sbin/nologin", "linux user created")
 # the primary domain is made with the account, so the web server already has its traverse ACL (which shows in the group bits)
 check((os.stat("/home/itest").st_mode & 0o707) == 0o700 and sh("bash", "-c", "getfacl -p /home/itest | grep -q '^group::---' && getfacl -p /home/itest | grep -q '^other::---'").returncode == 0, "home is closed to the group and everyone else")
-conf = open("/etc/systemd/system/user-10000.slice.d/50-hostrix.conf").read()
+conf = open("/etc/systemd/system/user-10000.slice.d/50-ronbd.conf").read()
 check("MemoryMax=256M" in conf and "CPUQuota=50%" in conf, "cgroup drop-in rendered from package")
 
 _, acc2 = admin.call("POST", "/api/v1/accounts", {"username": "other", "email": "o@example.com", "password": "longenoughpassword", "package_id": pid, "domain": "other.test"}, 201)
@@ -139,8 +139,8 @@ php = vers["default"]
 dom = acc["domain"]  # made together with the account
 did = dom["id"]
 check(dom["status"] == "active" and dom["certificate"]["type"] == "selfsigned", "domain created, active, with a self-signed certificate")
-check(os.path.exists("/etc/nginx/hostrix.d/example.test.conf"), "vhost file written")
-check(os.path.exists(f"/etc/php/{php}/fpm/pool.d/hostrix-u10000.conf"), "per-account PHP-FPM pool written")
+check(os.path.exists("/etc/nginx/ronbd.d/example.test.conf"), "vhost file written")
+check(os.path.exists(f"/etc/php/{php}/fpm/pool.d/ronbd-u10000.conf"), "per-account PHP-FPM pool written")
 check(sh("nginx", "-t").returncode == 0, "nginx -t passes")
 check(sh("bash", "-c", f"getfacl -p /home/itest | grep -q 'user:www-data:--x'").returncode == 0, "web server has traverse-only ACL on the home")
 check((os.stat("/home/itest").st_mode & 0o007) == 0 and sh("bash", "-c", "getfacl -p /home/itest | grep -q '^other::---'").returncode == 0, "home stays closed to everyone else (other::--- and no group access beyond the owner)")
@@ -245,7 +245,7 @@ code, _, _ = curl("example.test", "/admin/", user="bob:wrong-password")
 check(code == 401, "wrong password refused")
 code, body, _ = curl("example.test", "/admin/", user="bob:correct-horse")
 check(code == 200 and "top secret admin" in body, "correct password accepted")
-ht = open("/etc/nginx/hostrix-auth/example.test/0.htpasswd").read()
+ht = open("/etc/nginx/ronbd-auth/example.test/0.htpasswd").read()
 check("correct-horse" not in ht and "$2" in ht, "htpasswd stores only a bcrypt hash")
 
 # subdomain + alias
@@ -262,8 +262,8 @@ user.call("POST", "/api/v1/domains", {"name": "fourth.test", "type": "addon"}, 4
 
 # ------------------------------------------------------------------------------------------------
 print("== Let's Encrypt (ACME HTTP-01)")
-if os.environ.get("HX_ACME_DIR"):
-    ca = os.environ.get("HX_ACME_CA")
+if os.environ.get("RB_ACME_DIR"):
+    ca = os.environ.get("RB_ACME_CA")
     st, out = user.call("POST", f"/api/v1/domains/{did}/certificate/issue", None)
     check(st == 200, f"certificate issued via ACME ({st}: {out if st != 200 else 'ok'})")
     cert = out["domain"]["certificate"]
@@ -271,7 +271,7 @@ if os.environ.get("HX_ACME_DIR"):
     r = sh("bash", "-c", "echo | openssl s_client -connect 127.0.0.1:443 -servername example.test 2>/dev/null | openssl x509 -noout -issuer")
     print("   served issuer:", r.stdout.strip())
     check("Pebble" in r.stdout or "pebble" in r.stdout.lower(), "nginx now serves the ACME-issued certificate")
-    check(os.stat("/etc/hostrix/certs/example.test/privkey.pem").st_mode & 0o777 == 0o600, "private key is root-only 0600")
+    check(os.stat("/etc/ronbd/certs/example.test/privkey.pem").st_mode & 0o777 == 0o600, "private key is root-only 0600")
     st, out = user.call("POST", f"/api/v1/domains/{did}/certificate/issue", {"wildcard": True})
     check(st == 200, f"wildcard certificate issued via DNS-01 through our own PowerDNS ({st}: {out if st != 200 else 'ok'})")
     cert = out["domain"]["certificate"]
@@ -453,7 +453,7 @@ check(r.returncode != 0, "user cannot create schemas outside the panel")
 r = sql("itest_app", DBPW, "", "SELECT user FROM mysql.user")
 check(r.returncode != 0, "user cannot read the mysql schema")
 check(sh("mariadb", "-N", "-e", "SELECT authentication_string FROM mysql.user WHERE User='itest_app'").stdout.startswith("*"), "only a native hash is stored in MariaDB")
-check(DBPW not in open("/var/lib/hostrix/agent/journal.jsonl").read(), "database password never reached the agent journal")
+check(DBPW not in open("/var/lib/ronbd/agent/journal.jsonl").read(), "database password never reached the agent journal")
 user.call("PUT", f"/api/v1/db-users/{duid}/grants", {"grants": [{"database_id": shop_id, "privileges": ["GRANT OPTION"]}]}, 422)
 
 # export -> destroy -> import round trip, through the tenant's home
@@ -467,10 +467,10 @@ check(r.stdout.strip() == "83", "import restores the data")
 user.call("POST", f"/api/v1/databases/{shop_id}/import", {"path": "../other/domains/secret.txt"}, 422)
 user.call("POST", f"/api/v1/databases/{shop_id}/import", {"path": "etclink/passwd"}, 422)
 with open("/home/itest/evil.sql", "w") as f:  # client-side commands in a dump must never become code execution
-    f.write("\\! touch /tmp/hostrix-pwned\nSYSTEM touch /tmp/hostrix-pwned;\nSELECT 1;\n")
+    f.write("\\! touch /tmp/ronbd-pwned\nSYSTEM touch /tmp/ronbd-pwned;\nSELECT 1;\n")
 os.chown("/home/itest/evil.sql", 10000, 10000)
 user.call("POST", f"/api/v1/databases/{shop_id}/import", {"path": "evil.sql"})
-check(not os.path.exists("/tmp/hostrix-pwned"), "dump containing \\! / system is not executed on the server")
+check(not os.path.exists("/tmp/ronbd-pwned"), "dump containing \\! / system is not executed on the server")
 with open("/home/itest/grant.sql", "w") as f:  # a dump cannot escalate: the import runs as a one-schema throw-away user
     f.write("GRANT ALL ON *.* TO 'itest_app'@'localhost';\nCREATE USER evil@'%' IDENTIFIED BY 'x';\n")
 os.chown("/home/itest/grant.sql", 10000, 10000)
@@ -491,12 +491,12 @@ check([l.split()[3] for l in sh("ss", "-ltnH", "sport = :3306").stdout.splitline
 user.call("POST", "/api/v1/server/mariadb-remote", {"enable": True}, 403)
 
 print("== Phase 4: phpMyAdmin single sign-on")
-PMA = ["curl", "-sS", "--cacert", "/etc/hostrix/tls/panel.crt", "--max-time", "30", "-o", "/tmp/pma_body", "-D", "/tmp/pma_hdr", "-w", "%{http_code}", "-c", "/tmp/pma_jar", "-b", "/tmp/pma_jar"]
+PMA = ["curl", "-sS", "--cacert", "/etc/ronbd/tls/panel.crt", "--max-time", "30", "-o", "/tmp/pma_body", "-D", "/tmp/pma_hdr", "-w", "%{http_code}", "-c", "/tmp/pma_jar", "-b", "/tmp/pma_jar"]
 _, sso = user.call("POST", "/api/v1/databases/sso", None, 200)
 check("token" not in sso["url"] and sso["token"] not in sso["url"], "token is not part of the URL")
 port = sso["url"].split("//")[1].split("/")[0].rsplit(":", 1)[1]
 PMAHOST = "panel.test"  # the panel certificate is issued for the installer hostname; resolve it locally
-url = f"https://{PMAHOST}:{port}/hostrix-signon.php"
+url = f"https://{PMAHOST}:{port}/ronbd-signon.php"
 PMA += ["--resolve", f"{PMAHOST}:{port}:127.0.0.1"]
 check(sh(*PMA, "-X", "GET", url).stdout.strip() == "405", "sign-on endpoint refuses GET (token cannot be sent in a URL)")
 check(sh(*PMA, "-X", "POST", "-d", "token=bogus", url).stdout.strip() == "400", "malformed token rejected")
@@ -510,13 +510,13 @@ check(r.stdout.strip() == "200" and "itest_shop" in body, "phpMyAdmin shows the 
 check("other_x" not in body, "phpMyAdmin session is the limited tenant user (other tenants' databases are not listed)")
 r = sh(*PMA, "-X", "POST", "--data-urlencode", "token=" + sso["token"], url)
 check(r.stdout.strip() == "403", "the token cannot be used twice")
-check(sh("bash", "-c", "ls /var/lib/hostrix/pma/sso | wc -l").stdout.strip() == "0", "no token files linger")
+check(sh("bash", "-c", "ls /var/lib/ronbd/pma/sso | wc -l").stdout.strip() == "0", "no token files linger")
 users_now = sh("mariadb", "-N", "-e", "SELECT COUNT(*) FROM mysql.user WHERE User LIKE 'hxsso\\_%' OR User LIKE 'hxtmp\\_%'").stdout.strip()
 print("   temporary SSO users still present until they expire:", users_now)
 
 # ------------------------------------------------------------------------------------------------
 print("== Phase 4: DNS (PowerDNS)")
-HXIP = os.environ.get("HX_IP", "127.0.0.1")
+RBIP = os.environ.get("RB_IP", "127.0.0.1")
 
 
 NSADDR = sh("bash", "-c", r"ip -4 -o addr show scope global | head -1 | sed -E 's@.* inet ([0-9.]+)/.*@\1@'").stdout.strip() or "127.0.0.1"  # PowerDNS binds the host's global address
@@ -531,13 +531,13 @@ _, zl = user.call("GET", "/api/v1/dns/zones", None, 200)
 zones = {z["name"]: z for z in zl["zones"]}
 check("example.test" in zones and zones["example.test"]["status"] == "active", f"zone created with the domain ({sorted(zones)})")
 zid = zones["example.test"]["id"]
-check(dig("example.test", "A") == HXIP, "A record from the default template answers authoritatively")
+check(dig("example.test", "A") == RBIP, "A record from the default template answers authoritatively")
 check(dig("www.example.test", "CNAME") == "example.test.", "www CNAME from the template")
 check(dig("example.test", "MX") == "10 mail.example.test.", "MX from the template")
 check("v=spf1" in dig("example.test", "TXT"), "SPF TXT from the template")
 check("ns1.panel.test." in dig("example.test", "NS"), "NS from the panel settings")
-check(dig("blog.example.test", "A") == HXIP, "subdomain gets an A record in the parent zone")
-check(dig("alias.test", "A") == HXIP, "alias domain has its own zone")
+check(dig("blog.example.test", "A") == RBIP, "subdomain gets an A record in the parent zone")
+check(dig("alias.test", "A") == RBIP, "alias domain has its own zone")
 _, recs = user.call("GET", f"/api/v1/dns/zones/{zid}/records", None, 200)
 sysrec = [r for r in recs["records"] if r["managed_by"] == "system"]
 check(len(sysrec) >= 1, "subdomain record is system-managed")
@@ -628,7 +628,7 @@ pub = open("/tmp/sk/id.pub").read().strip()
 user.call("POST", "/api/v1/ssh-keys", {"label": "opts", "public_key": 'command="/bin/sh" ' + pub}, 422)
 user.call("POST", "/api/v1/ssh-keys", {"label": "t", "public_key": pub}, 201)
 user.call("POST", "/api/v1/ssh-keys", {"label": "dup", "public_key": pub}, 409)
-check(oct(os.stat("/etc/ssh/hostrix-keys/itest").st_mode & 0o777) in ("0o644", "0o640") and os.stat("/etc/ssh/hostrix-keys/itest").st_uid == 0, "authorized keys live in a root-owned file")
+check(oct(os.stat("/etc/ssh/ronbd-keys/itest").st_mode & 0o777) in ("0o644", "0o640") and os.stat("/etc/ssh/ronbd-keys/itest").st_uid == 0, "authorized keys live in a root-owned file")
 SSH = ["ssh", "-i", "/tmp/sk/id", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=10", "-o", "LogLevel=ERROR"]
 time.sleep(1)
 r = sh(*SSH, "itest@127.0.0.1", "id")
@@ -650,14 +650,14 @@ st, _ = user.call("PATCH", f"/api/v1/accounts/{aid}/shell", {"mode": "jailed"})
 check(st in (403, 404), "customer cannot grant themselves a shell")
 admin.call("PATCH", f"/api/v1/accounts/{aid}/shell", {"mode": "jailed"}, 200)
 time.sleep(1)
-r = sh(*SSH, "itest@127.0.0.1", "id -u; whoami; cat /etc/hostrix/agent.key; ls /home; hostname")
+r = sh(*SSH, "itest@127.0.0.1", "id -u; whoami; cat /etc/ronbd/agent.key; ls /home; hostname")
 print("   jailed shell output:", r.stdout.strip().replace("\n", " | "), "|", r.stderr.strip()[:200])
 check(r.returncode == 0 and r.stdout.split()[0] == "10000", "jailed shell runs as the tenant uid")
-check("other" not in r.stdout.split() and "hostrix-" not in r.stdout, "jailed shell cannot see other tenants' homes or panel secrets")
+check("other" not in r.stdout.split() and "ronbd-" not in r.stdout, "jailed shell cannot see other tenants' homes or panel secrets")
 r = sh(*SSH, "itest@127.0.0.1", "cat /home/itest/sftp-upload.pub && ls /proc | grep -c '^[0-9]'")
 check(r.returncode == 0 and "ssh-ed25519" in r.stdout, "the tenant's own files are visible in the shell")
-r = sh(*SSH, "itest@127.0.0.1", "ls /home/other 2>&1; cat /root/.bashrc 2>&1; ls /etc/hostrix 2>&1")
-check("secret.txt" not in r.stdout and "agent.key" not in r.stdout, "other tenants and /etc/hostrix are not visible in the jail")
+r = sh(*SSH, "itest@127.0.0.1", "ls /home/other 2>&1; cat /root/.bashrc 2>&1; ls /etc/ronbd 2>&1")
+check("secret.txt" not in r.stdout and "agent.key" not in r.stdout, "other tenants and /etc/ronbd are not visible in the jail")
 admin.call("PATCH", f"/api/v1/accounts/{aid}/shell", {"mode": "none"}, 200)
 
 # unauthorizing / deleting a key removes access immediately
@@ -703,7 +703,7 @@ check(code == 200, "unsuspended site is back")
 
 _, svc = admin.call("GET", "/api/v1/server/services", None, 200)
 check(any(s["name"] == "nginx" and s["active"] == "active" for s in svc["services"]), "nginx reported active by the agent")
-admin.call("POST", "/api/v1/server/services/hostrix-agent/stop", None, 403)
+admin.call("POST", "/api/v1/server/services/ronbd-agent/stop", None, 403)
 _, stats = admin.call("GET", "/api/v1/server/stats", None, 200)
 check(stats["mem_total"] > 0, "dashboard stats")
 
@@ -715,14 +715,14 @@ try:
 except KeyError:
     check(True, "linux user removed")
 check(not os.path.exists("/home/itest"), "home directory removed")
-check(not any(f.endswith(".conf") for f in os.listdir("/etc/nginx/hostrix.d")), "all of the tenant's vhosts removed")
-check(not os.path.exists(f"/etc/php/{php}/fpm/pool.d/hostrix-u10000.conf"), "PHP pool removed")
-check(not os.path.exists("/etc/hostrix/certs/example.test"), "certificates removed")
+check(not any(f.endswith(".conf") for f in os.listdir("/etc/nginx/ronbd.d")), "all of the tenant's vhosts removed")
+check(not os.path.exists(f"/etc/php/{php}/fpm/pool.d/ronbd-u10000.conf"), "PHP pool removed")
+check(not os.path.exists("/etc/ronbd/certs/example.test"), "certificates removed")
 check(sh("mariadb", "-N", "-e", "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name LIKE 'itest\_%'").stdout.strip() == "0", "databases dropped with the account")
 check(sh("mariadb", "-N", "-e", "SELECT COUNT(*) FROM mysql.user WHERE User LIKE 'itest\_%'").stdout.strip() == "0", "database users dropped with the account")
 check(dig("example.test", "A") == "" and dig("alias.test", "A") == "", "DNS zones removed with the account")
 check("itest_dev" not in open("/etc/pure-ftpd/pureftpd.passwd").read(), "FTP accounts removed with the account")
-check(not os.path.exists("/etc/ssh/hostrix-keys/itest") and not os.path.exists("/srv/hostrix-sftp/itest"), "SSH keys and SFTP jail removed with the account")
+check(not os.path.exists("/etc/ssh/ronbd-keys/itest") and not os.path.exists("/srv/ronbd-sftp/itest"), "SSH keys and SFTP jail removed with the account")
 check(sh("nginx", "-t").returncode == 0, "nginx configuration still valid")
 code, _, _ = curl("example.test", "/")
 check(code in (0, 444), "removed site no longer served")

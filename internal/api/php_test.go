@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func TestPHPVersionAdministration(t *testing.T) {
@@ -17,7 +17,9 @@ func TestPHPVersionAdministration(t *testing.T) {
 		t.Fatalf("list: %d %s", r.Code, r.Body.String())
 	}
 
-	post := func(body map[string]any, s *sess) resp { return w.req(w.admin, "POST", "/api/v1/server/php/install", body, s, nil) }
+	post := func(body map[string]any, s *sess) resp {
+		return w.req(w.admin, "POST", "/api/v1/server/php/install", body, s, nil)
+	}
 	good := map[string]any{"version": "8.5", "password": "passw0rd-boss", "accept_repository": true}
 	if r := post(good, w.sc); r.Code != 403 && r.Code != 404 {
 		t.Errorf("user install: %d", r.Code)
@@ -50,7 +52,9 @@ func TestPHPVersionAdministration(t *testing.T) {
 		t.Errorf("new domain: %d %s", d.Code, d.Body.String())
 	}
 
-	put := func(v string, s *sess) resp { return w.req(w.admin, "PUT", "/api/v1/server/php/default", map[string]any{"version": v}, s, nil) }
+	put := func(v string, s *sess) resp {
+		return w.req(w.admin, "PUT", "/api/v1/server/php/default", map[string]any{"version": v}, s, nil)
+	}
 	if r := put("7.4", w.sa); r.Code != 422 {
 		t.Errorf("default not installed: %d", r.Code)
 	}

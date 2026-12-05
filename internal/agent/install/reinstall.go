@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/config"
-	"github.com/hostrix/hostrix/internal/crypto"
+	"github.com/ronbd/ronbd/internal/config"
+	"github.com/ronbd/ronbd/internal/crypto"
 )
 
 // renewBefore is how close to expiry a self-signed certificate is replaced.
@@ -41,14 +41,14 @@ func (in *installer) rootUID() int {
 	return 0
 }
 
-// confPath is where hostrix.toml is read and written. It is fixed: etc_dir inside the file does
+// confPath is where ronbd.toml is read and written. It is fixed: etc_dir inside the file does
 // not move the file itself.
 func (in *installer) confPath() string {
 	c := config.Default()
 	if in.Cfg != nil {
 		c = *in.Cfg
 	}
-	return filepath.Join(c.Paths.EtcDir, "hostrix.toml")
+	return filepath.Join(c.Paths.EtcDir, "ronbd.toml")
 }
 
 // loadExisting makes a reinstall work with the server's own configuration instead of the defaults.

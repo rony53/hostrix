@@ -1,18 +1,18 @@
 [Unit]
-Description=Hostrix root agent (whitelisted system actions)
+Description=RonBD root agent (whitelisted system actions)
 After=network.target
-Before=hostrix-api.service
+Before=ronbd-api.service
 
 [Service]
 Type=simple
 # No "User=root" on purpose: with systemd 255, an explicit User= combined with NoNewPrivileges makes
 # systemd drop CAP_SETUID after its own user switch, which breaks the tenant-uid file helper.
 # System services run as root by default.
-ExecStart=/usr/local/hostrix/bin/hostrix-agent serve --config /etc/hostrix/hostrix.toml
+ExecStart=/usr/local/ronbd/bin/ronbd-agent serve --config /etc/ronbd/ronbd.toml
 Restart=always
 RestartSec=2
-# /run/hostrix is traversable by all; the socket itself is root:hostrix 0660.
-RuntimeDirectory=hostrix
+# /run/ronbd is traversable by all; the socket itself is root:ronbd 0660.
+RuntimeDirectory=ronbd
 RuntimeDirectoryMode=0755
 
 # Sandbox. The agent must manage users/groups, /home, systemd drop-ins and quotas, so /etc, /home,

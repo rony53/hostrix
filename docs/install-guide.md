@@ -1,39 +1,40 @@
-# Hostrix — Install guide (Phase 2)
+# RonBD — Install guide (Phase 2)
 
 ## Requirements
 - Fresh VPS, Ubuntu 24.04+ / Debian 13+ / AlmaLinux or Rocky 9+, systemd, root access, 1 GB RAM minimum.
 - Ports 2087 (admin/reseller) and 2083 (user) reachable. Port 22 stays your SSH.
 - For **disk quotas** the filesystem hosting `/home` needs user quota enabled (`usrquota` mount option). Without it
-  Hostrix still works but reports a warning and does not enforce disk limits (limits for CPU/RAM/processes are enforced via cgroups).
+  RonBD still works but reports a warning and does not enforce disk limits (limits for CPU/RAM/processes are enforced via cgroups).
 
-## One-line install
+## Install
+There is no one-line (`curl | bash`) installer yet: `installer/install.sh` is unfinished, so build from the source.
+Run on a fresh Ubuntu 24.04 server as root (`sudo -i`):
 ```bash
-curl -sSL https://<release-host>/install.sh | sudo bash
+apt update && apt install -y git make
+snap install go --classic
+snap install node --classic --channel=22
+git clone https://github.com/rony53/ronbd.git /root/ronbd
+cd /root/ronbd
+make web build
+./dist/ronbd-agent install --bin-dir ./dist
 # optional: --hostname panel.example.com   (name placed in the self-signed certificate)
 ```
-The script is deliberately small (see `installer/install.sh`): it checks the OS, downloads the release tarball, **verifies its
-minisign signature against a pinned key**, then runs `hostrix-agent install`. It refuses to run unverified code. Read it first if you
-prefer; the manual path below does the same thing.
+A server that runs Hostrix, the earlier name of RonBD, cannot be upgraded: see
+[Servers running Hostrix](../README.md#servers-running-hostrix).
 
 ### Preview without changing anything
 ```bash
-sudo ./hostrix-agent install --bin-dir ./dist --dry-run
-```
-
-### Manual install from a build
-```bash
-make web build                       # or download the release tarball and verify it yourself
-sudo ./dist/hostrix-agent install --bin-dir ./dist
+sudo ./ronbd-agent install --bin-dir ./dist --dry-run
 ```
 
 ## What the installer does
-1. Checks OS version and root; refuses if `/etc/hostrix/hostrix.toml` exists (use `--force` to reinstall).
+1. Checks OS version and root; refuses if `/etc/ronbd/ronbd.toml` exists (use `--force` to reinstall).
 2. Installs `acl`, `quota`, `ca-certificates`.
-3. Creates the `hostrix` system user/group and directories (`/etc/hostrix`, `/var/lib/hostrix`, `/var/log/hostrix`, `/usr/local/hostrix/bin`).
-4. Installs binaries, generates `agent.key` (0440 root:hostrix) and `master.key` (0400 hostrix). **Existing keys are never overwritten, not even with `--force`** (that would make encrypted data unreadable). A reinstall also keeps an existing `hostrix.toml` and usable certificates; delete a file first if you want a new one. Versions up to 1.1.38 did replace them: see [recover-keys.md](recover-keys.md).
+3. Creates the `ronbd` system user/group and directories (`/etc/ronbd`, `/var/lib/ronbd`, `/var/log/ronbd`, `/usr/local/ronbd/bin`).
+4. Installs binaries, generates `agent.key` (0440 root:ronbd) and `master.key` (0400 ronbd). **Existing keys are never overwritten, not even with `--force`** (that would make encrypted data unreadable). A reinstall also keeps an existing `ronbd.toml` and usable certificates; delete a file first if you want a new one. If keys were replaced, see [recover-keys.md](recover-keys.md).
 5. Generates a self-signed ECDSA certificate for the panel ports.
-6. Writes `/etc/hostrix/hostrix.toml`, creates and migrates `panel.db` and `audit.db`, creates the `admin` account with a random 20-character password (**printed once**).
-7. Installs and starts `hostrix-agent.service` (root, sandboxed) and `hostrix-api.service` (unprivileged, sandboxed).
+6. Writes `/etc/ronbd/ronbd.toml`, creates and migrates `panel.db` and `audit.db`, creates the `admin` account with a random 20-character password (**printed once**).
+7. Installs and starts `ronbd-agent.service` (root, sandboxed) and `ronbd-api.service` (unprivileged, sandboxed).
 
 At the end it prints the URLs and the admin password. Sign in, **enable 2FA**, and change the password.
 
@@ -42,24 +43,24 @@ The installer also sets up MariaDB (hardened, local-only), phpMyAdmin (own port 
 
 ## After install
 ```bash
-hostrixctl local doctor              # permissions, DB, certificate expiry, agent socket, listeners
-hostrixctl local reset-admin         # break-glass: new random admin password, revokes sessions (--disable-2fa to clear 2FA)
-journalctl -u hostrix-agent -u hostrix-api -f
+ronbdctl local doctor              # permissions, DB, certificate expiry, agent socket, listeners
+ronbdctl local reset-admin         # break-glass: new random admin password, revokes sessions (--disable-2fa to clear 2FA)
+journalctl -u ronbd-agent -u ronbd-api -f
 ```
 Using the CLI remotely: create a token in the UI (or `POST /api/v1/auth/tokens`), then
 ```bash
-export HOSTRIX_URL=https://panel.example.com:2087 HOSTRIX_TOKEN=hx_...
-hostrixctl --ca-file /etc/hostrix/tls/panel.crt accounts list      # TLS verification is never disabled
+export RONBD_URL=https://panel.example.com:2087 RONBD_TOKEN=rb_...
+ronbdctl --ca-file /etc/ronbd/tls/panel.crt accounts list      # TLS verification is never disabled
 ```
 
 ## Uninstall (Phase 2)
-`systemctl disable --now hostrix-api hostrix-agent`, remove `/usr/local/hostrix`, `/etc/hostrix`, `/var/lib/hostrix`, the two unit files,
+`systemctl disable --now ronbd-api ronbd-agent`, remove `/usr/local/ronbd`, `/etc/ronbd`, `/var/lib/ronbd`, the two unit files,
 and (if desired) tenant users (`getent passwd | awk -F: '$3>=10000 && $3<60000'`). A scripted uninstaller arrives in Phase 7.
 
 ## Troubleshooting
 | Symptom | Check |
 |---|---|
 | Browser warns about certificate | Expected: self-signed. Phase 3 adds Let's Encrypt for the panel hostname. |
-| `agent unavailable` in UI | `systemctl status hostrix-agent`; socket `/run/hostrix/agent.sock` must be `0660 root:hostrix`. |
+| `agent unavailable` in UI | `systemctl status ronbd-agent`; socket `/run/ronbd/agent.sock` must be `0660 root:ronbd`. |
 | Account create returns a quota warning | Enable `usrquota` on the filesystem holding `/home`, `quotacheck -cum /home && quotaon /home`, then re-apply limits. |
-| Locked out | `hostrixctl local reset-admin --disable-2fa` |
+| Locked out | `ronbdctl local reset-admin --disable-2fa` |

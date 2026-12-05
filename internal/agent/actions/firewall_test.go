@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // fwEnv is a server with nftables installed. nft is run through systemd-run; the fake records the call.
@@ -17,8 +17,8 @@ func fwEnv(t *testing.T) (*Env, *fakeRunner) {
 	e, f := testEnv(t)
 	root := t.TempDir()
 	e.Paths.Root = root
-	e.Paths.FirewallDir = filepath.Join(root, "var/lib/hostrix-firewall")
-	e.Paths.FirewallFile = filepath.Join(root, "etc/hostrix/firewall.nft")
+	e.Paths.FirewallDir = filepath.Join(root, "var/lib/ronbd-firewall")
+	e.Paths.FirewallFile = filepath.Join(root, "etc/ronbd/firewall.nft")
 	e.AdminPort, e.UserPort = 2087, 2083
 	mustWrite(t, filepath.Join(root, "usr/sbin/nft"), "")
 	if err := os.MkdirAll(filepath.Dir(e.Paths.FirewallFile), 0o755); err != nil {
@@ -68,7 +68,7 @@ func TestFirewallNeedsConfirmation(t *testing.T) {
 	if st.Deadline <= time.Now().Unix() || !st.Config.Enabled {
 		t.Fatalf("status: %+v", st)
 	}
-	if f.called("systemd-run --unit=hostrix-fw-revert --on-active=90s") != 1 {
+	if f.called("systemd-run --unit=ronbd-fw-revert --on-active=90s") != 1 {
 		t.Fatalf("no undo timer: %v", f.calls)
 	}
 	if !strings.Contains(running(t, e), "policy drop") {
@@ -85,10 +85,10 @@ func TestFirewallNeedsConfirmation(t *testing.T) {
 		t.Fatalf("confirm: %+v %v", st, err)
 	}
 	boot, _ := os.ReadFile(e.Paths.FirewallFile)
-	if !strings.Contains(string(boot), "policy drop") || f.called("systemctl enable hostrix-firewall.service") != 1 {
+	if !strings.Contains(string(boot), "policy drop") || f.called("systemctl enable ronbd-firewall.service") != 1 {
 		t.Errorf("not made permanent: %q %v", boot, f.calls)
 	}
-	if f.called("systemctl stop hostrix-fw-revert.timer") == 0 {
+	if f.called("systemctl stop ronbd-fw-revert.timer") == 0 {
 		t.Error("undo timer not stopped")
 	}
 }

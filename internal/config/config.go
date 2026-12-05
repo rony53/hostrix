@@ -1,4 +1,4 @@
-// Package config loads /etc/hostrix/hostrix.toml with safe defaults.
+// Package config loads /etc/ronbd/ronbd.toml with safe defaults.
 package config
 
 import (
@@ -42,11 +42,11 @@ type Security struct {
 // Default returns the stock configuration.
 func Default() Config {
 	return Config{
-		Paths: Paths{DataDir: "/var/lib/hostrix", LogDir: "/var/log/hostrix", EtcDir: "/etc/hostrix"},
+		Paths: Paths{DataDir: "/var/lib/ronbd", LogDir: "/var/log/ronbd", EtcDir: "/etc/ronbd"},
 		API: API{AdminListen: ":2087", UserListen: ":2083",
-			TLSCert: "/etc/hostrix/tls/panel.crt", TLSKey: "/etc/hostrix/tls/panel.key"},
-		Agent:    Agent{Socket: "/run/hostrix/agent.sock", KeyFile: "/etc/hostrix/agent.key"},
-		Security: Security{MasterKeyFile: "/etc/hostrix/master.key", SessionMinutes: 720},
+			TLSCert: "/etc/ronbd/tls/panel.crt", TLSKey: "/etc/ronbd/tls/panel.key"},
+		Agent:    Agent{Socket: "/run/ronbd/agent.sock", KeyFile: "/etc/ronbd/agent.key"},
+		Security: Security{MasterKeyFile: "/etc/ronbd/master.key", SessionMinutes: 720},
 	}
 }
 

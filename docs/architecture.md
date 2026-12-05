@@ -1,6 +1,6 @@
-# Hostrix — Architecture (Phase 1 design)
+# RonBD — Architecture (Phase 1 design)
 
-Status: **DRAFT for approval** · License: AGPL-3.0-or-later · Name `Hostrix` is a placeholder (one global rename).
+Status: **DRAFT for approval** · License: AGPL-3.0-or-later · Name `RonBD` is a placeholder (one global rename).
 
 This document is the written design for the whole project. Companion docs:
 [folder-structure.md](folder-structure.md) · [db-schema.md](db-schema.md) · [api-design.md](api-design.md) · [security-model.md](security-model.md).
@@ -57,18 +57,18 @@ This document is the written design for the whole project. Companion docs:
         │  HTTPS 2087 (admin,reseller) / 2083 (user)
         ▼
 ┌─────────────────────────────────────────────┐
-│ hostrix-api  (user: hostrix, NOT root)      │
+│ ronbd-api  (user: ronbd, NOT root)      │
 │  HTTP router · authn/z · validation         │
 │  scheduler (renewals, backups, stats)       │
 │  job runner · webhook dispatcher            │
 │  ACME client (lego) · SQLite (panel.db)     │
 │  embedded React UI                          │
 └───────────────┬─────────────────────────────┘
-                │ Unix socket /run/hostrix/agent.sock  (0660 root:hostrix)
+                │ Unix socket /run/ronbd/agent.sock  (0660 root:ronbd)
                 │ SO_PEERCRED uid check + signed envelope
                 ▼
 ┌─────────────────────────────────────────────┐
-│ hostrix-agent (root, hardened systemd unit) │
+│ ronbd-agent (root, hardened systemd unit) │
 │  action registry (compiled-in whitelist)    │
 │  arg validators · template renderer         │
 │  transaction engine (plan/apply/verify/     │
@@ -84,16 +84,16 @@ This document is the written design for the whole project. Companion docs:
 
 | Binary | Runs as | Responsibility |
 |---|---|---|
-| `hostrix-api` | `hostrix` (uid system, no login, no sudo) | Everything user-facing; owns `panel.db`; never writes system config directly. |
-| `hostrix-agent` | root (capability-bounded by systemd: see security-model §4) | Executes whitelisted actions only. |
-| `hostrixctl` | invoker | Thin REST client (token auth). `hostrixctl local …` subcommands talk to the agent socket for recovery (root only): reset admin password, reconcile, doctor. |
-| `hostrix-helper` (same binary as agent, re-exec'd) | the **tenant's** uid | File-manager ops, archive/extract, git, npm/composer/wp-cli. Privileges dropped *before* touching tenant data, so a path bug cannot reach other tenants or root-owned files. |
+| `ronbd-api` | `ronbd` (uid system, no login, no sudo) | Everything user-facing; owns `panel.db`; never writes system config directly. |
+| `ronbd-agent` | root (capability-bounded by systemd: see security-model §4) | Executes whitelisted actions only. |
+| `ronbdctl` | invoker | Thin REST client (token auth). `ronbdctl local …` subcommands talk to the agent socket for recovery (root only): reset admin password, reconcile, doctor. |
+| `ronbd-helper` (same binary as agent, re-exec'd) | the **tenant's** uid | File-manager ops, archive/extract, git, npm/composer/wp-cli. Privileges dropped *before* touching tenant data, so a path bug cannot reach other tenants or root-owned files. |
 
 ---
 
 ## 4. API ↔ Agent protocol (Option 1)
 
-- Transport: Unix stream socket, length-prefixed JSON frames (JSON-RPC-2.0-shaped). Peer credential check via `SO_PEERCRED`: only uid `hostrix` (and root for `hostrixctl local`).
+- Transport: Unix stream socket, length-prefixed JSON frames (JSON-RPC-2.0-shaped). Peer credential check via `SO_PEERCRED`: only uid `ronbd` (and root for `ronbdctl local`).
 - Envelope: `{ id, action, args, actor{user_id,role,impersonator?}, ts, nonce, sig }`.
   `sig = HMAC-SHA256(agent.key, canonical(envelope))`. Replay window 30 s; nonces cached.
   *Honest scope:* the key is readable by the API user, so the signature does **not** defend against a compromised API. It defends against other local processes that reach the socket and against replay/tampering, and it makes the agent's journal attributable.
@@ -116,15 +116,15 @@ This document is the written design for the whole project. Companion docs:
 A single `execx` package: `execx.Run(ctx, Cmd{Bin: knownBinary, Args: []string{...}, Env: minimal, Timeout, User})`. Binaries come from a compiled-in table (`nginx`, `systemctl`, `useradd`, `setquota`, `restic`, …) resolved to absolute paths at start-up. No `sh -c`. Linted in CI (forbid `os/exec` outside `execx`).
 
 ### Transaction engine (idempotent + rollback-safe)
-1. Take a per-resource lock (`flock` on `/run/hostrix/locks/<kind>`).
-2. Plan → render into `/var/lib/hostrix/staging/<txn>`.
-3. Snapshot current targets (copy to `/var/lib/hostrix/rollback/<txn>`).
+1. Take a per-resource lock (`flock` on `/run/ronbd/locks/<kind>`).
+2. Plan → render into `/var/lib/ronbd/staging/<txn>`.
+3. Snapshot current targets (copy to `/var/lib/ronbd/rollback/<txn>`).
 4. Apply with `write temp → fsync → rename` (atomic).
 5. Verify (service config test). On failure → Rollback, reload service with the old config, return a structured error with the validator's output.
 6. Reload (not restart) the service; if reload fails, rollback + reload again.
-7. Journal entry (`/var/lib/hostrix/journal/*.jsonl`, append-only, `chattr +a`).
+7. Journal entry (`/var/lib/ronbd/journal/*.jsonl`, append-only, `chattr +a`).
 
-Idempotency: every action is "make the world match args". Re-running is a no-op. `hostrixctl local reconcile` rebuilds all generated files and projection DBs from `panel.db` (also the disaster-recovery path).
+Idempotency: every action is "make the world match args". Re-running is a no-op. `ronbdctl local reconcile` rebuilds all generated files and projection DBs from `panel.db` (also the disaster-recovery path).
 
 ---
 
@@ -135,7 +135,7 @@ Idempotency: every action is "make the world match args". Re-running is a no-op.
 | Identity | Linux user `u_<name>`, uid 10000+ (allocated from `users.uid`), primary group same name. Home `/home/<name>` mode `0700`. |
 | Web server access | `www-data` gets traverse-only POSIX ACL (`u:www-data:--x`) on home and `r-x` on each site's `domains/<domain>/public_html`; no group membership games. |
 | PHP | One FPM pool per (account, PHP version): `user=group=<name>`, socket `/run/php/<ver>/<name>.sock` (`0660 name:www-data`), `open_basedir`, `disable_functions`, `upload_tmp_dir`/`session.save_path` inside home. |
-| Resource limits | Per-account `hostrix-<name>.slice` (cgroups v2: `CPUQuota`, `MemoryMax`, `TasksMax`, `IOWeight`) applied to the user's Node/Python services, cron jobs, SSH sessions (`user-<uid>.slice` property). **PHP-FPM caveat:** a shared FPM master cannot be placed in per-tenant cgroups. Default `isolation=shared` uses pool limits (`pm.max_children`, `rlimit_*`, `request_terminate_timeout`). Package option `isolation=dedicated` runs a per-account FPM master as `hostrix-php@<ver>-<name>.service` inside the slice (costs ~10–20 MB RAM per account). |
+| Resource limits | Per-account `ronbd-<name>.slice` (cgroups v2: `CPUQuota`, `MemoryMax`, `TasksMax`, `IOWeight`) applied to the user's Node/Python services, cron jobs, SSH sessions (`user-<uid>.slice` property). **PHP-FPM caveat:** a shared FPM master cannot be placed in per-tenant cgroups. Default `isolation=shared` uses pool limits (`pm.max_children`, `rlimit_*`, `request_terminate_timeout`). Package option `isolation=dedicated` runs a per-account FPM master as `ronbd-php@<ver>-<name>.service` inside the slice (costs ~10–20 MB RAM per account). |
 | Disk | XFS project quotas or ext4 user/prj quotas; installer detects; if unavailable, accounting-only via scheduled `du` with a loud warning. Mailboxes live in the account's home so they count (see §7.7). |
 | Inodes / procs | quota inode limits, `TasksMax`, `ulimit` via `pam_limits`/slice. |
 | Network | Node/Python apps bind `127.0.0.1:<port>` from a per-account port range; nftables `meta skuid` rules stop one tenant connecting to another's app port directly (best effort; documented). |
@@ -155,7 +155,7 @@ UI POST /api/v1/domains ─► API: authn (session+CSRF) → authz (role, quota)
   → SSE event ─► UI shows green padlock
 ```
 
-**Mail delivery path**: Postfix (sqlite maps from `/var/lib/hostrix/projections/mail.db`) → Rspamd/OpenDKIM milters → Dovecot LMTP (uid of owning account via userdb) → `/home/<acct>/mail/<domain>/<box>`.
+**Mail delivery path**: Postfix (sqlite maps from `/var/lib/ronbd/projections/mail.db`) → Rspamd/OpenDKIM milters → Dovecot LMTP (uid of owning account via userdb) → `/home/<acct>/mail/<domain>/<box>`.
 
 ---
 
@@ -178,7 +178,7 @@ Each module = `internal/api/<module>` (HTTP + business rules) + `internal/agent/
 | 10 | Backups | `backup.run/restore` (restic in helper/agent), `backup.prune` | — | 6 |
 | 11 | Security | `fw.apply`, `fail2ban.apply`, `waf.toggle`, `clamav.scan`, `ipblock.apply` | nftables, modsec/coraza | 7 |
 | 12 | Server admin | `service.control`, `pkg.install/update`, `sys.hostname/timezone`, `ip.apply`, `panel.update` | — | 2/7 |
-| 13 | Developer | OpenAPI, `hostrixctl`, webhooks, one-click installers, staging clone | — | 7 |
+| 13 | Developer | OpenAPI, `ronbdctl`, webhooks, one-click installers, staging clone | — | 7 |
 
 ---
 
@@ -196,13 +196,13 @@ An OS abstraction layer (`internal/agent/platform`) maps package names, service 
 
 ## 9. Installer
 
-`curl -sSL https://<host>/install.sh | bash` — the script is short and only: detects OS/arch, verifies it is a fresh system (refuses otherwise unless `--force`), downloads the release tarball + `SHA256SUMS` + detached **minisign** signature, verifies, then runs `hostrix-agent install` (Go code, testable) which installs packages, creates users/dirs, generates keys, writes units, issues a self-signed panel cert, creates the admin account with a random password, and prints URL + credentials once. Supports `--dry-run`. Risk: curl-to-bash trust (security-model R9).
+`curl -sSL https://<host>/install.sh | bash` — the script is short and only: detects OS/arch, verifies it is a fresh system (refuses otherwise unless `--force`), downloads the release tarball + `SHA256SUMS` + detached **minisign** signature, verifies, then runs `ronbd-agent install` (Go code, testable) which installs packages, creates users/dirs, generates keys, writes units, issues a self-signed panel cert, creates the admin account with a random password, and prints URL + credentials once. Supports `--dry-run`. Risk: curl-to-bash trust (security-model R9).
 
 ---
 
 ## 10. Scalability
 
-- Nginx vhosts: one file per domain in `conf.d/hostrix/`, reload batched/debounced (max 1 reload/2 s).
+- Nginx vhosts: one file per domain in `conf.d/ronbd/`, reload batched/debounced (max 1 reload/2 s).
 - PHP-FPM: `pm=ondemand` default.
 - SQLite: WAL, `busy_timeout`, single-writer goroutine, read pool; audit and usage in separate files.
 - Reconcile is incremental (hash per generated file).
@@ -226,15 +226,15 @@ An OS abstraction layer (`internal/agent/platform`) maps package names, service 
 | Action interface with `Validate/Plan/Apply/Verify/Rollback` | Plain handler functions that decode strictly, validate, lock, and use a `txn.Tx` undo stack | Account actions have no "plan/verify" split worth an interface yet; the interface returns in Phase 3 where `Plan` = render config and `Verify` = `nginx -t`. The guarantees (validate-first, rollback, idempotent) are unchanged and tested. |
 | `goose` migrations | Built-in embedded migrator reading the same goose-format files (Up section only) | No extra dependency; files stay goose-compatible. |
 | Suspend = lock | Suspend = `usermod --expiredate 1` + kill processes | `usermod --unlock` refuses password-less accounts; expiry is reversible and blocks SSH keys via PAM. Web serving is disabled with the vhost in Phase 3. |
-| `hostrixctl --insecure` | `--ca-file` pinning only | TLS verification is never disabled. |
+| `ronbdctl --insecure` | `--ca-file` pinning only | TLS verification is never disabled. |
 | Agent `NoNewPrivileges=no` (security-model §4) | `NoNewPrivileges=yes` | No setuid binaries are needed: tenant-privilege helpers use `setuid()` directly. |
-| `hostrixctl local reconcile` | Not yet | Nothing to reconcile before Phase 3 generates configs. |
+| `ronbdctl local reconcile` | Not yet | Nothing to reconcile before Phase 3 generates configs. |
 
 ## 11c. Phase 3 design (domains, web stack, SSL, file manager)
 
-**Web stack.** Nginx serves one generated vhost per domain from `/etc/nginx/hostrix.d/<domain>.conf`, pulled in by
-`/etc/nginx/conf.d/00-hostrix.conf` (global TLS cache, default catch-all servers that return 444 / reject unknown TLS SNI).
-Each account gets one PHP-FPM pool per PHP version (`hostrix-u<uid>.conf`, `pm=ondemand`, own uid, `open_basedir`, own tmp/session dirs,
+**Web stack.** Nginx serves one generated vhost per domain from `/etc/nginx/ronbd.d/<domain>.conf`, pulled in by
+`/etc/nginx/conf.d/00-ronbd.conf` (global TLS cache, default catch-all servers that return 444 / reject unknown TLS SNI).
+Each account gets one PHP-FPM pool per PHP version (`ronbd-u<uid>.conf`, `pm=ondemand`, own uid, `open_basedir`, own tmp/session dirs,
 dangerous functions disabled). Per-domain PHP settings are passed as `PHP_VALUE` by the vhost, so they never cause pool reloads.
 
 **One action, one transaction.** `domain.apply` takes the full desired `DomainSpec` and, under one lock: validates, grants ACLs, writes pool + htpasswd + vhost
@@ -248,7 +248,7 @@ Nginx uses `disable_symlinks if_not_owner from=$document_root`, so a tenant cann
 that every vhost serves under `/.well-known/acme-challenge/`), or custom upload. Keys are encrypted in the DB (AES-GCM, bound to the row) and written root-only (0600) for nginx.
 Renewal runs every 6 h for certificates with < 30 days left. A certificate is only removed after the vhost has been re-applied without it.
 
-**File manager.** Every file operation runs in `hostrix-agent helper`, **re-executed as the tenant's uid** (no capabilities, no supplementary groups), using Go's `os.Root`
+**File manager.** Every file operation runs in `ronbd-agent helper`, **re-executed as the tenant's uid** (no capabilities, no supplementary groups), using Go's `os.Root`
 (kernel-enforced containment: `..`, absolute paths and symlinks cannot leave the home). Uploads are chunked (512 KiB) into a temp file next to the target and atomically committed;
 deletes go to a per-account trash; archives/extraction skip links/devices, strip setuid, and enforce entry/size/ratio limits.
 
@@ -259,23 +259,23 @@ deletes go to a per-account trash; archives/extraction skip links/devices, strip
 | ACME | `golang.org/x/crypto/acme` instead of `lego` | No large dependency tree; HTTP-01 only for now (DNS-01/wildcards arrive with PowerDNS in Phase 4). |
 | Long operations | Synchronous with a 2-minute cap | The job runner arrives in Phase 6; archive/extract/ACME fit the cap in practice. |
 | Addon-domain ownership | **Not verified yet** | Needs DNS (Phase 4). Until then anyone with an addon quota can claim a name that is not already hosted here (R14). |
-| htpasswd location | `/etc/nginx/hostrix-auth` | nginx workers read it per request and cannot enter `/etc/hostrix`. |
+| htpasswd location | `/etc/nginx/ronbd-auth` | nginx workers read it per request and cannot enter `/etc/ronbd`. |
 | Agent unit | no `User=root`; `AF_INET/6` allowed | systemd 255 drops CAP_SETUID when `User=` is set with NoNewPrivileges; `nginx -t` opens sockets. Both found by the real-system tests. |
 
 ## 11d. Phase 4 design (databases, DNS, FTP/SFTP/SSH)
 
 ```
- browser --HTTPS--> hostrix-api --RPC--> hostrix-agent (root) --> MariaDB (unix socket, Go driver)
+ browser --HTTPS--> ronbd-api --RPC--> ronbd-agent (root) --> MariaDB (unix socket, Go driver)
      |                                          |--> PowerDNS (HTTP API on 127.0.0.1, pdnsutil for DNSSEC)
      +-POST token-> nginx :2096 -> phpMyAdmin   |--> Pure-FTPd (virtual users, PureDB)
-          (own FPM pool, user hostrix-pma)      +--> sshd (drop-in + hostrix-keys/ + systemd bind mounts)
+          (own FPM pool, user ronbd-pma)      +--> sshd (drop-in + ronbd-keys/ + systemd bind mounts)
 ```
 
 - **MariaDB.** The agent talks to the server through the Go driver on the unix socket (root, `unix_socket` auth); **user SQL never goes through the `mariadb` CLI**, because `\!`/`system`/`pager` there would be code execution. Names must be `<account>_<suffix>`; passwords arrive only as `mysql_native_password` hashes; the privilege allowlist excludes FILE/SUPER/GRANT OPTION; `GRANT` schema names are escaped (`_` becomes `\_`). Imports are split by our own splitter (quotes, comments, executable comments, `DELIMITER`) and run as a throw-away `hxtmp_*` user that only has the target schema. Dumps and imports open files with `openat2(RESOLVE_BENEATH|NO_SYMLINKS)` inside the tenant's home.
-- **phpMyAdmin SSO.** `POST /databases/sso` makes the agent create a short-lived `hxsso_*` MariaDB user and a single-use token file readable only by `hostrix-pma`. The browser POSTs the token to `/hostrix-signon.php` (never a URL), which `rename()`s the file (atomic, single use), stores the credentials in a `Secure; HttpOnly; SameSite=Strict` session and redirects. A reaper drops expired users/tokens. phpMyAdmin has its own port (2096), its own FPM pool and no login form.
-- **DNS.** PowerDNS (gsqlite3) with its HTTP API bound to loopback and keyed from `/etc/hostrix/pdns-api.key`. `dns.zone.apply` is an idempotent whole-zone sync (no write when nothing changed; SOA serial left to PowerDNS; `_acme-challenge` TXT rrsets preserved; zone ownership recorded in the zone `account` field). Zones come from an editable default template (`{domain}`, `{ip}`, `{ip6}`); subdomains add system-managed A records to the parent zone. DNSSEC (ECDSA P-256) via `pdnsutil`, DS shown in the UI. Wildcard certificates use DNS-01 through the same agent (`dns.acme`). Secondary servers: `dns.cluster` writes `hostrix-cluster.conf` (`primary=yes`, `allow-axfr-ips`, `also-notify`).
+- **phpMyAdmin SSO.** `POST /databases/sso` makes the agent create a short-lived `hxsso_*` MariaDB user and a single-use token file readable only by `ronbd-pma`. The browser POSTs the token to `/ronbd-signon.php` (never a URL), which `rename()`s the file (atomic, single use), stores the credentials in a `Secure; HttpOnly; SameSite=Strict` session and redirects. A reaper drops expired users/tokens. phpMyAdmin has its own port (2096), its own FPM pool and no login form.
+- **DNS.** PowerDNS (gsqlite3) with its HTTP API bound to loopback and keyed from `/etc/ronbd/pdns-api.key`. `dns.zone.apply` is an idempotent whole-zone sync (no write when nothing changed; SOA serial left to PowerDNS; `_acme-challenge` TXT rrsets preserved; zone ownership recorded in the zone `account` field). Zones come from an editable default template (`{domain}`, `{ip}`, `{ip6}`); subdomains add system-managed A records to the parent zone. DNSSEC (ECDSA P-256) via `pdnsutil`, DS shown in the UI. Wildcard certificates use DNS-01 through the same agent (`dns.acme`). Secondary servers: `dns.cluster` writes `ronbd-cluster.conf` (`primary=yes`, `allow-axfr-ips`, `also-notify`).
 - **FTP.** Pure-FTPd virtual users (bcrypt in `pureftpd.passwd`, `pure-pw mkdb`), chrooted to a directory of the tenant's home, **TLS required**, passive ports 30000-30100, unix/PAM auth disabled.
-- **SSH/SFTP.** Key-only. Public keys live in root-owned `/etc/ssh/hostrix-keys/<user>`. Group `hostrix-sftp`: `internal-sftp` chrooted to `/srv/hostrix-sftp/%u` (the home is bind-mounted into it by a systemd mount unit; no forwarding). Group `hostrix-shell` (admin/package opt-in): `ForceCommand hostrix-agent shell`, a bubblewrap jail (own mount namespace, only the tenant's home, no other homes, no `/etc/hostrix`). The shell `Match` block is first because the first match wins.
+- **SSH/SFTP.** Key-only. Public keys live in root-owned `/etc/ssh/ronbd-keys/<user>`. Group `ronbd-sftp`: `internal-sftp` chrooted to `/srv/ronbd-sftp/%u` (the home is bind-mounted into it by a systemd mount unit; no forwarding). Group `ronbd-shell` (admin/package opt-in): `ForceCommand ronbd-agent shell`, a bubblewrap jail (own mount namespace, only the tenant's home, no other homes, no `/etc/ronbd`). The shell `Match` block is first because the first match wins.
 - **Account lifecycle.** Suspending revokes FTP and SSH; deleting an account drops its databases/users, zones, FTP logins, keys and SFTP jail *before* the Linux user, and aborts (keeping the row `pending_delete`) if a cleanup step fails.
 
 ### Phase 4 deviations / decisions
@@ -289,7 +289,7 @@ deletes go to a per-account trash; archives/extraction skip links/devices, strip
 
 ## 11e. Phase 5, step 1 (mailboxes)
 
-`mail.sync` replaces an account's mail domains and mailboxes in `/var/lib/hostrix-mail/mail.db` (rollback journal, group `postfix`), which Postfix and Dovecot read, and writes the DKIM keys Rspamd signs with. Dovecot delivers over LMTP as the owning account into `/home/<acct>/mail/<domain>/<box>/Maildir`.
+`mail.sync` replaces an account's mail domains and mailboxes in `/var/lib/ronbd-mail/mail.db` (rollback journal, group `postfix`), which Postfix and Dovecot read, and writes the DKIM keys Rspamd signs with. Dovecot delivers over LMTP as the owning account into `/home/<acct>/mail/<domain>/<box>/Maildir`.
 
 | Decision | Why |
 |---|---|
@@ -303,14 +303,14 @@ deletes go to a per-account trash; archives/extraction skip links/devices, strip
 
 Ubuntu's Roundcube runs on nginx port 2095 with its own system user and PHP 8.3 pool; its settings, key, SQLite database and token folder are described in `internal/agent/install/webmail.go`.
 
-One click: `POST /mail/mailboxes/{id}/webmail` makes the agent (`webmail.login`) store the hash of a random password in the table `webmail_logins` of the mail database and write a single-use token file readable only by `hostrix-webmail`. The browser POSTs the token to Roundcube, where the plugin `hostrix_sso` consumes it and signs in. Dovecot reads the table as a second password source and accepts that password from 127.0.0.1/::1 only.
+One click: `POST /mail/mailboxes/{id}/webmail` makes the agent (`webmail.login`) store the hash of a random password in the table `webmail_logins` of the mail database and write a single-use token file readable only by `ronbd-webmail`. The browser POSTs the token to Roundcube, where the plugin `ronbd_sso` consumes it and signs in. Dovecot reads the table as a second password source and accepts that password from 127.0.0.1/::1 only.
 
 | Decision | Why |
 |---|---|
 | A temporary password per mailbox, no Dovecot master user | one master secret would open every mailbox |
 | Only the owning account, never an administrator or an impersonated session | reading a customer's mail is not a panel task |
 | nginx hands PHP only Roundcube's two cookies | browsers send the panel's session cookies to every port of the host |
-| The database is created and upgraded by `updatedb.sh` as `hostrix-webmail` | root never opens a file in a folder webmail can write to |
+| The database is created and upgraded by `updatedb.sh` as `ronbd-webmail` | root never opens a file in a folder webmail can write to |
 | apt is pinned to Ubuntu for `php*` while installing | with another PHP repository the `php` package would pull in Apache |
 
 ## 12. Phase map
@@ -318,7 +318,7 @@ One click: `POST /mail/mailboxes/{id}/webmail` makes the agent (`webmail.login`)
 | Phase | Scope |
 |---|---|
 | 1 | These documents |
-| 2 | Installer, auth (Argon2id/TOTP/tokens), agent skeleton + protocol, users/packages/resellers, dashboard, `hostrixctl` basics, CI + Docker rig |
+| 2 | Installer, auth (Argon2id/TOTP/tokens), agent skeleton + protocol, users/packages/resellers, dashboard, `ronbdctl` basics, CI + Docker rig |
 | 3 | Domains, Nginx, PHP-FPM, SSL, File manager |
 | 4 | MariaDB + SSO, PowerDNS, FTP/SFTP/SSH keys |
 | 5 | Mail stack + webmail |

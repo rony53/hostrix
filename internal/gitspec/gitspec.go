@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/validate"
-	"github.com/hostrix/hostrix/internal/webspec"
+	"github.com/ronbd/ronbd/internal/validate"
+	"github.com/ronbd/ronbd/internal/webspec"
 )
 
 // Only HTTPS and SSH remotes, without a password in the URL. Other transports are refused:

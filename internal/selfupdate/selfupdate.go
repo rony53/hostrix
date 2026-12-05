@@ -23,12 +23,12 @@ import (
 )
 
 const (
-	DefaultBaseURL = "https://github.com/rony53/hostrix/releases"
-	Asset          = "hostrix-linux-amd64.tar.gz"
+	DefaultBaseURL = "https://github.com/rony53/ronbd/releases"
+	Asset          = "ronbd-linux-amd64.tar.gz"
 	ManifestName   = "release.json"
 	SignatureName  = "release.json.sig"
-	SignIdentity   = "releases@hostrix"
-	SignNamespace  = "hostrix-release"
+	SignIdentity   = "releases@ronbd"
+	SignNamespace  = "ronbd-release"
 
 	MaxManifest = 64 << 10
 	MaxAsset    = 200 << 20
@@ -36,7 +36,7 @@ const (
 )
 
 // Binaries are the only files a release may contain.
-var Binaries = []string{"hostrix-api", "hostrix-agent", "hostrixctl"}
+var Binaries = []string{"ronbd-api", "ronbd-agent", "ronbdctl"}
 
 //go:embed release_signers
 var embeddedSigners string

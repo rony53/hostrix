@@ -13,12 +13,12 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/store"
-	"github.com/hostrix/hostrix/internal/svcspec"
-	"github.com/hostrix/hostrix/internal/validate"
-	"github.com/hostrix/hostrix/internal/webspec"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/store"
+	"github.com/ronbd/ronbd/internal/svcspec"
+	"github.com/ronbd/ronbd/internal/validate"
+	"github.com/ronbd/ronbd/internal/webspec"
 )
 
 func hostOnly(r *http.Request) string {
@@ -373,7 +373,7 @@ func (rt *router) sshGenerate(w http.ResponseWriter, r *http.Request, p *princip
 		rt.s.fail(w, r, err, false)
 		return
 	}
-	blk, err := ssh.MarshalPrivateKey(priv, "hostrix-"+o.Username)
+	blk, err := ssh.MarshalPrivateKey(priv, "ronbd-"+o.Username)
 	if err != nil {
 		rt.s.fail(w, r, err, false)
 		return

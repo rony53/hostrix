@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func hostEnv(t *testing.T, hosts string) *webT {
@@ -68,7 +68,7 @@ func TestHostnameSetKeepsCloudInitFromUndoingIt(t *testing.T) {
 	if err := setHost(t, w, "server.example.com"); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(dir, "99-hostrix-hostname.cfg"))
+	b, err := os.ReadFile(filepath.Join(dir, "99-ronbd-hostname.cfg"))
 	if err != nil || !strings.Contains(string(b), "preserve_hostname: true") || !strings.Contains(string(b), "manage_etc_hosts: false") {
 		t.Errorf("cloud-init: %q %v", b, err)
 	}

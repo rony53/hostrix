@@ -1,4 +1,4 @@
-# Build, sign and publish a Hostrix release from this PC.
+# Build, sign and publish a RonBD release from this PC.
 #
 #   One time:      powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Init
 #   Each release:  powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.3.0 -Notes "What changed"
@@ -17,8 +17,8 @@ param(
   [switch]$InitCI,
   [string]$Version = "",
   [string]$Notes = "",
-  [string]$Repo = "rony53/hostrix",
-  [string]$Key = "$HOME\.ssh\hostrix_release",
+  [string]$Repo = "rony53/ronbd",
+  [string]$Key = "$HOME\.ssh\ronbd_release",
   [string]$BuildServer = "",
   [switch]$NoPublish
 )
@@ -44,7 +44,7 @@ if ($InitCI) {
   New-Item -ItemType Directory -Force $tmp | Out-Null
   try {
     $ciKey = Join-Path $tmp "ci"
-    ssh-keygen -q -t ed25519 -C "hostrix GitHub release key" -N '""' -f $ciKey   # no passphrase: nobody could type it in CI
+    ssh-keygen -q -t ed25519 -C "ronbd GitHub release key" -N '""' -f $ciKey   # no passphrase: nobody could type it in CI
     Assert-Ok "key generation"
     Write-Host "== creating the 'release' environment on $Repo (main branch only)"
     $body = Join-Path $tmp "env.json"
@@ -57,11 +57,11 @@ if ($InitCI) {
       gh api -X POST "repos/$Repo/environments/release/deployment-branch-policies" -f name=main --silent
       Assert-Ok "limiting the environment to main"
     }
-    Write-Host "== storing the private key as the secret HOSTRIX_RELEASE_KEY"
-    cmd /c "gh secret set HOSTRIX_RELEASE_KEY --env release --repo $Repo < `"$ciKey`""
+    Write-Host "== storing the private key as the secret RONBD_RELEASE_KEY"
+    cmd /c "gh secret set RONBD_RELEASE_KEY --env release --repo $Repo < `"$ciKey`""
     Assert-Ok "storing the secret"
     $pub = ((Get-Content "$ciKey.pub" -Raw).Trim() -split "\s+")
-    $line = "releases@hostrix namespaces=`"hostrix-release`" $($pub[0]) $($pub[1])"
+    $line = "releases@ronbd namespaces=`"ronbd-release`" $($pub[0]) $($pub[1])"
     $old = Get-CiSigner
     $keep = @(Get-Content $signers | Where-Object { $_ -ne $ciMarker -and $_ -ne $old -and $_.Trim() -ne "" })
     [IO.File]::WriteAllText($signers, (($keep + $ciMarker + $line) -join "`n") + "`n", $utf8)
@@ -69,7 +69,7 @@ if ($InitCI) {
     Remove-Item -Recurse -Force $tmp   # the only copy of the private key is now GitHub's secret
   }
   Write-Host "Done. Commit and push internal\selfupdate\release_signers, then upgrade each server once by hand"
-  Write-Host "so that it trusts the new key. Afterwards every push to main appears under Update Hostrix."
+  Write-Host "so that it trusts the new key. Afterwards every push to main appears under Update RonBD."
   return
 }
 
@@ -77,12 +77,12 @@ if ($Init) {
   if (-not (Test-Path $Key)) {
     New-Item -ItemType Directory -Force (Split-Path -Parent $Key) | Out-Null
     Write-Host "Creating the release signing key. Choose a passphrase when asked."
-    ssh-keygen -t ed25519 -C "hostrix release key" -f $Key
+    ssh-keygen -t ed25519 -C "ronbd release key" -f $Key
     Assert-Ok "key generation"
   }
   $pub = ((Get-Content "$Key.pub" -Raw).Trim() -split "\s+")
-  $line = "releases@hostrix namespaces=`"hostrix-release`" $($pub[0]) $($pub[1])"
-  $text = "# Public key(s) allowed to sign Hostrix releases (OpenSSH allowed_signers format).`n$line`n"
+  $line = "releases@ronbd namespaces=`"ronbd-release`" $($pub[0]) $($pub[1])"
+  $text = "# Public key(s) allowed to sign RonBD releases (OpenSSH allowed_signers format).`n$line`n"
   $ci = Get-CiSigner
   if ($ci) { $text += "$ciMarker`n$ci`n" }
   [IO.File]::WriteAllText($signers, $text, $utf8)
@@ -106,28 +106,28 @@ if ($LASTEXITCODE -ne 0) { throw "commit $commit is not on GitHub: push it first
 
 $out = Join-Path $root "dist\release"
 New-Item -ItemType Directory -Force $out | Out-Null
-$tar = Join-Path $out "hostrix-linux-amd64.tar.gz"
+$tar = Join-Path $out "ronbd-linux-amd64.tar.gz"
 $manifest = Join-Path $out "release.json"
 if (Test-Path $tar) { Remove-Item $tar } # never sign a package left over from an earlier run
 
 if ($BuildServer) {
   Write-Host "== building and testing $Version on $BuildServer (enter that server's password when asked)"
   # one line without double quotes: Windows PowerShell mangles both when passing arguments to ssh
-  $remote = "set -e; export PATH=`$PATH:/snap/bin:/usr/local/go/bin; test -d hostrix-release/.git || git clone -q https://github.com/$Repo.git hostrix-release; cd hostrix-release; git fetch -q origin; git checkout -q -f --detach $commit; make web; go test ./...; make tarball VERSION=$Version"
+  $remote = "set -e; export PATH=`$PATH:/snap/bin:/usr/local/go/bin; test -d ronbd-release/.git || git clone -q https://github.com/$Repo.git ronbd-release; cd ronbd-release; git fetch -q origin; git checkout -q -f --detach $commit; make web; go test ./...; make tarball VERSION=$Version"
   ssh $BuildServer $remote
   Assert-Ok "build or tests on $BuildServer"
   Write-Host "== copying the package back (password again)"
-  scp "${BuildServer}:hostrix-release/dist/hostrix-linux-amd64.tar.gz" $tar
+  scp "${BuildServer}:ronbd-release/dist/ronbd-linux-amd64.tar.gz" $tar
   Assert-Ok "copying the package"
 } else {
   docker info --format "{{.ServerVersion}}" | Out-Null
   Assert-Ok "Docker (start Docker Desktop, or build on a server with -BuildServer user@host)"
   Write-Host "== building the web UI"
   # node_modules lives in a Docker volume so the Linux install does not replace the Windows one
-  docker run --rm -v "${root}:/src" -v hostrix-nodemod:/src/web/node_modules -w /src/web node:22 sh -c "npm ci && npm run build"
+  docker run --rm -v "${root}:/src" -v ronbd-nodemod:/src/web/node_modules -w /src/web node:22 sh -c "npm ci && npm run build"
   Assert-Ok "web build"
   Write-Host "== building and testing the programs ($Version)"
-  docker run --rm -v "${root}:/src" -v hostrix-gomod:/go/pkg/mod -w /src golang:latest sh -c "git config --global --add safe.directory /src && go test ./... && make build VERSION=$Version && tar -C dist -czf dist/release/hostrix-linux-amd64.tar.gz hostrix-api hostrix-agent hostrixctl"
+  docker run --rm -v "${root}:/src" -v ronbd-gomod:/go/pkg/mod -w /src golang:latest sh -c "git config --global --add safe.directory /src && go test ./... && make build VERSION=$Version && tar -C dist -czf dist/release/ronbd-linux-amd64.tar.gz ronbd-api ronbd-agent ronbdctl"
   Assert-Ok "build or tests"
 }
 
@@ -141,13 +141,13 @@ $data = [ordered]@{
 
 Write-Host "== signing"
 if (Test-Path "$manifest.sig") { Remove-Item "$manifest.sig" }
-ssh-keygen -Y sign -f $Key -n hostrix-release $manifest
+ssh-keygen -Y sign -f $Key -n ronbd-release $manifest
 Assert-Ok "signing"
-cmd /c "ssh-keygen -Y verify -f `"$signers`" -I releases@hostrix -n hostrix-release -s `"$manifest.sig`" < `"$manifest`""
+cmd /c "ssh-keygen -Y verify -f `"$signers`" -I releases@ronbd -n ronbd-release -s `"$manifest.sig`" < `"$manifest`""
 Assert-Ok "signature check against release_signers"
 
 if ($NoPublish) { Write-Host "Built and signed in $out (not published)."; return }
 Write-Host "== publishing v$Version to $Repo"
-gh release create "v$Version" $tar $manifest "$manifest.sig" --repo $Repo --target $commit --title "Hostrix $Version" --notes "$Notes" --latest
+gh release create "v$Version" $tar $manifest "$manifest.sig" --repo $Repo --target $commit --title "RonBD $Version" --notes "$Notes" --latest
 Assert-Ok "publishing"
-Write-Host "Done. Open the panel, go to Update Hostrix and press Update."
+Write-Host "Done. Open the panel, go to Update RonBD and press Update."

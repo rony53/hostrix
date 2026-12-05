@@ -15,9 +15,9 @@ import (
 	"runtime/debug"
 	"strconv"
 
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/store"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/store"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 type middleware func(http.Handler) http.Handler
@@ -137,7 +137,7 @@ func writeProblem(w http.ResponseWriter, status int, code, title, detail string,
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(problem{Type: "urn:hostrix:error:" + code, Title: title, Status: status, Code: code, Detail: detail, Errors: errs})
+	_ = json.NewEncoder(w).Encode(problem{Type: "urn:ronbd:error:" + code, Title: title, Status: status, Code: code, Detail: detail, Errors: errs})
 }
 
 // readJSON strictly decodes a request body.

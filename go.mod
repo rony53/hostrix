@@ -1,4 +1,4 @@
-module github.com/hostrix/hostrix
+module github.com/ronbd/ronbd
 
 go 1.26.11
 

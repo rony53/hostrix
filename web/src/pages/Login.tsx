@@ -13,7 +13,7 @@ const field = "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 te
 const fieldLabel = "mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200";
 
 function Logo({ className }: { className: string }) {
-  return <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="currentColor"><path d="M12 2l9 5v10l-9 5-9-5V7zM8 8v8h2.500v-3h3v3H16V8h-2.500v2.800h-3V8z" fillRule="evenodd" /></svg>;
+  return <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="currentColor"><path d="M12 2l9 5v10l-9 5-9-5V7zM8.500 7.800v8.400h2.400v-2.900h1.200l1.800 2.900h2.800l-2.100-3.200c1.200-.4 1.900-1.4 1.900-2.500 0-1.7-1.3-2.7-3.300-2.7zM10.900 9.700h2c.8 0 1.200.4 1.200 1s-.4 1-1.200 1h-2z" fillRule="evenodd" /></svg>;
 }
 
 function Rack() {
@@ -60,7 +60,7 @@ export default function Login({ onLogin }: { onLogin: (u: User, csrf: string) =>
       <aside className="flex flex-col justify-between gap-10 bg-[#0b3552] px-6 py-6 text-white dark:bg-[#08263c] lg:px-14 lg:py-12">
         <div className="flex items-center gap-3">
           <Logo className="h-9 w-9 text-sky-300" />
-          <span className="text-2xl font-bold tracking-tight">Hostrix</span>
+          <span className="text-2xl font-bold tracking-tight">RonBD</span>
         </div>
         <div className="hidden space-y-8 lg:block">
           <h2 className="max-w-md text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">Your whole server, one sign-in.</h2>

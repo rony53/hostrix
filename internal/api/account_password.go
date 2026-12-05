@@ -3,8 +3,8 @@ package api
 import (
 	"net/http"
 
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 // accountPassword lets an administrator (or a reseller, for its own customers) set a new panel

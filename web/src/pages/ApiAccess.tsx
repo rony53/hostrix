@@ -34,7 +34,7 @@ export default function ApiAccess({ me, onDocs }: { me: User; onDocs: () => void
   };
 
   const mcpUrl = `${window.location.origin}/mcp`;
-  const shown = created || "hx_YOUR_TOKEN";
+  const shown = created || "rb_YOUR_TOKEN";
   const code = "block overflow-x-auto whitespace-pre rounded bg-slate-100 p-2 text-xs dark:bg-slate-900";
 
   return (
@@ -97,9 +97,9 @@ export default function ApiAccess({ me, onDocs }: { me: User; onDocs: () => void
         <h2 id="mcp" className="text-lg font-semibold">Connect an AI assistant (MCP)</h2>
         <p className="text-sm">The panel is an MCP server. An assistant connected to it can do what the token allows. The panel needs a trusted certificate, so use its host name.</p>
         <p className="text-sm font-medium">Claude Code</p>
-        <code className={code}>{`claude mcp add --transport http hostrix ${mcpUrl} --header "Authorization: Bearer ${shown}"`}</code>
+        <code className={code}>{`claude mcp add --transport http ronbd ${mcpUrl} --header "Authorization: Bearer ${shown}"`}</code>
         <p className="text-sm font-medium">Other MCP clients (Streamable HTTP)</p>
-        <code className={code}>{JSON.stringify({ mcpServers: { hostrix: { type: "http", url: mcpUrl, headers: { Authorization: `Bearer ${shown}` } } } }, null, 2)}</code>
+        <code className={code}>{JSON.stringify({ mcpServers: { ronbd: { type: "http", url: mcpUrl, headers: { Authorization: `Bearer ${shown}` } } } }, null, 2)}</code>
         <p className="text-sm font-medium">REST API</p>
         <code className={code}>{`curl -H "Authorization: Bearer ${shown}" ${window.location.origin}/api/v1/auth/me`}</code>
       </section>

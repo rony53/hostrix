@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func newExtrasEnv(t *testing.T, upgraded bool) *webT {
@@ -54,7 +54,7 @@ func TestMailExtrasArePublished(t *testing.T) {
 	all := func(address string) string {
 		return queryOne(t, w, `SELECT group_concat(destination, ' ') FROM aliases WHERE address='`+address+`'`)
 	}
-	if s := all("info@example.com"); s != "info@example.com info=example.com@hostrix-reply.invalid" {
+	if s := all("info@example.com"); s != "info@example.com info=example.com@ronbd-reply.invalid" {
 		t.Errorf("%q", s)
 	}
 	if s := all("sales@example.com"); s != "me@elsewhere.org" {

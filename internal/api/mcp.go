@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/version"
+	"github.com/ronbd/ronbd/internal/version"
 )
 
 const maxToolText = 200 << 10
@@ -51,13 +51,13 @@ func (rt *router) mcp(w http.ResponseWriter, r *http.Request) {
 	}
 	// only API tokens: a browser cookie would let any page drive the tools
 	if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="hostrix"`)
-		writeProblem(w, 401, "unauthenticated", "Authentication required", "send an API token: Authorization: Bearer hx_...", nil)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="ronbd"`)
+		writeProblem(w, 401, "unauthenticated", "Authentication required", "send an API token: Authorization: Bearer rb_...", nil)
 		return
 	}
 	p, status, msg := rt.authenticate(r)
 	if p == nil {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="hostrix", error="invalid_token"`)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="ronbd", error="invalid_token"`)
 		writeProblem(w, status, "unauthenticated", "Authentication required", msg, nil)
 		return
 	}
@@ -94,7 +94,7 @@ func (rt *router) mcp(w http.ResponseWriter, r *http.Request) {
 		out.Result = map[string]any{
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "hostrix", "version": version.Version},
+			"serverInfo":      map[string]any{"name": "ronbd", "version": version.Version},
 			"instructions": fmt.Sprintf("Hosting control panel. You act as %q (role %s) with the rights of the API token. "+
 				"Use whoami to see the account and plan. Ask the user before deleting or suspending anything.", p.User.Username, p.User.Role),
 		}

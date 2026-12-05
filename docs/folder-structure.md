@@ -1,13 +1,13 @@
-# Hostrix — Project folder structure
+# RonBD — Project folder structure
 
-Monorepo, single Go module `github.com/<org>/hostrix`. Go ≥ 1.24 (for `os.Root` path-jail primitives).
+Monorepo, single Go module `github.com/<org>/ronbd`. Go ≥ 1.24 (for `os.Root` path-jail primitives).
 
 ```
-hostrix/
+ronbd/
 ├── cmd/
-│   ├── hostrix-api/main.go        # unprivileged API + embedded UI
-│   ├── hostrix-agent/main.go      # root agent (also `install`, and `helper` re-exec mode)
-│   └── hostrixctl/main.go         # CLI (REST client + `local` recovery cmds)
+│   ├── ronbd-api/main.go        # unprivileged API + embedded UI
+│   ├── ronbd-agent/main.go      # root agent (also `install`, and `helper` re-exec mode)
+│   └── ronbdctl/main.go         # CLI (REST client + `local` recovery cmds)
 │
 ├── internal/
 │   ├── api/                       # HTTP layer (chi router)
@@ -37,7 +37,7 @@ hostrix/
 │   ├── acme/                      # lego wrapper (HTTP-01, DNS-01)
 │   ├── crypto/                    # AES-256-GCM envelope for secrets-at-rest, key loading
 │   ├── validate/                  # shared grammars: username, domain, path, email, ini value…
-│   ├── config/                    # /etc/hostrix/hostrix.toml loading
+│   ├── config/                    # /etc/ronbd/ronbd.toml loading
 │   └── i18n/                      # server-side message catalogs
 │
 ├── db/
@@ -61,7 +61,7 @@ hostrix/
 │   └── uninstall.sh
 │
 ├── deploy/
-│   ├── systemd/{hostrix-api.service, hostrix-agent.service}
+│   ├── systemd/{ronbd-api.service, ronbd-agent.service}
 │   └── packaging/                 # deb/rpm metadata (later)
 │
 ├── openapi/openapi.yaml           # source of truth for REST API
@@ -79,12 +79,12 @@ hostrix/
 ## Runtime layout on a server
 
 ```
-/usr/local/hostrix/bin/            hostrix-api hostrix-agent hostrixctl
-/etc/hostrix/                      hostrix.toml  agent.key (0440 root:hostrix)  master.key (0400 hostrix)
-/var/lib/hostrix/                  panel.db audit.db  projections/{mail.db,pdns.db}  staging/ rollback/ journal/
-/var/log/hostrix/                  api.log agent.log
-/run/hostrix/agent.sock            0660 root:hostrix
-/etc/nginx/conf.d/hostrix/         generated vhosts (one file per domain)
+/usr/local/ronbd/bin/            ronbd-api ronbd-agent ronbdctl
+/etc/ronbd/                      ronbd.toml  agent.key (0440 root:ronbd)  master.key (0400 ronbd)
+/var/lib/ronbd/                  panel.db audit.db  projections/{mail.db,pdns.db}  staging/ rollback/ journal/
+/var/log/ronbd/                  api.log agent.log
+/run/ronbd/agent.sock            0660 root:ronbd
+/etc/nginx/conf.d/ronbd/         generated vhosts (one file per domain)
 /home/<account>/                   domains/<domain>/public_html/ mail/ logs/ tmp/ .ssh/ apps/ backups-local/
 ```
 

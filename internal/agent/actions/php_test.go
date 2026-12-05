@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func phpEnv(t *testing.T) *webT {
 	w := newWebEnv(t)
 	w.Paths.PHPStateDir = filepath.Join(w.root, "phpstate")
-	w.Paths.BinDir = "/usr/local/hostrix/bin"
+	w.Paths.BinDir = "/usr/local/ronbd/bin"
 	return w
 }
 
@@ -40,7 +40,7 @@ func TestPHPInstallStartsAUnitAndReportsState(t *testing.T) {
 	if _, err := phpInstall(context.Background(), w.Env, raw(t, proto.PHPInstallArgs{Version: "8.4"})); err != nil {
 		t.Fatal(err)
 	}
-	if w.f.called("systemd-run --unit=hostrix-php-install-8.4 --collect /usr/local/hostrix/bin/hostrix-agent php-install --version 8.4") != 1 {
+	if w.f.called("systemd-run --unit=ronbd-php-install-8.4 --collect /usr/local/ronbd/bin/ronbd-agent php-install --version 8.4") != 1 {
 		t.Errorf("calls: %v", w.f.calls)
 	}
 	if s := catalog(t, w)["8.4"].State; s != "queued" {
@@ -106,9 +106,9 @@ func TestUnfinishedPHPVersionIsNotOffered(t *testing.T) {
 	}
 }
 
-// /var/lib/hostrix belongs to the API user, who could swap anything below it for a link
+// /var/lib/ronbd belongs to the API user, who could swap anything below it for a link
 func TestPHPStateIsOutsideTheAPIUsersDirectory(t *testing.T) {
-	if d := DefaultPaths().PHPStateDir; strings.HasPrefix(d, "/var/lib/hostrix/") || d == "" {
+	if d := DefaultPaths().PHPStateDir; strings.HasPrefix(d, "/var/lib/ronbd/") || d == "" {
 		t.Errorf("state dir: %q", d)
 	}
 }

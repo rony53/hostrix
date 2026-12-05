@@ -9,9 +9,9 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/webspec"
-	"github.com/hostrix/hostrix/templates"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/webspec"
+	"github.com/ronbd/ronbd/templates"
 )
 
 // Env carries filesystem layout and platform facts the renderers need.

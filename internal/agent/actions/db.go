@@ -19,13 +19,13 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/mdb"
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/dbspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/mdb"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/dbspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 // SQLClient is how the agent talks to MariaDB (a fake in tests).
@@ -708,14 +708,14 @@ func (e *Env) ReapSSO(ctx context.Context) {
 
 // ---- remote access ----
 
-const remoteConf = "# Managed by Hostrix: remote MariaDB access (per-user host whitelists still apply).\n[mysqld]\nbind-address = 0.0.0.0\n"
+const remoteConf = "# Managed by RonBD: remote MariaDB access (per-user host whitelists still apply).\n[mysqld]\nbind-address = 0.0.0.0\n"
 
 func dbRemote(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 	var a proto.DBRemoteArgs
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
-	path := filepath.Join(e.Paths.MariaDBConfDir, "99-hostrix-remote.cnf")
+	path := filepath.Join(e.Paths.MariaDBConfDir, "99-ronbd-remote.cnf")
 	defer e.Locks.Lock("mariadb")()
 	tx := &txn.Tx{}
 	if a.Enable {

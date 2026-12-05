@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/platform"
 )
 
 func runMail(t *testing.T, f *aptFake, host string, plat platform.Info) error {
@@ -21,7 +21,7 @@ var noble = platform.Info{ID: "ubuntu", VersionID: "24.04", Family: "debian"}
 var mailUnits = []string{"postfix.service", "postfix@.service", "dovecot.service", "rspamd.service", "redis-server.service"}
 
 func held(root, unit string) bool {
-	b, err := os.ReadFile(filepath.Join(root, "etc/systemd/system", unit+".d", "hostrix-setup.conf"))
+	b, err := os.ReadFile(filepath.Join(root, "etc/systemd/system", unit+".d", "ronbd-setup.conf"))
 	return err == nil && strings.Contains(string(b), "ConditionPathExists=")
 }
 

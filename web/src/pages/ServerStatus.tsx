@@ -61,7 +61,7 @@ export default function ServerStatus() {
             <thead className="text-left text-xs uppercase text-slate-500"><tr><th className="p-3">Service</th><th className="p-3">State</th><th className="p-3 text-right">Actions</th></tr></thead>
             <tbody>
               {services.map((s) => {
-                const locked = s.name.startsWith("hostrix-");
+                const locked = s.name.startsWith("ronbd-");
                 return (
                   <tr key={s.name} className="border-t border-slate-200 dark:border-slate-700">
                     <td className="p-3 font-medium">{s.name}</td>

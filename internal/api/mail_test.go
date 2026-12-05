@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 func (w *webFix) enableMail(t *testing.T) {
@@ -60,7 +60,7 @@ func TestMailDomainPublishesDNSAndKeepsTheKeySecret(t *testing.T) {
 	for _, rec := range zone.Records {
 		have[rec.Name+"/"+rec.Type] += rec.Content
 	}
-	if !strings.Contains(have["hostrix._domainkey/TXT"], "v=DKIM1") || !strings.Contains(have["_dmarc/TXT"], "v=DMARC1") {
+	if !strings.Contains(have["ronbd._domainkey/TXT"], "v=DKIM1") || !strings.Contains(have["_dmarc/TXT"], "v=DMARC1") {
 		t.Errorf("records: %v", have)
 	}
 	if !strings.Contains(have["@/MX"], "mail.example.com") || strings.Count(have["@/TXT"], "v=spf1") != 1 {

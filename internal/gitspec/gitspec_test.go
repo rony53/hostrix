@@ -3,8 +3,8 @@ package gitspec
 import "testing"
 
 func TestRules(t *testing.T) {
-	for _, ok := range []string{"https://github.com/rony53/hostrix.git", "https://git.example.com:8443/a/b",
-		"git@github.com:rony53/hostrix.git", "ssh://git@example.com:22/srv/repo.git"} {
+	for _, ok := range []string{"https://github.com/rony53/ronbd.git", "https://git.example.com:8443/a/b",
+		"git@github.com:rony53/ronbd.git", "ssh://git@example.com:22/srv/repo.git"} {
 		if err := Repo(ok); err != nil {
 			t.Errorf("%s: %v", ok, err)
 		}

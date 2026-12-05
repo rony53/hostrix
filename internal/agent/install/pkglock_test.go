@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/platform"
 )
 
 const debconfLocked = `debconf: DbDriver "config": /var/cache/debconf/config.dat is locked by another process: Resource temporarily unavailable`
@@ -39,7 +39,7 @@ func (f *lockedFake) Run(_ context.Context, c execx.Cmd) (execx.Result, error) {
 
 func lockStep(f *lockedFake) (string, error) {
 	var out bytes.Buffer
-	in := &installer{Options: Options{Run: f, Root: "/nonexistent-hostrix-test", Out: &out},
+	in := &installer{Options: Options{Run: f, Root: "/nonexistent-ronbd-test", Out: &out},
 		plat: platform.Info{ID: "ubuntu", Family: "debian"}, lockPoll: time.Millisecond, lockWait: 50 * time.Millisecond}
 	err := in.packages(context.Background())
 	return out.String(), err

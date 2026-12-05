@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // budget tracks entry/byte counters so no single operation can run away.
@@ -219,7 +219,7 @@ func (j *Jail) Archive(paths []string, dest, format string, overwrite bool) (int
 		}
 		srcs = append(srcs, c)
 	}
-	tmp := path.Join(path.Dir(d), ".hx-archive-"+randID(8))
+	tmp := path.Join(path.Dir(d), ".rb-archive-"+randID(8))
 	f, err := j.root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return 0, MapErr(err)

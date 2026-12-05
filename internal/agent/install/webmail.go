@@ -11,16 +11,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/actions"
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/config"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/mailspec"
+	"github.com/ronbd/ronbd/internal/agent/actions"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/config"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/mailspec"
 )
 
 // ---- Webmail: Ubuntu's Roundcube behind its own nginx server and PHP-FPM pool ----
 
-//go:embed webmail/hostrix_sso.php
+//go:embed webmail/ronbd_sso.php
 var webmailPlugin string
 
 const (
@@ -28,13 +28,13 @@ const (
 	webmailPHP  = "8.3" // the distribution's PHP, which Ubuntu's Roundcube is built for
 
 	roundcubeConf   = "/etc/roundcube/config.inc.php"
-	roundcubePlugin = "/var/lib/roundcube/plugins/hostrix_sso"
-	webmailVhost    = "/etc/nginx/hostrix.d/00-webmail.conf"
-	webmailPins     = "/etc/apt/preferences.d/hostrix-webmail"
+	roundcubePlugin = "/var/lib/roundcube/plugins/ronbd_sso"
+	webmailVhost    = "/etc/nginx/ronbd.d/00-webmail.conf"
+	webmailPins     = "/etc/apt/preferences.d/ronbd-webmail"
 
 	dovecotMain       = "/etc/dovecot/dovecot.conf"
-	dovecotWebmail    = "/etc/dovecot/hostrix-webmail.conf"
-	dovecotWebmailSQL = "/etc/dovecot/hostrix-webmail-sql.conf.ext"
+	dovecotWebmail    = "/etc/dovecot/ronbd-webmail.conf"
+	dovecotWebmailSQL = "/etc/dovecot/ronbd-webmail-sql.conf.ext"
 	dovecotInclude    = "!include_try " + dovecotWebmail
 )
 
@@ -42,7 +42,7 @@ var webmailPackageList = []string{"php8.3-fpm", "roundcube-core", "roundcube-sql
 
 // Roundcube depends on the "php" meta packages. With a repository for other PHP versions added they
 // would point at a newer PHP, and that one's dependencies would bring in Apache.
-const webmailPinFile = `# Managed by Hostrix: present only while webmail is being installed.
+const webmailPinFile = `# Managed by RonBD: present only while webmail is being installed.
 Package: php php-* roundcube*
 Pin: release o=Ubuntu
 Pin-Priority: 990
@@ -80,7 +80,7 @@ func (in *installer) webmailStep(ctx context.Context) error {
 	return actions.WriteInstallState(in.path(actions.DefaultPaths().MailStateDir), actions.WebmailRecord, state, message)
 }
 
-// InstallWebmail adds webmail to a server whose mail server Hostrix set up. Mail keeps working
+// InstallWebmail adds webmail to a server whose mail server RonBD set up. Mail keeps working
 // when it fails, and it can be run again.
 func InstallWebmail(ctx context.Context, o MailOptions) error {
 	if !mailspec.PanelInstallSupported(o.Plat.ID, o.Plat.VersionID) {
@@ -90,13 +90,13 @@ func InstallWebmail(ctx context.Context, o MailOptions) error {
 		o.Out = io.Discard
 	}
 	in := &installer{Options: Options{Run: o.Run, Root: o.Root, Out: o.Out}, plat: o.Plat, livePanel: true}
-	if err := in.requireHostrixMail(); err != nil {
+	if err := in.requireRonBDMail(); err != nil {
 		return err
 	}
 	if err := in.claimWebmail(); err != nil {
 		return err
 	}
-	cfg, err := config.Load(in.path("/etc/hostrix/hostrix.toml"), true)
+	cfg, err := config.Load(in.path("/etc/ronbd/ronbd.toml"), true)
 	if err != nil {
 		return err
 	}
@@ -115,18 +115,18 @@ func InstallWebmail(ctx context.Context, o MailOptions) error {
 	return in.webmailConfigure(ctx)
 }
 
-func (in *installer) requireHostrixMail() error {
+func (in *installer) requireRonBDMail() error {
 	b, err := os.ReadFile(in.path(dovecotMain))
-	if err == nil && strings.HasPrefix(string(b), "# Managed by Hostrix") {
+	if err == nil && strings.HasPrefix(string(b), "# Managed by RonBD") {
 		if _, err = os.Stat(in.path(actions.DefaultPaths().MailDB)); err == nil {
 			return nil
 		}
 	}
-	return fmt.Errorf("webmail needs the mail server that Hostrix sets up; install that first")
+	return fmt.Errorf("webmail needs the mail server that RonBD sets up; install that first")
 }
 
 // claimWebmail refuses a Roundcube somebody else set up, and otherwise leaves the mark that
-// Hostrix has started on webmail. It comes before anything that touches the package.
+// RonBD has started on webmail. It comes before anything that touches the package.
 func (in *installer) claimWebmail() error {
 	dir := in.path(actions.DefaultPaths().WebmailDir)
 	if err := actions.ForeignRoundcube(in.path(roundcubeConf), dir); err != nil {
@@ -180,7 +180,7 @@ func (in *installer) keepFiles(paths ...string) (func(), error) {
 }
 
 func (in *installer) webmailConfigure(ctx context.Context) error {
-	if err := in.requireHostrixMail(); err != nil {
+	if err := in.requireRonBDMail(); err != nil {
 		return err
 	}
 	paths := actions.DefaultPaths()
@@ -222,7 +222,7 @@ func (in *installer) webmailConfigure(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := in.write(roundcubePlugin+"/hostrix_sso.php", webmailPlugin, 0o644, 0, 0); err != nil {
+	if err := in.write(roundcubePlugin+"/ronbd_sso.php", webmailPlugin, 0o644, 0, 0); err != nil {
 		return err
 	}
 	if err := in.write(roundcubeConf, roundcubeSettings(dir, key), 0o640, 0, gid); err != nil {
@@ -266,7 +266,7 @@ func (in *installer) webmailKey(path string) (string, error) {
 
 func roundcubeSettings(dir, key string) string {
 	return fmt.Sprintf(`<?php
-// Managed by Hostrix: changes are overwritten.
+// Managed by RonBD: changes are overwritten.
 $config = [];
 $config['db_dsnw'] = 'sqlite:///%[1]s/db/roundcube.db?mode=0600';
 $config['des_key'] = '%[2]s';
@@ -287,12 +287,12 @@ $config['use_https'] = true;
 $config['enable_installer'] = false;
 $config['product_name'] = 'Webmail';
 $config['support_url'] = '';
-$config['plugins'] = ['hostrix_sso'];
+$config['plugins'] = ['ronbd_sso'];
 `, dir, key)
 }
 
 func webmailPoolConf(webUser, user, dir string) string {
-	return fmt.Sprintf(`; Managed by Hostrix: webmail runs as its own unprivileged user.
+	return fmt.Sprintf(`; Managed by RonBD: webmail runs as its own unprivileged user.
 [%[2]s]
 user = %[2]s
 group = %[2]s
@@ -361,7 +361,7 @@ func (in *installer) repairMailFilter(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !strings.HasPrefix(string(b), "# Managed by Hostrix") || strings.Contains(string(b), "self_scan") {
+	if !strings.HasPrefix(string(b), "# Managed by RonBD") || strings.Contains(string(b), "self_scan") {
 		return nil
 	}
 	restore, err := in.keepFiles(path)
@@ -386,7 +386,7 @@ func (in *installer) repairMailFilter(ctx context.Context) error {
 // The temporary passwords of one-click sign-in: a second password source that Dovecot accepts
 // from this machine only.
 func webmailSQL(db string) string {
-	return `# Managed by Hostrix
+	return `# Managed by RonBD
 driver = sqlite
 connect = ` + db + `
 password_query = SELECT m.address AS user, w.password, '127.0.0.1,::1' AS allow_nets FROM webmail_logins w JOIN mailboxes m ON m.address = w.address WHERE m.address = '%u' AND m.login = 1 AND w.expires > CAST(strftime('%%s','now') AS INTEGER)
@@ -408,7 +408,7 @@ func (in *installer) webmailDovecot(ctx context.Context) error {
 		if err := in.write(dovecotWebmailSQL, webmailSQL(filepath.ToSlash(db)), 0o644, 0, 0); err != nil {
 			return err
 		}
-		conf := "# Managed by Hostrix: one-click sign-in to webmail\npassdb {\n  driver = sql\n  args = " + dovecotWebmailSQL + "\n}\n"
+		conf := "# Managed by RonBD: one-click sign-in to webmail\npassdb {\n  driver = sql\n  args = " + dovecotWebmailSQL + "\n}\n"
 		if err := in.write(dovecotWebmail, conf, 0o644, 0, 0); err != nil {
 			return err
 		}
@@ -436,26 +436,26 @@ func (in *installer) webmailDovecot(ctx context.Context) error {
 
 // Cookies ignore ports, so the browser also sends the panel's session cookies here. Only
 // Roundcube's own two cookies are handed to its PHP.
-const webmailVhostConf = `# Managed by Hostrix: webmail on its own port.
-map $cookie_roundcube_sessid $hostrix_wm_sid {
+const webmailVhostConf = `# Managed by RonBD: webmail on its own port.
+map $cookie_roundcube_sessid $ronbd_wm_sid {
     ""      "";
     default "roundcube_sessid=$cookie_roundcube_sessid; ";
 }
-map $cookie_roundcube_sessauth $hostrix_wm_auth {
+map $cookie_roundcube_sessauth $ronbd_wm_auth {
     ""      "";
     default "roundcube_sessauth=$cookie_roundcube_sessauth";
 }
 # sign-in attempts are limited strictly, other posts generously
-map "$request_method:$arg__task" $hostrix_webmail_login {
+map "$request_method:$arg__task" $ronbd_webmail_login {
     default          "";
     "~^POST:(login)?$" $binary_remote_addr;
 }
-map $request_method $hostrix_webmail_post {
+map $request_method $ronbd_webmail_post {
     default "";
     POST    $binary_remote_addr;
 }
-limit_req_zone $hostrix_webmail_login zone=hostrix_webmail_login:10m rate=10r/m;
-limit_req_zone $hostrix_webmail_post zone=hostrix_webmail_post:10m rate=5r/s;
+limit_req_zone $ronbd_webmail_login zone=ronbd_webmail_login:10m rate=10r/m;
+limit_req_zone $ronbd_webmail_post zone=ronbd_webmail_post:10m rate=5r/s;
 
 server {
     listen %[1]d ssl http2;
@@ -473,12 +473,12 @@ server {
     add_header X-Content-Type-Options nosniff always;
 
     location = /index.php {
-        limit_req zone=hostrix_webmail_login burst=10 nodelay;
-        limit_req zone=hostrix_webmail_post burst=50 nodelay;
+        limit_req zone=ronbd_webmail_login burst=10 nodelay;
+        limit_req zone=ronbd_webmail_post burst=50 nodelay;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root/index.php;
-        fastcgi_param HTTP_COOKIE "$hostrix_wm_sid$hostrix_wm_auth";
-        fastcgi_pass unix:/run/php/hostrix-webmail.sock;
+        fastcgi_param HTTP_COOKIE "$ronbd_wm_sid$ronbd_wm_auth";
+        fastcgi_pass unix:/run/php/ronbd-webmail.sock;
         fastcgi_read_timeout 120s;
     }
     location ~ ^/(config|temp|logs|SQL|bin|installer)(/|$) { deny all; }

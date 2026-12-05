@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func TestBackups(t *testing.T) {
@@ -39,7 +39,7 @@ func TestBackups(t *testing.T) {
 	if b["status"] != "succeeded" || b["size_bytes"].(float64) != 1000 {
 		t.Errorf("run: %v", b)
 	}
-	if count(`"op":"archive"`) != 1 || count(`"paths":["domains"]`) != 1 ||count(`db.dump`) != 1 || count(`/db-alice_shop.sql.gz`) != 1 {
+	if count(`"op":"archive"`) != 1 || count(`"paths":["domains"]`) != 1 || count(`db.dump`) != 1 || count(`/db-alice_shop.sql.gz`) != 1 {
 		t.Errorf("calls: %v", w.agent.calls)
 	}
 	id := fmt.Sprint(int64(b["id"].(float64)))

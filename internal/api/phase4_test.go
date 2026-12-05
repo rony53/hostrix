@@ -10,8 +10,8 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 func edPubKey(t *testing.T) string {
@@ -207,7 +207,7 @@ func TestDBExportImportAndSSO(t *testing.T) {
 		t.Fatalf("sso: %d %s", r.Code, r.Body.String())
 	}
 	url := fmt.Sprint(r.json()["url"])
-	if url != "https://example.com:2096/hostrix-signon.php" || strings.Contains(url, "tok_") {
+	if url != "https://example.com:2096/ronbd-signon.php" || strings.Contains(url, "tok_") {
 		t.Errorf("sso url must not contain the token: %s", url)
 	}
 	if !strings.HasPrefix(fmt.Sprint(r.json()["token"]), "tok_") || r.json()["expires_in"].(float64) != 60 {

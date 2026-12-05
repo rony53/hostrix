@@ -32,7 +32,7 @@ func TestWriteFileTxRestoresAndRemoves(t *testing.T) {
 	if _, err := os.Stat(fresh); !os.IsNotExist(err) {
 		t.Error("new file must be removed on rollback")
 	}
-	left, _ := filepath.Glob(filepath.Join(dir, ".hostrix-*"))
+	left, _ := filepath.Glob(filepath.Join(dir, ".ronbd-*"))
 	if len(left) != 0 {
 		t.Errorf("temp files left behind: %v", left)
 	}

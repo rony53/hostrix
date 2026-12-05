@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 const maxList = 100
@@ -44,10 +44,10 @@ func ValidateFail2ban(s proto.Fail2banSettings) error {
 
 // Fail2banPanelFilter matches the line the panel writes for a refused sign-in. The line holds
 // nothing the visitor chose but their address.
-const Fail2banPanelFilter = `# Managed by Hostrix
+const Fail2banPanelFilter = `# Managed by RonBD
 [Definition]
 failregex = "msg":"panel sign-in failed","ip":"<ADDR>"
-journalmatch = _SYSTEMD_UNIT=hostrix-api.service
+journalmatch = _SYSTEMD_UNIT=ronbd-api.service
 datepattern = {NONE}
 `
 
@@ -61,13 +61,13 @@ func Fail2banJail(s proto.Fail2banSettings, jails []string, panelPorts string) s
 		}
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Managed by Hostrix: changes made here are overwritten.\n[DEFAULT]\nbantime = %dm\nfindtime = %dm\nmaxretry = %d\nignoreip = %s\nbanaction = nftables-multiport\nbanaction_allports = nftables-allports\nbackend = systemd\n",
+	fmt.Fprintf(&b, "# Managed by RonBD: changes made here are overwritten.\n[DEFAULT]\nbantime = %dm\nfindtime = %dm\nmaxretry = %d\nignoreip = %s\nbanaction = nftables-multiport\nbanaction_allports = nftables-allports\nbackend = systemd\n",
 		s.BanMinutes, s.FindMinutes, s.MaxRetry, strings.Join(ignore, " "))
 	for _, j := range jails {
 		fmt.Fprintf(&b, "\n[%s]\nenabled = true\n", j)
 		switch j {
-		case "hostrix-panel":
-			fmt.Fprintf(&b, "filter = hostrix-panel\nport = %s\n", panelPorts)
+		case "ronbd-panel":
+			fmt.Fprintf(&b, "filter = ronbd-panel\nport = %s\n", panelPorts)
 		case "postfix-sasl": // on Ubuntu the postfix.service unit is only a wrapper
 			b.WriteString("journalmatch = _SYSTEMD_UNIT=postfix@-.service + _SYSTEMD_UNIT=postfix.service\n")
 		}
@@ -75,7 +75,7 @@ func Fail2banJail(s proto.Fail2banSettings, jails []string, panelPorts string) s
 	return b.String()
 }
 
-// Rule ids below 200000 are Hostrix's and the base configuration's own; the OWASP rules use 9xxxxx.
+// Rule ids below 200000 are RonBD's and the base configuration's own; the OWASP rules use 9xxxxx.
 const minRuleID = 200000
 
 func ValidateWAF(s proto.WAFSettings) error {
@@ -103,7 +103,7 @@ func WAFConfig(s proto.WAFSettings) string {
 		engine = "On"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, `# Managed by Hostrix: changes made here are overwritten.
+	fmt.Fprintf(&b, `# Managed by RonBD: changes made here are overwritten.
 Include /etc/nginx/modsecurity.conf
 SecRuleEngine %s
 SecRequestBodyLimitAction ProcessPartial
@@ -120,7 +120,7 @@ SecRule SERVER_PORT "@rx ^(?:2095|2096)$" "id:100001,phase:1,pass,nolog,ctl:rule
 Include /etc/modsecurity/crs/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf
 Include /usr/share/modsecurity-crs/rules/*.conf
 Include /etc/modsecurity/crs/RESPONSE-999-EXCLUSION-RULES-AFTER-CRS.conf
-SecRule TX:ANOMALY_SCORE "@gt 0" "id:100002,phase:5,pass,log,msg:'hostrix-site',logdata:'%{REQUEST_HEADERS.Host}'"
+SecRule TX:ANOMALY_SCORE "@gt 0" "id:100002,phase:5,pass,log,msg:'ronbd-site',logdata:'%{REQUEST_HEADERS.Host}'"
 `)
 	if len(s.DisabledRules) > 0 {
 		ids := slices.Clone(s.DisabledRules)
@@ -136,8 +136,8 @@ SecRule TX:ANOMALY_SCORE "@gt 0" "id:100002,phase:5,pass,log,msg:'hostrix-site',
 
 // Where ModSecurity's files live.
 const (
-	WAFConfigFile = "/etc/nginx/hostrix-waf/main.conf"
-	WAFEnableFile = "/etc/nginx/conf.d/10-hostrix-waf.conf"
-	WAFAuditLog   = "/var/log/hostrix-waf/audit.log"
-	WAFEnable     = "# Managed by Hostrix\nmodsecurity on;\nmodsecurity_rules_file " + WAFConfigFile + ";\n"
+	WAFConfigFile = "/etc/nginx/ronbd-waf/main.conf"
+	WAFEnableFile = "/etc/nginx/conf.d/10-ronbd-waf.conf"
+	WAFAuditLog   = "/var/log/ronbd-waf/audit.log"
+	WAFEnable     = "# Managed by RonBD\nmodsecurity on;\nmodsecurity_rules_file " + WAFConfigFile + ";\n"
 )

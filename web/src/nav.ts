@@ -12,7 +12,7 @@ export interface Tile { label: string; page: Page; icon: IconName; tone?: Tone; 
 export interface Section { title: string; tiles: Tile[] }
 
 export const pageTitles: Record<Page, string> = {
-  dashboard: "Dashboard", apps: "Node.js Apps", git: "Git Deploy", backups: "Backups", cron: "Cron Jobs", php: "PHP INI Settings", phpversions: "PHP Versions", servernames: "Server Name and Nameservers", update: "Update Hostrix", status: "Server status", accounts: "Accounts", adduser: "Add new user", packages: "Packages", resellerpackages: "Reseller Packages", domains: "Domains",
+  dashboard: "Dashboard", apps: "Node.js Apps", git: "Git Deploy", backups: "Backups", cron: "Cron Jobs", php: "PHP INI Settings", phpversions: "PHP Versions", servernames: "Server Name and Nameservers", update: "Update RonBD", status: "Server status", accounts: "Accounts", adduser: "Add new user", packages: "Packages", resellerpackages: "Reseller Packages", domains: "Domains",
   files: "File manager", databases: "Databases", dns: "DNS", access: "FTP and SSH", mail: "E-mail", forwarders: "Forwarders", autoresponders: "Autoresponders", vacation: "Vacation Messages", spam: "SPAM Filters", lists: "Mailing Lists", mx: "MX Records", security: "Password and Security", api: "API and MCP", apidocs: "API Documentation", usage: "Disk and Bandwidth Use", protection: "Server Protection", waf: "ModSecurity",
 };
 
@@ -103,7 +103,7 @@ export function sectionsFor(role: User["role"]): Section[] {
     { label: "PHP Versions", page: "phpversions", icon: "php", tone: "purple", words: "install version 7.4 8.4 composer laravel" },
     { label: "Server PHP Settings", page: "php", icon: "php", tone: "purple", words: "ini upload memory limit" },
     { label: "Server Name & Nameservers", page: "servernames", icon: "dns", words: "hostname ns1 ns2 nameserver dns" },
-    { label: "Update Hostrix", page: "update", icon: "upload", tone: "green", words: "upgrade version release github" },
+    { label: "Update RonBD", page: "update", icon: "upload", tone: "green", words: "upgrade version release github" },
     { label: "Admin Password", page: "security", icon: "key", tone: "orange", words: "change update password login sign in" },
   ] });
   out.push({ title: "My Security", tiles: [

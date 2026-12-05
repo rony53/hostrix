@@ -13,15 +13,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/appspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/appspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 const maxApps = 50
 
-func appUnit(uid, id int64) string { return fmt.Sprintf("hostrix-app-u%d-%d", uid, id) }
+func appUnit(uid, id int64) string { return fmt.Sprintf("ronbd-app-u%d-%d", uid, id) }
 
 type appFiles struct{ env, service string }
 
@@ -31,7 +31,7 @@ func (e *Env) sandbox(o proto.Owner) []string {
 	return []string{
 		"User=" + o.Username, "Group=" + o.Username, fmt.Sprintf("Slice=user-%d.slice", o.UID),
 		"NoNewPrivileges=yes", "PrivateTmp=yes", "PrivateDevices=yes", "ProtectSystem=strict",
-		"TemporaryFileSystem=" + e.Paths.HomeBase + ":ro", "BindPaths=" + home, "InaccessiblePaths=-/etc/hostrix",
+		"TemporaryFileSystem=" + e.Paths.HomeBase + ":ro", "BindPaths=" + home, "InaccessiblePaths=-/etc/ronbd",
 	}
 }
 
@@ -60,7 +60,7 @@ func (e *Env) renderApp(o proto.Owner, a proto.AppUnit) (appFiles, error) {
 	}
 	sort.Strings(keys)
 	var env strings.Builder
-	env.WriteString("# Managed by Hostrix.\n")
+	env.WriteString("# Managed by RonBD.\n")
 	quote := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
 	for _, k := range keys {
 		env.WriteString(k + `="` + quote.Replace(a.Env[k]) + "\"\n")
@@ -68,9 +68,9 @@ func (e *Env) renderApp(o proto.Owner, a proto.AppUnit) (appFiles, error) {
 	f.env = env.String()
 	home := filepath.Join(e.Paths.HomeBase, o.Username)
 	root := filepath.Join(home, dir)
-	f.service = fmt.Sprintf(`# Managed by Hostrix. Do not edit.
+	f.service = fmt.Sprintf(`# Managed by RonBD. Do not edit.
 [Unit]
-Description=Hostrix Node.js application %[1]d of %[2]s
+Description=RonBD Node.js application %[1]d of %[2]s
 After=network.target
 StartLimitIntervalSec=60
 StartLimitBurst=5
@@ -99,7 +99,7 @@ func (e *Env) appEnvPath(uid, id int64) string {
 }
 
 func (e *Env) installedApps(uid int64) []string {
-	matches, _ := filepath.Glob(filepath.Join(e.Paths.SystemdDir, fmt.Sprintf("hostrix-app-u%d-*.service", uid)))
+	matches, _ := filepath.Glob(filepath.Join(e.Paths.SystemdDir, fmt.Sprintf("ronbd-app-u%d-*.service", uid)))
 	var out []string
 	for _, m := range matches {
 		out = append(out, strings.TrimSuffix(filepath.Base(m), ".service"))
@@ -111,7 +111,7 @@ func (e *Env) removeAppUnit(ctx context.Context, unit string) error {
 	if _, err := e.run(ctx, "systemctl", "disable", "--now", unit+".service"); err != nil {
 		return err
 	}
-	env := filepath.Join(e.Paths.AppDir, strings.TrimPrefix(unit, "hostrix-app-")+".env")
+	env := filepath.Join(e.Paths.AppDir, strings.TrimPrefix(unit, "ronbd-app-")+".env")
 	for _, p := range []string{filepath.Join(e.Paths.SystemdDir, unit+".service"), env} {
 		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
 			return err
@@ -253,7 +253,7 @@ func appControl(ctx context.Context, e *Env, raw json.RawMessage) (any, error) {
 		}
 		home := filepath.Join(e.Paths.HomeBase, a.Owner.Username)
 		defer e.Locks.Lock(fmt.Sprintf("npm:%d", a.Owner.UID))()
-		args := []string{fmt.Sprintf("--unit=hostrix-npm-u%d-%d", a.Owner.UID, a.ID), "--wait", "--collect", "--pipe", "--quiet",
+		args := []string{fmt.Sprintf("--unit=ronbd-npm-u%d-%d", a.Owner.UID, a.ID), "--wait", "--collect", "--pipe", "--quiet",
 			"--property=RuntimeMaxSec=100", "--property=WorkingDirectory=" + filepath.Join(home, dir), "--setenv=HOME=" + home}
 		for _, p := range e.sandbox(a.Owner) {
 			args = append(args, "--property="+p)

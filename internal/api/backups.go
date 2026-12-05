@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/store"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/store"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 const (
@@ -223,7 +223,7 @@ func (s *Server) runDueBackups(ctx context.Context, admin *store.User, now time.
 				defer release()
 				one, cancel := context.WithTimeout(ctx, backupTimeout)
 				defer cancel()
-				p := &principal{User: o} // the account backs itself up, with its own rights
+				p := &principal{User: o}        // the account backs itself up, with its own rights
 				sch.LastRun = store.Format(now) // a failing backup is retried next period, not every tick
 				if err := s.saveSchedule(one, o.ID, sch); err != nil {
 					s.Log.Warn("scheduled backup: cannot save state", "account", o.Username, "err", err)

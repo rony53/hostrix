@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 type Entry struct {

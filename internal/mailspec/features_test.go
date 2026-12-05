@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func TestAddress(t *testing.T) {
@@ -14,7 +14,7 @@ func TestAddress(t *testing.T) {
 		t.Errorf("%q %v", a, err)
 	}
 	for _, bad := range []string{"", "a", "a@b", "@example.com", "a b@example.com", "a@example.com,c@d.org", "a\n@example.com",
-		"|/bin/sh@example.com", `"a"@example.com`, "info=a.test@hostrix-reply.invalid", "x@thing.invalid", ".a@example.com", "a..b@example.com"} {
+		"|/bin/sh@example.com", `"a"@example.com`, "info=a.test@ronbd-reply.invalid", "x@thing.invalid", ".a@example.com", "a..b@example.com"} {
 		if _, err := Address(bad); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
@@ -89,8 +89,8 @@ func TestAliases(t *testing.T) {
 	got := Aliases(&d)
 	for address, want := range map[string]string{
 		// the mailbox keeps a copy, the message goes on, and the reply program gets one
-		"info@a.test":  "info@a.test me@elsewhere.org info=a.test@hostrix-reply.invalid",
-		"sales@a.test": "bob@a.test x@elsewhere.org sales=a.test@hostrix-reply.invalid",
+		"info@a.test":  "info@a.test me@elsewhere.org info=a.test@ronbd-reply.invalid",
+		"sales@a.test": "bob@a.test x@elsewhere.org sales=a.test@ronbd-reply.invalid",
 		"team@a.test":  "bob@a.test carol@elsewhere.org",
 	} {
 		if s := strings.Join(got[address], " "); s != want {
@@ -103,7 +103,7 @@ func TestAliases(t *testing.T) {
 	// a mailbox with only an automatic reply still receives its mail
 	d = proto.MailDomain{Name: "a.test", Mailboxes: []proto.Mailbox{box("bob")},
 		Replies: []proto.MailReply{{Local: "bob", Kind: proto.ReplyAuto}}}
-	if s := strings.Join(Aliases(&d)["bob@a.test"], " "); s != "bob@a.test bob=a.test@hostrix-reply.invalid" {
+	if s := strings.Join(Aliases(&d)["bob@a.test"], " "); s != "bob@a.test bob=a.test@ronbd-reply.invalid" {
 		t.Errorf("%q", s)
 	}
 	// "keep a copy" without a mailbox must not make mail bounce

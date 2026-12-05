@@ -10,15 +10,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/dnsspec"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/dnsspec"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 // maxHostname is the longest host name the Linux kernel stores.
 const maxHostname = 64
 
-const cloudHostnameConf = `# Managed by Hostrix: keep the host name set in the panel across reboots.
+const cloudHostnameConf = `# Managed by RonBD: keep the host name set in the panel across reboots.
 preserve_hostname: true
 manage_etc_hosts: false
 `
@@ -54,7 +54,7 @@ func hostnameSet(ctx context.Context, e *Env, raw json.RawMessage) (any, error) 
 	}
 	cloud := filepath.Join(e.Paths.Root, "/etc/cloud/cloud.cfg.d")
 	if _, err := os.Stat(cloud); err == nil {
-		if err := replaceSystemFile(filepath.Join(cloud, "99-hostrix-hostname.cfg"), cloudHostnameConf); err != nil {
+		if err := replaceSystemFile(filepath.Join(cloud, "99-ronbd-hostname.cfg"), cloudHostnameConf); err != nil {
 			return nil, err
 		}
 	}
@@ -83,7 +83,7 @@ func hostsWith(hosts, name string) string {
 // replaceSystemFile atomically writes a world-readable configuration file. The mode is set
 // explicitly because the agent's umask hides new files from everybody else.
 func replaceSystemFile(path, body string) error {
-	f, err := os.CreateTemp(filepath.Dir(path), ".hostrix-*")
+	f, err := os.CreateTemp(filepath.Dir(path), ".ronbd-*")
 	if err != nil {
 		return err
 	}

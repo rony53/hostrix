@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 // ServerName checks the mail server's own host name. It must be a sub-name such as

@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/agent/actions"
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/config"
+	"github.com/ronbd/ronbd/internal/agent/actions"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/config"
 )
 
-const include = "!include_try /etc/dovecot/hostrix-webmail.conf"
+const include = "!include_try /etc/dovecot/ronbd-webmail.conf"
 
-// a server on which Hostrix set up mail before webmail existed
+// a server on which RonBD set up mail before webmail existed
 func mailRoot(t *testing.T) (root, dovecot string) {
 	t.Helper()
 	root = t.TempDir()
@@ -78,34 +78,34 @@ func TestWebmailConfigKeepsKeyAndDatabaseOnRerun(t *testing.T) {
 	if err := in.webmailConfigure(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	key := readIn(t, root, "/var/lib/hostrix-webmail/des.key")
+	key := readIn(t, root, "/var/lib/ronbd-webmail/des.key")
 	if len(key) != 24 || !strings.Contains(readIn(t, root, "/etc/roundcube/config.inc.php"), "'"+key+"'") {
 		t.Fatalf("key %q not in the settings", key)
 	}
 	for path, want := range map[string][2]int{
-		"/var/lib/hostrix-webmail":          {0, 0},
-		"/var/lib/hostrix-webmail/des.key":  {0, 0},
-		"/var/lib/hostrix-webmail/db":       {webUID, webGID},
-		"/var/lib/hostrix-webmail/sso":      {webUID, webGID},
-		"/var/lib/hostrix-webmail/sessions": {webUID, webGID},
-		"/etc/roundcube/config.inc.php":     {0, webGID},
+		"/var/lib/ronbd-webmail":          {0, 0},
+		"/var/lib/ronbd-webmail/des.key":  {0, 0},
+		"/var/lib/ronbd-webmail/db":       {webUID, webGID},
+		"/var/lib/ronbd-webmail/sso":      {webUID, webGID},
+		"/var/lib/ronbd-webmail/sessions": {webUID, webGID},
+		"/etc/roundcube/config.inc.php":   {0, webGID},
 	} {
 		if got, ok := owners[path]; !ok || got != want {
 			t.Errorf("owner of %s = %v, want %v", path, got, want)
 		}
 	}
-	putIn(t, root, "/var/lib/hostrix-webmail/db/roundcube.db", "contacts")
+	putIn(t, root, "/var/lib/ronbd-webmail/db/roundcube.db", "contacts")
 	if err := in.webmailConfigure(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if readIn(t, root, "/var/lib/hostrix-webmail/des.key") != key || readIn(t, root, "/var/lib/hostrix-webmail/db/roundcube.db") != "contacts" {
+	if readIn(t, root, "/var/lib/ronbd-webmail/des.key") != key || readIn(t, root, "/var/lib/ronbd-webmail/db/roundcube.db") != "contacts" {
 		t.Error("key or database replaced")
 	}
 	n := 0
 	for _, c := range f.calls {
 		if strings.Contains(c, "updatedb.sh") {
 			n++
-			if !strings.HasPrefix(c, "systemd-run ") || !strings.Contains(c, "--uid=hostrix-webmail") {
+			if !strings.HasPrefix(c, "systemd-run ") || !strings.Contains(c, "--uid=ronbd-webmail") {
 				t.Errorf("the database must not be touched as root: %s", c)
 			}
 		}
@@ -122,22 +122,22 @@ func TestWebmailSettings(t *testing.T) {
 	}
 	conf := readIn(t, root, "/etc/roundcube/config.inc.php")
 	for _, want := range []string{"'localhost:143'", "'tls://localhost:587'", "$config['smtp_user'] = '%u';", "$config['smtp_pass'] = '%p';",
-		"'login_rate_limit'", "'hostrix_sso'", "$config['enable_installer'] = false;"} {
+		"'login_rate_limit'", "'ronbd_sso'", "$config['enable_installer'] = false;"} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("settings lack %s", want)
 		}
 	}
-	pool := readIn(t, root, "/etc/php/8.3/fpm/pool.d/hostrix-webmail.conf")
-	for _, want := range []string{"user = hostrix-webmail", "/run/php/hostrix-webmail.sock", "open_basedir", "/var/lib/hostrix-webmail/sessions"} {
+	pool := readIn(t, root, "/etc/php/8.3/fpm/pool.d/ronbd-webmail.conf")
+	for _, want := range []string{"user = ronbd-webmail", "/run/php/ronbd-webmail.sock", "open_basedir", "/var/lib/ronbd-webmail/sessions"} {
 		if !strings.Contains(pool, want) {
 			t.Errorf("pool lacks %s", want)
 		}
 	}
-	if strings.Contains(pool, "/var/lib/hostrix-mail") {
+	if strings.Contains(pool, "/var/lib/ronbd-mail") {
 		t.Error("webmail PHP must not reach the mail database")
 	}
-	plugin := readIn(t, root, "/var/lib/roundcube/plugins/hostrix_sso/hostrix_sso.php")
-	for _, want := range []string{"_hostrix_token", "cross-site", "rename(", "'/var/lib/hostrix-webmail/sso/'", "kill_session"} {
+	plugin := readIn(t, root, "/var/lib/roundcube/plugins/ronbd_sso/ronbd_sso.php")
+	for _, want := range []string{"_ronbd_token", "cross-site", "rename(", "'/var/lib/ronbd-webmail/sso/'", "kill_session"} {
 		if !strings.Contains(plugin, want) {
 			t.Errorf("plugin lacks %s", want)
 		}
@@ -149,14 +149,14 @@ func TestWebmailVhostStripsPanelCookiesAndDeniesInternals(t *testing.T) {
 	if err := webInstaller(&aptFake{}, root, nil).webmailConfigure(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	v := readIn(t, root, "/etc/nginx/hostrix.d/00-webmail.conf")
+	v := readIn(t, root, "/etc/nginx/ronbd.d/00-webmail.conf")
 	for _, want := range []string{
-		"listen 2095 ssl", "ssl_certificate /etc/hostrix/tls/panel.crt;",
+		"listen 2095 ssl", "ssl_certificate /etc/ronbd/tls/panel.crt;",
 		"root /var/lib/roundcube/public_html;",
 		// only Roundcube's own cookies reach its PHP
-		`fastcgi_param HTTP_COOKIE "$hostrix_wm_sid$hostrix_wm_auth";`,
+		`fastcgi_param HTTP_COOKIE "$ronbd_wm_sid$ronbd_wm_auth";`,
 		"(config|temp|logs|SQL|bin|installer)", `location ~ /\. { deny all; }`, `location ~ \.php$ { deny all; }`,
-		"limit_req zone=hostrix_webmail_login", `"~^POST:(login)?$"`,
+		"limit_req zone=ronbd_webmail_login", `"~^POST:(login)?$"`,
 	} {
 		if !strings.Contains(v, want) {
 			t.Errorf("vhost lacks %q", want)
@@ -182,7 +182,7 @@ func TestDovecotIncludeAddedOnce(t *testing.T) {
 	if !strings.HasPrefix(got, old) || strings.Count(got, include) != 1 {
 		t.Errorf("dovecot.conf:\n%s", got)
 	}
-	q := readIn(t, root, "/etc/dovecot/hostrix-webmail-sql.conf.ext")
+	q := readIn(t, root, "/etc/dovecot/ronbd-webmail-sql.conf.ext")
 	for _, want := range []string{"'127.0.0.1,::1' AS allow_nets", "m.login = 1", "strftime('%%s','now')", "m.address = '%u'"} {
 		if !strings.Contains(q, want) {
 			t.Errorf("query lacks %s:\n%s", want, q)
@@ -190,7 +190,7 @@ func TestDovecotIncludeAddedOnce(t *testing.T) {
 	}
 }
 
-func TestWebmailNeedsHostrixMail(t *testing.T) {
+func TestWebmailNeedsRonBDMail(t *testing.T) {
 	for name, prepare := range map[string]func(string){
 		"no mail":           func(string) {},
 		"someone's dovecot": func(root string) { putIn(t, root, "/etc/dovecot/dovecot.conf", "protocols = imap\n") },
@@ -198,7 +198,7 @@ func TestWebmailNeedsHostrixMail(t *testing.T) {
 		root, f := t.TempDir(), &aptFake{}
 		prepare(root)
 		err := InstallWebmail(context.Background(), MailOptions{Run: f, Root: root, Plat: noble})
-		if err == nil || len(f.calls) != 0 || !gone(root, "/var/lib/hostrix-webmail") || !gone(root, "/etc/dovecot/hostrix-webmail.conf") {
+		if err == nil || len(f.calls) != 0 || !gone(root, "/var/lib/ronbd-webmail") || !gone(root, "/etc/dovecot/ronbd-webmail.conf") {
 			t.Errorf("%s: err=%v calls=%v", name, err, f.calls)
 		}
 	}
@@ -219,7 +219,7 @@ type pinFake struct {
 
 func (f *pinFake) Run(ctx context.Context, c execx.Cmd) (execx.Result, error) {
 	if c.Bin == "apt-get" && strings.Contains(strings.Join(c.Args, " "), "roundcube-core") {
-		b, _ := os.ReadFile(filepath.Join(f.root, "etc/apt/preferences.d/hostrix-webmail"))
+		b, _ := os.ReadFile(filepath.Join(f.root, "etc/apt/preferences.d/ronbd-webmail"))
 		f.pins = string(b)
 	}
 	return f.aptFake.Run(ctx, c)
@@ -241,7 +241,7 @@ func TestWebmailPackages(t *testing.T) {
 		if !strings.Contains(f.pins, "Package: php php-* roundcube*") || !strings.Contains(f.pins, "o=Ubuntu") {
 			t.Errorf("pins: %q", f.pins)
 		}
-		if !gone(root, "/etc/apt/preferences.d/hostrix-webmail") {
+		if !gone(root, "/etc/apt/preferences.d/ronbd-webmail") {
 			t.Error("pins left behind")
 		}
 	}
@@ -253,8 +253,8 @@ func TestWebmailFailureRestoresDovecot(t *testing.T) {
 	if err := webInstaller(f, root, nil).webmailConfigure(context.Background()); err == nil {
 		t.Fatal("no error")
 	}
-	if readIn(t, root, "/etc/dovecot/dovecot.conf") != old || !gone(root, "/etc/dovecot/hostrix-webmail.conf") ||
-		!gone(root, "/etc/dovecot/hostrix-webmail-sql.conf.ext") || !gone(root, "/etc/nginx/hostrix.d/00-webmail.conf") {
+	if readIn(t, root, "/etc/dovecot/dovecot.conf") != old || !gone(root, "/etc/dovecot/ronbd-webmail.conf") ||
+		!gone(root, "/etc/dovecot/ronbd-webmail-sql.conf.ext") || !gone(root, "/etc/nginx/ronbd.d/00-webmail.conf") {
 		t.Error("mail settings not restored")
 	}
 	if f.ran("systemctl stop") || f.ran("systemctl disable") {
@@ -265,8 +265,8 @@ func TestWebmailFailureRestoresDovecot(t *testing.T) {
 // a configuration nginx or PHP rejects must not stay behind: it would take every website with it
 func TestWebmailRejectedConfigIsRemoved(t *testing.T) {
 	for fail, file := range map[string]string{
-		"nginx -t":      "/etc/nginx/hostrix.d/00-webmail.conf",
-		"php-fpm8.3 -t": "/etc/php/8.3/fpm/pool.d/hostrix-webmail.conf",
+		"nginx -t":      "/etc/nginx/ronbd.d/00-webmail.conf",
+		"php-fpm8.3 -t": "/etc/php/8.3/fpm/pool.d/ronbd-webmail.conf",
 	} {
 		root, _ := mailRoot(t)
 		if err := webInstaller(&aptFake{failOn: fail}, root, nil).webmailConfigure(context.Background()); err == nil {
@@ -294,7 +294,7 @@ func TestMailFilterScansInTheProxy(t *testing.T) {
 // a mail server set up by an earlier version has the broken filter settings
 func TestWebmailRepairsAnOlderMailFilter(t *testing.T) {
 	const path = "/etc/rspamd/local.d/worker-proxy.inc"
-	old := "# Managed by Hostrix\nbind_socket = \"x\";\n"
+	old := "# Managed by RonBD\nbind_socket = \"x\";\n"
 	for fail, want := range map[string]string{"": rspamdFiles()["worker-proxy.inc"], "rspamadm configtest": old} {
 		root, _ := mailRoot(t)
 		putIn(t, root, path, old)
@@ -335,7 +335,7 @@ func TestWebmailLeavesForeignRoundcubeAlone(t *testing.T) {
 	}
 }
 
-// after Hostrix's own failed attempt the package's settings are no reason to refuse
+// after RonBD's own failed attempt the package's settings are no reason to refuse
 func TestWebmailRetryAfterOwnFailure(t *testing.T) {
 	root, _ := mailRoot(t)
 	o := MailOptions{Plat: noble, Run: &aptFake{failOn: "roundcube-core roundcube-sqlite3"}, Root: root, Out: &bytes.Buffer{}}

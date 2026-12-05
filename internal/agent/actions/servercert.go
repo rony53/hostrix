@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 func exists(path string) bool { _, err := os.Stat(path); return err == nil }
@@ -85,7 +85,7 @@ func serverCertInstall(ctx context.Context, e *Env, raw json.RawMessage) (any, e
 	}
 	withMail := mail != "" && leaf.VerifyHostname(mail) == nil
 	withFTP := exists(e.Paths.FTPCert)
-	gid, err := e.groupID(ctx, "hostrix")
+	gid, err := e.groupID(ctx, "ronbd")
 	if err != nil {
 		return nil, err
 	}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/execx"
 )
 
 // A freshly booted server usually runs apt on its own for several minutes (cloud-init,

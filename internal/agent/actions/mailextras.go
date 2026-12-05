@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agent/txn"
-	"github.com/hostrix/hostrix/internal/autoreply"
-	"github.com/hostrix/hostrix/internal/mailspec"
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/agent/txn"
+	"github.com/ronbd/ronbd/internal/autoreply"
+	"github.com/ronbd/ronbd/internal/mailspec"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 // ---- forwarders, mailing lists, automatic replies and spam filters ----
@@ -26,7 +26,7 @@ const MailFeaturesVersion = "1"
 const mailFeaturesVersion = MailFeaturesVersion
 
 // ReplyUser runs the automatic-reply program.
-const ReplyUser = "hostrix-reply"
+const ReplyUser = "ronbd-reply"
 
 const replyUser = ReplyUser
 

@@ -1,4 +1,4 @@
-// Package install implements `hostrix-agent install`: a fresh-server setup that is safe to
+// Package install implements `ronbd-agent install`: a fresh-server setup that is safe to
 // preview (--dry-run) and refuses to overwrite an existing installation unless --force.
 package install
 
@@ -13,14 +13,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hostrix/hostrix/db"
-	"github.com/hostrix/hostrix/deploy"
-	"github.com/hostrix/hostrix/internal/agent/execx"
-	"github.com/hostrix/hostrix/internal/agent/platform"
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/config"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/store"
+	"github.com/ronbd/ronbd/db"
+	"github.com/ronbd/ronbd/deploy"
+	"github.com/ronbd/ronbd/internal/agent/execx"
+	"github.com/ronbd/ronbd/internal/agent/platform"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/config"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/store"
 )
 
 type Options struct {
@@ -47,7 +47,7 @@ type installer struct {
 	host         string
 	webmailReady bool // webmail was configured
 	// replaced by tests, which cannot look up or give files to system users
-	owner  func() (uid, gid int, err error) // the hostrix user and group
+	owner  func() (uid, gid int, err error) // the ronbd user and group
 	lookup func(string) ([2]int, error)
 	chown  func(path string, uid, gid int) error
 	// how often and how long to wait for a busy package manager; zero means the defaults
@@ -57,7 +57,7 @@ type installer struct {
 func (o *Options) p(format string, a ...any) { fmt.Fprintf(o.Out, format+"\n", a...) }
 
 const (
-	binDest   = "/usr/local/hostrix/bin"
+	binDest   = "/usr/local/ronbd/bin"
 	unitDir   = "/etc/systemd/system"
 	adminName = "admin"
 )
@@ -248,19 +248,19 @@ func (in *installer) exists(ctx context.Context, dbname, key string) bool {
 }
 
 func (in *installer) usersAndDirs(ctx context.Context) error {
-	if !in.exists(ctx, "group", "hostrix") {
-		if res, err := in.Run.Run(ctx, execx.Cmd{Bin: "groupadd", Args: []string{"--system", "hostrix"}}); err != nil || res.Code != 0 {
-			return fmt.Errorf("groupadd hostrix failed: %v %s", fmt.Sprint(err), res.Stderr)
+	if !in.exists(ctx, "group", "ronbd") {
+		if res, err := in.Run.Run(ctx, execx.Cmd{Bin: "groupadd", Args: []string{"--system", "ronbd"}}); err != nil || res.Code != 0 {
+			return fmt.Errorf("groupadd ronbd failed: %v %s", fmt.Sprint(err), res.Stderr)
 		}
 	}
-	if !in.exists(ctx, "passwd", "hostrix") {
-		res, err := in.Run.Run(ctx, execx.Cmd{Bin: "useradd", Args: []string{"--system", "--gid", "hostrix",
-			"--home-dir", in.cfg.Paths.DataDir, "--no-create-home", "--shell", "/usr/sbin/nologin", "hostrix"}})
+	if !in.exists(ctx, "passwd", "ronbd") {
+		res, err := in.Run.Run(ctx, execx.Cmd{Bin: "useradd", Args: []string{"--system", "--gid", "ronbd",
+			"--home-dir", in.cfg.Paths.DataDir, "--no-create-home", "--shell", "/usr/sbin/nologin", "ronbd"}})
 		if err != nil || res.Code != 0 {
-			return fmt.Errorf("useradd hostrix failed: %v %s", fmt.Sprint(err), res.Stderr)
+			return fmt.Errorf("useradd ronbd failed: %v %s", fmt.Sprint(err), res.Stderr)
 		}
 	}
-	uid, gid, err := in.hostrixIDs()
+	uid, gid, err := in.ronbdIDs()
 	if err != nil {
 		return err
 	}
@@ -294,11 +294,11 @@ func (in *installer) usersAndDirs(ctx context.Context) error {
 	return nil
 }
 
-func (in *installer) hostrixIDs() (uid, gid int, err error) {
+func (in *installer) ronbdIDs() (uid, gid int, err error) {
 	if in.owner != nil {
 		return in.owner()
 	}
-	u, err := user.Lookup("hostrix")
+	u, err := user.Lookup("ronbd")
 	if err != nil {
 		return 0, 0, err
 	}
@@ -316,14 +316,14 @@ func (in *installer) binaries(ctx context.Context) error {
 		}
 		src = filepath.Dir(exe)
 	}
-	for _, name := range []string{"hostrix-api", "hostrix-agent", "hostrixctl"} {
+	for _, name := range []string{"ronbd-api", "ronbd-agent", "ronbdctl"} {
 		if err := copyFile(filepath.Join(src, name), in.path(filepath.Join(binDest, name)), 0o755); err != nil {
 			return fmt.Errorf("copy %s: %w", name, err)
 		}
 	}
-	link := in.path("/usr/local/bin/hostrixctl")
+	link := in.path("/usr/local/bin/ronbdctl")
 	_ = os.Remove(link)
-	return os.Symlink(filepath.Join(binDest, "hostrixctl"), link)
+	return os.Symlink(filepath.Join(binDest, "ronbdctl"), link)
 }
 
 func copyFile(src, dst string, mode os.FileMode) error {
@@ -351,11 +351,11 @@ func copyFile(src, dst string, mode os.FileMode) error {
 }
 
 func (in *installer) keys(ctx context.Context) error {
-	uid, gid, err := in.hostrixIDs()
+	uid, gid, err := in.ronbdIDs()
 	if err != nil {
 		return err
 	}
-	if err := in.writeKey(in.path(in.cfg.Agent.KeyFile), 0o440, in.rootUID(), gid); err != nil { // root rw, hostrix r
+	if err := in.writeKey(in.path(in.cfg.Agent.KeyFile), 0o440, in.rootUID(), gid); err != nil { // root rw, ronbd r
 		return err
 	}
 	master := in.path(in.cfg.Security.MasterKeyFile)
@@ -369,10 +369,10 @@ func (in *installer) keys(ctx context.Context) error {
 	return in.writeKey(master, 0o400, uid, gid)
 }
 
-// writeConfig creates hostrix.toml. An existing file belongs to the administrator and is left as
+// writeConfig creates ronbd.toml. An existing file belongs to the administrator and is left as
 // it is; only its owner and mode are put back.
 func (in *installer) writeConfig(ctx context.Context) error {
-	_, gid, err := in.hostrixIDs()
+	_, gid, err := in.ronbdIDs()
 	if err != nil {
 		return err
 	}
@@ -400,7 +400,7 @@ func (in *installer) writeConfig(ctx context.Context) error {
 }
 
 func (in *installer) database(ctx context.Context) error {
-	uid, gid, err := in.hostrixIDs()
+	uid, gid, err := in.ronbdIDs()
 	if err != nil {
 		return err
 	}
@@ -469,7 +469,7 @@ func (in *installer) database(ctx context.Context) error {
 }
 
 func (in *installer) services(ctx context.Context) error {
-	for _, name := range []string{"hostrix-agent.service", "hostrix-api.service"} {
+	for _, name := range []string{"ronbd-agent.service", "ronbd-api.service"} {
 		b, err := deploy.Systemd.ReadFile("systemd/" + name)
 		if err != nil {
 			return err
@@ -481,7 +481,7 @@ func (in *installer) services(ctx context.Context) error {
 	if in.Root != "" {
 		return nil // test mode: do not touch the host's systemd
 	}
-	for _, args := range [][]string{{"daemon-reload"}, {"enable", "--now", "hostrix-agent.service"}, {"enable", "--now", "hostrix-api.service"}} {
+	for _, args := range [][]string{{"daemon-reload"}, {"enable", "--now", "ronbd-agent.service"}, {"enable", "--now", "ronbd-api.service"}} {
 		res, err := in.Run.Run(ctx, execx.Cmd{Bin: "systemctl", Args: args, Timeout: time.Minute})
 		if err != nil || res.Code != 0 {
 			return fmt.Errorf("systemctl %v failed: %v %s", args, fmt.Sprint(err), res.Stderr)
@@ -493,7 +493,7 @@ func (in *installer) services(ctx context.Context) error {
 func (in *installer) summary() {
 	ip := primaryIP()
 	in.p("\n==============================================================")
-	in.p(" Hostrix is installed.")
+	in.p(" RonBD is installed.")
 	in.p("")
 	in.p("   Admin panel : https://%s%s   (self-signed certificate)", ip, in.cfg.API.AdminListen)
 	in.p("   User panel  : https://%s%s", ip, in.cfg.API.UserListen)
@@ -502,7 +502,7 @@ func (in *installer) summary() {
 		in.p("   Password    : %s", in.pw)
 		in.p("")
 		in.p(" Save this password now: it is shown only once.")
-		in.p(" Recover access later with:  hostrixctl local reset-admin")
+		in.p(" Recover access later with:  ronbdctl local reset-admin")
 	}
 	in.p(" Next: sign in, enable two-factor authentication, change the password,")
 	in.p(" and open ports 2083/2087 in your firewall if one is active.")

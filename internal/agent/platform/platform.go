@@ -79,18 +79,18 @@ func splitVersion(v string) (int, int) {
 
 // units maps logical service names (used in the API) to systemd units per family.
 var units = map[string]map[string]string{
-	"nginx":         {"debian": "nginx.service", "rhel": "nginx.service"},
-	"mariadb":       {"debian": "mariadb.service", "rhel": "mariadb.service"},
-	"postfix":       {"debian": "postfix.service", "rhel": "postfix.service"},
-	"dovecot":       {"debian": "dovecot.service", "rhel": "dovecot.service"},
-	"rspamd":        {"debian": "rspamd.service", "rhel": "rspamd.service"},
-	"pdns":          {"debian": "pdns.service", "rhel": "pdns.service"},
-	"fail2ban":      {"debian": "fail2ban.service", "rhel": "fail2ban.service"},
-	"ssh":           {"debian": "ssh.service", "rhel": "sshd.service"},
-	"nftables":      {"debian": "nftables.service", "rhel": "nftables.service"},
-	"hostrix-api":   {"debian": "hostrix-api.service", "rhel": "hostrix-api.service"},
-	"hostrix-agent": {"debian": "hostrix-agent.service", "rhel": "hostrix-agent.service"},
-	"pure-ftpd":     {"debian": "pure-ftpd.service", "rhel": "pure-ftpd.service"},
+	"nginx":       {"debian": "nginx.service", "rhel": "nginx.service"},
+	"mariadb":     {"debian": "mariadb.service", "rhel": "mariadb.service"},
+	"postfix":     {"debian": "postfix.service", "rhel": "postfix.service"},
+	"dovecot":     {"debian": "dovecot.service", "rhel": "dovecot.service"},
+	"rspamd":      {"debian": "rspamd.service", "rhel": "rspamd.service"},
+	"pdns":        {"debian": "pdns.service", "rhel": "pdns.service"},
+	"fail2ban":    {"debian": "fail2ban.service", "rhel": "fail2ban.service"},
+	"ssh":         {"debian": "ssh.service", "rhel": "sshd.service"},
+	"nftables":    {"debian": "nftables.service", "rhel": "nftables.service"},
+	"ronbd-api":   {"debian": "ronbd-api.service", "rhel": "ronbd-api.service"},
+	"ronbd-agent": {"debian": "ronbd-agent.service", "rhel": "ronbd-agent.service"},
+	"pure-ftpd":   {"debian": "pure-ftpd.service", "rhel": "pure-ftpd.service"},
 }
 
 // Unit resolves a logical service name; ok is false for names outside the allowlist.
@@ -114,9 +114,9 @@ func (i Info) PHPPoolDir(v string) string {
 
 func (i Info) PHPSock(v string, uid int64) string {
 	if i.Family == "rhel" {
-		return fmt.Sprintf("/run/php-fpm/hx-u%d.sock", uid)
+		return fmt.Sprintf("/run/php-fpm/rb-u%d.sock", uid)
 	}
-	return fmt.Sprintf("/run/php/hx-u%d-%s.sock", uid, v)
+	return fmt.Sprintf("/run/php/rb-u%d-%s.sock", uid, v)
 }
 
 func (i Info) PHPService(v string) string {

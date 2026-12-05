@@ -8,18 +8,18 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hostrix/hostrix/internal/proto"
+	"github.com/ronbd/ronbd/internal/proto"
 )
 
 func webmailSetupEnv(t *testing.T) *webT {
 	t.Helper()
 	w := mailSetupEnv(t)
-	w.Paths.WebmailDir = filepath.Join(w.root, "hostrix-webmail")
+	w.Paths.WebmailDir = filepath.Join(w.root, "ronbd-webmail")
 	w.Paths.MailDB = filepath.Join(w.root, "mail.db")
 	if err := InitMailDB(w.Paths.MailDB); err != nil {
 		t.Fatal(err)
 	}
-	rootFile(t, w, "etc/dovecot/dovecot.conf", "# Managed by Hostrix\n")
+	rootFile(t, w, "etc/dovecot/dovecot.conf", "# Managed by RonBD\n")
 	return w
 }
 
@@ -48,7 +48,7 @@ func installWebmail(w *webT) error {
 	return err
 }
 
-const webmailRun = "systemd-run --unit=hostrix-webmail-install --collect /usr/local/hostrix/bin/hostrix-agent webmail-install"
+const webmailRun = "systemd-run --unit=ronbd-webmail-install --collect /usr/local/ronbd/bin/ronbd-agent webmail-install"
 
 func TestWebmailInstallStartRunsItsOwnUnit(t *testing.T) {
 	w := webmailSetupEnv(t)

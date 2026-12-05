@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/hostrix/hostrix/internal/proto"
-	"github.com/hostrix/hostrix/internal/validate"
+	"github.com/ronbd/ronbd/internal/proto"
+	"github.com/ronbd/ronbd/internal/validate"
 )
 
 // Limits keep the rule set, and the request that carries it, small.
@@ -209,13 +209,13 @@ func family(p netip.Prefix) string {
 	return "ip"
 }
 
-// Render writes the whole Hostrix table as an nft script. It replaces only that table, in one
+// Render writes the whole RonBD table as an nft script. It replaces only that table, in one
 // transaction, so the tables of other programs (Fail2ban, CrowdSec, Docker) are left alone.
 // With the firewall off, blocked addresses are still dropped and nothing else is filtered.
 // The configuration and blocks must have been validated.
 func Render(c proto.FirewallConfig, blocks []proto.IPBlock, p Ports, now time.Time) string {
 	var b strings.Builder
-	b.WriteString("# Managed by Hostrix: changes made here are overwritten.\ntable inet hostrix\ndelete table inet hostrix\n")
+	b.WriteString("# Managed by RonBD: changes made here are overwritten.\ntable inet ronbd\ndelete table inet ronbd\n")
 
 	permanent := map[string][]string{}
 	var temporary []string
@@ -235,7 +235,7 @@ func Render(c proto.FirewallConfig, blocks []proto.IPBlock, p Ports, now time.Ti
 		return b.String()
 	}
 
-	b.WriteString("table inet hostrix {\n")
+	b.WriteString("table inet ronbd {\n")
 	for _, s := range []struct{ name, kind, fam string }{{"block4", "ipv4_addr", "ip"}, {"block6", "ipv6_addr", "ip6"}} {
 		fmt.Fprintf(&b, "\tset %s {\n\t\ttype %s\n\t\tflags interval\n\t\tauto-merge\n", s.name, s.kind)
 		if l := permanent[s.fam]; len(l) > 0 {

@@ -13,13 +13,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hostrix/hostrix/internal/agentclient"
-	"github.com/hostrix/hostrix/internal/audit"
-	"github.com/hostrix/hostrix/internal/auth"
-	"github.com/hostrix/hostrix/internal/config"
-	"github.com/hostrix/hostrix/internal/crypto"
-	"github.com/hostrix/hostrix/internal/store"
-	"github.com/hostrix/hostrix/internal/sysinfo"
+	"github.com/ronbd/ronbd/internal/agentclient"
+	"github.com/ronbd/ronbd/internal/audit"
+	"github.com/ronbd/ronbd/internal/auth"
+	"github.com/ronbd/ronbd/internal/config"
+	"github.com/ronbd/ronbd/internal/crypto"
+	"github.com/ronbd/ronbd/internal/store"
+	"github.com/ronbd/ronbd/internal/sysinfo"
 )
 
 // Deps are the collaborators of the API. Tests inject fakes for Agent and a cheap hash cost.
